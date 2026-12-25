@@ -1,0 +1,37 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+
+# dependencies and build output
+node_modules/
+dist/
+build/
+.next/
+.expo/
+web-build/
+coverage/
+*.tsbuildinfo
+apps/mobile/android/
+apps/mobile/ios/
+expo-env.d.ts
+next-env.d.ts
+
+# local Supabase
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+.DS_Store
+*.log
+test-results/
+playwright-report/
