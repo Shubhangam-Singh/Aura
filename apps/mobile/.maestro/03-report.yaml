@@ -1,0 +1,12 @@
+# Report without blocking, so the chat is still there for the next flow.
+appId: in.aura.app
+---
+- launchApp
+- tapOn: "Inbox"
+- tapOn: "Block, report and more for.*"
+- tapOn: "Report .*"
+- tapOn: "Harassment"
+- tapOn: "Also block .*"
+- tapOn: "Send report"
+- assertVisible: "Report received"
+- tapOn: "Done"

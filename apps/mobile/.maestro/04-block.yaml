@@ -1,0 +1,8 @@
+appId: in.aura.app
+---
+- launchApp
+- tapOn: "Inbox"
+- tapOn: "Chat with.*"
+- tapOn: "Block, report and more for.*"
+- tapOn: "Block .*"
+- assertNotVisible: "Hello from Maestro"

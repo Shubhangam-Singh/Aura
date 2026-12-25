@@ -1,0 +1,46 @@
+appId: in.aura.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Get started"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Send me a code"
+- tapOn: "Code"
+- inputText: ${CODE}
+- tapOn: "Day"
+- inputText: "5"
+- tapOn: "Month"
+- inputText: "3"
+- tapOn: "Year"
+- inputText: "2003"
+- hideKeyboard
+- tapOn: "Continue"
+- tapOn: "Yes, I am.*"
+- tapOn: "First name"
+- inputText: "Maestro"
+- tapOn: "Continue"
+- tapOn: "Woman"
+- tapOn: "Men"
+- tapOn: "Continue"
+- tapOn: "Add main photo"
+# Pick the first photo in the system picker, then confirm the crop.
+- tapOn:
+    point: "20%,35%"
+- tapOn:
+    text: "Crop|Done|Choose"
+    optional: true
+- tapOn: "Continue"
+- tapOn: "Music"
+- tapOn: "Chai"
+- tapOn: "Dance"
+- tapOn: "Continue"
+- tapOn: "Seeing where it goes"
+- tapOn: "Continue"
+- tapOn: "Allow the camera"
+- tapOn:
+    text: "While using the app|Allow|OK"
+- tapOn: "Take selfie"
+- tapOn: "Send for checking"
+- tapOn: "I agree"
+- assertVisible: "Hi, Maestro"

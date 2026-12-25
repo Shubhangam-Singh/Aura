@@ -1,0 +1,7 @@
+{
+  "name": "Aura",
+  "slug": "aura",
+  "bundleId": "in.aura.app",
+  "scheme": "aura",
+  "supportEmail": "support@example.invalid"
+}

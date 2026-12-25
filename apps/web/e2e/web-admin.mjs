@@ -1,0 +1,179 @@
+// Moderator, host and a person deleting their account, in a real browser against the local stack.
+// Needs: `pnpm db:start`, `pnpm --filter @aura/web build && pnpm --filter @aura/web start`, Playwright with Chromium.
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { db, fn, join, rpc, signUpWithCode, sql, totp, uniqueEmail, uploadRaw, MAIL } from '../../../supabase/tests-api/helpers.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
+const OUT = process.argv[2] ?? 'test-results/admin';
+mkdirSync(OUT, { recursive: true });
+
+async function register(name, gender) {
+  const me = await signUpWithCode(uniqueEmail(name.toLowerCase()));
+  await rpc(me, 'set_birth_date', { p_date: '2001-05-05' });
+  await rpc(me, 'update_profile', { p_first_name: name, p_vibe_tags: ['music', 'dance', 'chai'], p_intent: 'open' });
+  await rpc(me, 'set_preferences', { p_gender: gender, p_show_me: ['woman', 'man'] });
+  await fn(me, 'register-photo', { upload_path: await uploadRaw(me), position: 1 });
+  const v = await rpc(me, 'start_verification');
+  await fn(me, 'register-selfie', { upload_path: await uploadRaw(me), request_id: v.id });
+  await rpc(me, 'accept_terms', { p_version: '1' });
+  assert.equal((await rpc(me, 'complete_onboarding')).ok, true);
+  return me;
+}
+
+async function mailCode(email, after) {
+  for (let i = 0; i < 60; i++) {
+    const found = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json();
+    const fresh = found.messages?.find((m) => Date.parse(m.Created) >= after);
+    if (fresh) {
+      const msg = await (await fetch(`${MAIL}/api/v1/message/${fresh.ID}`)).json();
+      return (msg.Text || msg.HTML).match(/\b\d{6}\b/)[0];
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error('no email');
+}
+
+async function webSignIn(page, email) {
+  await new Promise((r) => setTimeout(r, 1100)); // one code per second per address
+  const after = Date.now() - 500;
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Send me a code' }).click();
+  await page.getByLabel('Code').fill(await mailCode(email, after));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+const browser = await chromium.launch();
+const problems = [];
+let shots = 0;
+const shot = async (page, name) => {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/${String(++shots).padStart(2, '0')}-${name}.png` });
+};
+async function tab() {
+  const context = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('dialog', (d) => void d.accept());
+  return page;
+}
+
+try {
+  await sql("update public.verification_requests set status='cancelled' where status='pending'");
+  await sql("update public.reports set status='reviewed' where status='received'");
+  const asha = await register('Asha', 'woman');
+  const vik = await register('Vik', 'man');
+  const modEmail = uniqueEmail('mod');
+  const mod = await signUpWithCode(modEmail);
+
+  // Not on the list: nothing.
+  const admin = await tab();
+  await admin.goto(`${WEB}/admin`);
+  await webSignIn(admin, modEmail);
+  await admin.getByText('This account is not an admin.').waitFor();
+  await sql('insert into private.admins (user_id) values ($1)', [mod.id]);
+  await admin.reload();
+
+  await admin.getByText('Scan this with an authenticator app').waitFor();
+  const secret = await admin.locator('code').innerText();
+  await admin.getByLabel('Authenticator code').fill(totp(secret));
+  await admin.getByRole('button', { name: 'Continue' }).click();
+
+  await admin.getByText(/1 of 2 waiting/).waitFor();
+  await admin.getByAltText('Selfie', { exact: true }).waitFor();
+  await admin.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
+  await shot(admin, 'selfie-queue');
+  await admin.keyboard.press('r');
+  await admin.getByText('Write a reason first.').waitFor();
+  await admin.locator('h1').click();
+  const ready = () => admin.locator('button:not([disabled])', { hasText: 'Approve (A)' }).waitFor();
+  await ready();
+  await admin.keyboard.press('a');
+  await admin.getByText(/1 of 1 waiting/).waitFor();
+  await ready();
+  await admin.keyboard.press('a');
+  await admin.getByText('Nothing waiting.').waitFor();
+
+  await admin.getByRole('tab', { name: 'Events' }).click();
+  await admin.getByRole('button', { name: 'New event' }).click();
+  const eventName = `Web Night ${Date.now() % 100000}`;
+  await admin.getByLabel('Name').fill(eventName);
+  await admin.getByLabel('Venue').fill('Open air theatre');
+  const local = (ms) => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  await admin.getByLabel('Starts').fill(local(Date.now() - 600000));
+  await admin.getByLabel('Status').selectOption('live');
+  assert.equal(await admin.getByLabel('Only this email domain').inputValue(), 'college.test', 'pilot domain prefilled');
+  await admin.getByRole('button', { name: 'Save' }).click();
+  const card = admin.locator('.card', { hasText: eventName });
+  await card.waitFor();
+  await card.getByLabel('Add a host by email').fill(asha.email);
+  await card.getByRole('button', { name: 'Add host' }).click();
+  await card.getByText(`Hosts: ${asha.email}`).waitFor();
+  await shot(admin, 'events');
+  const [{ id: eventId }] = await sql('select id from public.events where name=$1', [eventName]);
+
+  // The host sees a code and a count, never names.
+  const host = await tab();
+  await host.goto(`${WEB}/host/${eventId}`);
+  await webSignIn(host, asha.email);
+  await host.getByAltText('QR code to join the event').waitFor();
+  const code = (await host.locator('.code').innerText()).replace(/\s/g, '');
+  const preview = await rpc(vik, 'preview_event', { p_code: code });
+  assert.equal(preview.ok, true, 'the code on screen joins');
+  assert.equal((await rpc(vik, 'join_event', { p_ticket: preview.ticket, p_visibility: 'open', p_photo_mode: 'photo' })).ok, true);
+  await host.getByText('1 in the room').waitFor();
+  assert.ok(!(await host.content()).includes('Vik'), 'no names on the host screen');
+  await shot(host, 'host');
+  await host.context().setOffline(true);
+  await host.getByText('Waiting for a new code…').waitFor({ timeout: 60_000 });
+  await host.getByText(/Connection lost/).waitFor();
+  assert.equal(await host.getByAltText('QR code to join the event').count(), 0, 'no expired code left up');
+  await shot(host, 'host-offline');
+  await host.context().setOffline(false);
+  await host.getByAltText('QR code to join the event').waitFor();
+
+  // A report, handled.
+  const preview2 = await join(asha, eventId);
+  assert.equal(preview2.ok, true);
+  assert.equal((await rpc(asha, 'report_user', { p_reported_id: vik.id, p_reason: 'threats', p_details: 'Said something scary', p_block: false })).ok, true);
+  await admin.getByRole('tab', { name: /Reports/ }).click();
+  await admin.getByRole('cell', { name: 'URGENT' }).waitFor();
+  await shot(admin, 'report-queue');
+  await admin.getByRole('button', { name: 'Review' }).click();
+  await admin.getByText('“Said something scary”').waitFor();
+  await admin.getByLabel('Reason (needed for every action)').fill('Threat confirmed');
+  await admin.getByRole('button', { name: 'Suspend' }).click();
+  await admin.getByRole('heading', { name: 'Vik · suspended' }).waitFor();
+  await shot(admin, 'report-detail');
+  await admin.getByLabel('What you decided').fill('Suspended');
+  await admin.getByRole('button', { name: 'Mark reviewed' }).click();
+  await admin.getByText('No open reports.').waitFor();
+
+  // The suspended account can be found again.
+  await admin.getByRole('tab', { name: 'People' }).click();
+  await admin.getByText(/Vik · suspended/).waitFor();
+  await shot(admin, 'people');
+
+  // Deleting an account from the web.
+  const bye = await tab();
+  await bye.goto(`${WEB}/delete-account`);
+  await webSignIn(bye, asha.email);
+  await bye.getByLabel('Type DELETE to confirm').fill('DELETE');
+  await shot(bye, 'delete-account');
+  await bye.getByRole('button', { name: 'Delete my account' }).click();
+  await bye.getByText('Your account and data have been deleted.').waitFor();
+  assert.equal((await sql('select count(*)::int as n from auth.users where id=$1', [asha.id]))[0].n, 0);
+
+  await bye.goto(`${WEB}/legal/privacy`);
+  await bye.getByText(/DRAFT: needs review by a lawyer/).waitFor();
+  await shot(bye, 'privacy');
+  console.log('ADMIN JOURNEY PASSED', shots, 'screenshots');
+} finally {
+  if (problems.length) console.log('PAGE PROBLEMS:\n' + [...new Set(problems)].join('\n'));
+  for (const [i, c] of browser.contexts().entries()) await c.pages()[0]?.screenshot({ path: `${OUT}/zz-last-${i}.png` }).catch(() => {});
+  await browser.close();
+  await db.end();
+}

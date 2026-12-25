@@ -1,0 +1,43 @@
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
+import { Aura } from './Aura';
+
+/** Photo over aura. With no photo (Aura only, or not loaded yet) the aura stands in. */
+export function Portrait({
+  tags,
+  seed,
+  path,
+  url,
+  name,
+  animated,
+  style,
+}: {
+  tags: readonly string[];
+  seed: string;
+  path?: string | null;
+  url?: string;
+  name: string;
+  animated?: boolean;
+  style?: ViewStyle;
+}) {
+  return (
+    <View
+      style={[{ overflow: 'hidden' }, style]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={path ? `Photo of ${name}` : `${name}'s aura`}
+    >
+      <Aura tags={tags} seed={seed} animated={animated} style={StyleSheet.absoluteFill} />
+      {url && path ? (
+        <Image
+          // The cache key is the file, not the signed link, so a new link does not refetch.
+          source={{ uri: url, cacheKey: path }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={150}
+          recyclingKey={path}
+        />
+      ) : null}
+    </View>
+  );
+}

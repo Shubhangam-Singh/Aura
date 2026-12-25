@@ -1,0 +1,96 @@
+import { useCallback, useEffect } from 'react';
+import { keepPreviousData, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ROOM_REFRESH_MS } from '@aura/shared';
+import { useApi, useUserId } from './context';
+
+export const newQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 10_000,
+        networkMode: 'always',
+        refetchOnReconnect: true,
+        retry: (count) => count < 2,
+        retryDelay: (n) => Math.min(1000 * 2 ** n, 8_000),
+      },
+    },
+  });
+
+export function useMe() {
+  const api = useApi();
+  const userId = useUserId();
+  return useQuery({ queryKey: ['me', userId], queryFn: () => api.me(), enabled: !!userId });
+}
+
+export function useSession() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['session'],
+    queryFn: async () => {
+      const session = await api.mySession();
+      if (!session?.server_now) return session;
+      return { ...session, clock_offset: Date.parse(session.server_now) - Date.now() };
+    },
+    refetchInterval: 30_000,
+  });
+}
+
+export function useRoom(eventId: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['room', eventId],
+    queryFn: () => api.roomMembers(eventId!),
+    enabled: !!eventId,
+    refetchInterval: ROOM_REFRESH_MS,
+  });
+}
+
+export function useInbox() {
+  const api = useApi();
+  return useQuery({ queryKey: ['inbox'], queryFn: () => api.inboxCompliments(), refetchInterval: 30_000 });
+}
+export function useMatches() {
+  const api = useApi();
+  return useQuery({ queryKey: ['matches'], queryFn: () => api.matches(), refetchInterval: 30_000 });
+}
+export function useSent() {
+  const api = useApi();
+  return useQuery({ queryKey: ['sent'], queryFn: () => api.sentCompliments() });
+}
+
+/** Signed links for the photos on screen. Links last 5 minutes, so refresh a little earlier. */
+export function useMediaUrls(paths: (string | null | undefined)[]) {
+  const api = useApi();
+  const wanted = [...new Set(paths.filter((p): p is string => !!p))].sort();
+  const query = useQuery({
+    queryKey: ['media', wanted],
+    queryFn: () => api.mediaUrls(wanted),
+    enabled: wanted.length > 0,
+    staleTime: 4 * 60_000,
+    refetchInterval: 4 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+  return query.data ?? {};
+}
+
+export function useRefresh() {
+  const client = useQueryClient();
+  // Stable, because effects depend on it: a new function each render would run them every render.
+  return useCallback(
+    (...keys: string[]) => Promise.all(keys.map((k) => client.invalidateQueries({ queryKey: [k] }))),
+    [client],
+  );
+}
+
+/** Refetch inbox and chats whenever the server signals this person. */
+export function useUserSignals() {
+  const api = useApi();
+  const userId = useUserId();
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!userId) return;
+    return api.subscribe(`user:${userId}`, () => {
+      for (const key of ['inbox', 'matches', 'sent', 'me', 'messages']) void client.invalidateQueries({ queryKey: [key] });
+    });
+  }, [api, userId, client]);
+}

@@ -1,0 +1,157 @@
+import { readConfig } from '../src/lib/config';
+import { chunked, type KeyValue } from '../src/lib/chunkedStorage';
+import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/lib/demoApi';
+import { nextStep } from '../src/features/onboarding/steps';
+import { addPending, chatLines, markFailed, markSent, restoreOutbox, settle } from '../src/features/chat/outbox';
+import { authResult } from '../src/lib/authResult';
+import { tabBarSize } from '../src/ui/tabBar';
+import { errorMessage } from '@aura/shared';
+import { splitRoom } from '../src/features/room/merge';
+import { crashPlace } from '../src/lib/crash';
+import { planMessage } from '../src/features/safety/Safety';
+import { timeLeft } from '../src/lib/format';
+import { parseJoinCode } from '@aura/shared';
+
+describe('onboarding resume', () => {
+  const photo = { id: 'p', path: 'x', position: 1, status: 'pending' as const };
+  it('walks the steps from whatever the server already has', () => {
+    let me = emptyMe();
+    expect(nextStep(me, false)).toBe('birth_date');
+    me = { ...me, has_birth_date: true };
+    expect(nextStep(me, false)).toBe('name');
+    me = { ...me, first_name: 'A' };
+    expect(nextStep(me, false)).toBe('preferences');
+    me = { ...me, gender: 'woman', show_me: ['man'] };
+    expect(nextStep(me, false)).toBe('photos');
+    me = { ...me, photos: [photo] };
+    expect(nextStep(me, false)).toBe('photos');
+    expect(nextStep(me, true)).toBe('tags');
+    me = { ...me, vibe_tags: ['music', 'chai', 'film'] };
+    expect(nextStep(me, false)).toBe('intent');
+    me = { ...me, intent: 'open' };
+    expect(nextStep(me, false)).toBe('selfie');
+    expect(nextStep({ ...me, verification_status: 'rejected' }, false)).toBe('selfie');
+    expect(nextStep({ ...me, verification_status: 'pending' }, false)).toBe('terms');
+  });
+  it('goes back to photos if they were all removed', () => {
+    expect(nextStep({ ...readyMe(), state: 'onboarding', photos: [] }, true)).toBe('photos');
+  });
+});
+
+describe('message retry', () => {
+  const stored = { id: '1', client_id: 'c1', sender_id: 'me', body: 'hi', created_at: '' };
+  it('shows sending, failed and sent without duplicates', () => {
+    let box = addPending([], 'c1', 'hi');
+    expect(chatLines([], box, 'me')[0]).toMatchObject({ status: 'sending' });
+    box = markFailed(box, 'c1', 'offline');
+    expect(chatLines([], box, 'me')[0]).toMatchObject({ status: 'failed', error: 'offline' });
+    box = addPending(box, 'c1', 'hi');
+    expect(box).toHaveLength(1);
+    // The first try reached the server after all: show it once.
+    expect(chatLines([stored], box, 'me')).toHaveLength(1);
+    expect(settle(box, [stored], 'me')).toHaveLength(0);
+  });
+  it('keeps a delivered message on screen until the list has it', () => {
+    const box = markSent(addPending([], 'c1', 'hi'), 'c1');
+    expect(chatLines([], box, 'me')).toMatchObject([{ body: 'hi', status: 'sent' }]);
+    expect(settle(box, [], 'me')).toBe(box);
+  });
+  it('offers an interrupted send again after the app is reopened', () => {
+    expect(restoreOutbox(addPending([], 'c1', 'hi'))).toMatchObject([{ client_id: 'c1', status: 'failed' }]);
+  });
+  it('does not confuse another person’s client id with mine', () => {
+    expect(chatLines([{ ...stored, sender_id: 'them' }], addPending([], 'c1', 'yo'), 'me')).toHaveLength(2);
+  });
+});
+
+describe('room grid', () => {
+  const m = (id: string) => ({ user_id: id });
+  it('holds new people back and drops leavers at once', () => {
+    const shown = new Set(['a', 'b']);
+    expect(splitRoom([m('c'), m('a')], shown)).toEqual({ visible: [m('a')], waiting: 1 });
+  });
+  it('shows everyone when the grid is empty', () => {
+    expect(splitRoom([m('c')], new Set(['a']))).toEqual({ visible: [m('c')], waiting: 0 });
+    expect(splitRoom([m('c')], null).waiting).toBe(0);
+  });
+});
+
+describe('configuration safety', () => {
+  const env = { EXPO_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x' };
+  it('refuses demo mode in production', () => {
+    expect(() => readConfig({ EXPO_PUBLIC_DEMO_MODE: '1' }, false)).toThrow('Demo mode');
+    expect(readConfig({ EXPO_PUBLIC_DEMO_MODE: '1' }, true).demo).toBe(true);
+  });
+  it('refuses a secret key and plain http', () => {
+    expect(() => readConfig({ ...env, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_abc' }, true)).toThrow('secret');
+    expect(() => readConfig({ ...env, EXPO_PUBLIC_SUPABASE_URL: 'http://x' }, false)).toThrow('https');
+    expect(readConfig(env, false).missing).toBe(false);
+    expect(readConfig({}, true).missing).toBe(true);
+  });
+});
+
+describe('session storage', () => {
+  const map = new Map<string, string>();
+  const store: KeyValue = {
+    getItem: async (k) => map.get(k) ?? null,
+    setItem: async (k, v) => void map.set(k, v),
+    removeItem: async (k) => void map.delete(k),
+  };
+  it('splits long sessions and cleans up', async () => {
+    const s = chunked(store);
+    const long = 'x'.repeat(5000);
+    await s.setItem('auth', long);
+    expect([...map.values()].every((v) => v.length <= 1800)).toBe(true);
+    expect(await s.getItem('auth')).toBe(long);
+    await s.setItem('auth', 'short');
+    expect(await s.getItem('auth')).toBe('short');
+    await s.removeItem('auth');
+    expect(map.size).toBe(0);
+  });
+});
+
+describe('small things', () => {
+  it('a shared plan names the event and nobody else', () => {
+    const text = planMessage({ name: 'Riviera', venue_label: 'Lawn', expires_at: new Date().toISOString() });
+    expect(text).toContain('Riviera');
+    expect(text).toContain('Lawn');
+  });
+  it('counts time down', () => {
+    expect(timeLeft(new Date(Date.parse('2026-01-01T02:05:00Z')).toISOString(), Date.parse('2026-01-01T00:00:00Z'))).toBe('2h 5m left');
+  });
+  it('the demo code is a valid code', () => {
+    expect(parseJoinCode(DEMO_CODE)).toBe(DEMO_CODE);
+  });
+  it('the demo behaves like the server for a pass and a second compliment', async () => {
+    const api = demoApi({ signedIn: true, me: readyMe() });
+    await api.joinEvent('t', 'open', 'photo');
+    const [first] = await api.roomMembers('demo-event');
+    await api.sendCompliment('demo-3', 1);
+    expect(await api.sendCompliment('demo-3', 1)).toMatchObject({ error: 'already_sent' });
+    await api.block(first!.user_id);
+    expect(await api.sendCompliment(first!.user_id, 1)).toMatchObject({ error: 'unavailable' });
+  });
+});
+
+describe('crash reports', () => {
+  it('keep component names only', () => {
+    const stack = '\n    at Card (http://localhost/x.js?user=a@b.com:1:2)\n    in RoomView\n    at div\n';
+    expect(crashPlace(stack)).toBe('Card\nRoomView');
+  });
+});
+
+describe('sign-in errors', () => {
+  it('talk about the email code, never the QR code', () => {
+    const result = authResult({ message: 'Token has expired', status: 403 }, 'wrong_email_code');
+    expect(result).toEqual({ ok: false, error: 'wrong_email_code' });
+    expect(errorMessage('wrong_email_code')).not.toMatch(/scan/i);
+    expect(authResult({ message: 'Failed to fetch' }, 'x')).toMatchObject({ error: 'offline' });
+    expect(authResult({ message: 'slow down', status: 429 }, 'x')).toMatchObject({ error: 'rate_limited' });
+  });
+});
+
+describe('tab bar', () => {
+  it('keeps its height above the phone’s own bar', () => {
+    for (const inset of [0, 34, 48]) expect(tabBarSize(inset).height - tabBarSize(inset).paddingBottom).toBe(64);
+  });
+});

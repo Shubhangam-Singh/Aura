@@ -1,0 +1,82 @@
+'use client';
+import { useState } from 'react';
+import { mediaUrls, rpc } from '../../lib/supabase';
+import { useLoad } from '../../lib/useLoad';
+
+type User = {
+  id: string;
+  first_name: string | null;
+  bio: string;
+  status: string;
+  verification_status: string;
+  photos: { id: string; path: string; status: string }[];
+  actions: { action: string; reason: string; at: string }[];
+  reports: { id: string; reason: string; status: string; at: string }[];
+} | null;
+
+/** Status, history and reports. Birth date and preferences stay hidden unless asked for, and asking is logged. */
+export function UserPanel({ userId, reportId }: { userId: string; reportId?: string }) {
+  const user = useLoad(() => rpc<User>('admin_get_user', { p_user_id: userId }), userId);
+  const urls = useLoad(() => mediaUrls(user.data?.photos.map((p) => p.path) ?? []), user.data?.photos.map((p) => p.path).join());
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [secret, setSecret] = useState<{ date_of_birth: string; gender: string } | null>(null);
+  const u = user.data;
+
+  async function run(action: () => Promise<unknown>) {
+    setError('');
+    try {
+      await action();
+      setReason('');
+      user.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  if (user.error) return <p role="alert" className="error">{user.error}</p>;
+  if (!u) return <p className="muted">This account no longer exists, or is loading.</p>;
+  return (
+    <div className="card">
+      <h2>{u.first_name ?? 'No name'} · {u.status.replace('_', ' ')}</h2>
+      <p className="muted">Photo check: {u.verification_status}. {u.bio}</p>
+      <div className="photos">
+        {u.photos.map((p) => (
+          <figure key={p.id}>
+            <img src={urls.data?.[p.path]} alt="Profile" />
+            <figcaption className="row">
+              {p.status}
+              <button className="danger" onClick={() => void run(() => rpc('admin_remove_photo', { p_photo_id: p.id, p_reason: reason }))}>Remove</button>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      <label>
+        Reason (needed for every action)
+        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+      </label>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="row">
+        {(['suspend', 'ban', 'restore'] as const).map((a) => (
+          <button key={a} className={a === 'restore' ? 'secondary' : 'danger'}
+            onClick={() => void run(() => rpc('admin_user_action', { p_user_id: userId, p_action: a, p_reason: reason }))}>
+            {a[0]!.toUpperCase() + a.slice(1)}
+          </button>
+        ))}
+        {reportId && (
+          <button className="secondary" onClick={() => void run(async () => {
+            const res = await rpc<{ date_of_birth: string; gender: string }>('admin_reveal_private', { p_user_id: userId, p_report_id: reportId, p_reason: reason });
+            setSecret(res);
+          })}>Show birth date (logged)</button>
+        )}
+      </div>
+      {secret && <p>Born {secret.date_of_birth}. Gender: {secret.gender}.</p>}
+      <h3>History</h3>
+      {!u.actions.length && <p className="muted">No actions.</p>}
+      {u.actions.map((a, i) => <p key={i}>{new Date(a.at).toLocaleString()} · {a.action}: {a.reason}</p>)}
+      <h3>Reports about them</h3>
+      {!u.reports.length && <p className="muted">None.</p>}
+      {u.reports.map((r) => <p key={r.id}>{new Date(r.at).toLocaleString()} · {r.reason} · {r.status}</p>)}
+    </div>
+  );
+}

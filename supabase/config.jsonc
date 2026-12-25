@@ -1,0 +1,70 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Local development. Hosted projects are configured in the dashboard: see docs/RUNBOOK.md.
+  "project_id": "aura",
+  "api": {
+    "enabled": true,
+    "port": 54321,
+    "schemas": ["public"],
+    "extra_search_path": ["extensions"],
+    "max_rows": 1000,
+    // Nothing in public is reachable without an explicit GRANT.
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 17,
+    "seed": { "enabled": true, "sql_paths": ["./seed.sql"] }
+  },
+  "realtime": { "enabled": true },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": true, "port": 54324 },
+  "storage": { "enabled": true, "file_size_limit": "6MiB" },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:3000",
+    "additional_redirect_urls": [],
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "refresh_token_reuse_interval": 10,
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "enable_manual_linking": false,
+    "minimum_password_length": 12,
+    "rate_limit": {
+      // Generous for local tests. Set real limits in the hosted dashboard (docs/RUNBOOK.md).
+      "email_sent": 10000,
+      "token_refresh": 3000,
+      "sign_in_sign_ups": 10000,
+      "token_verifications": 10000
+    },
+    "email": {
+      "enable_signup": true,
+      "double_confirm_changes": true,
+      // Must stay on: nobody gets a session for an address they have not proved.
+      "enable_confirmations": true,
+      "max_frequency": "1s",
+      "otp_length": 6,
+      "otp_expiry": 600,
+      "template": {
+        "magic_link": { "subject": "Your sign-in code", "content_path": "./supabase/templates/otp.html" },
+        "confirmation": { "subject": "Your sign-in code", "content_path": "./supabase/templates/otp.html" }
+      }
+    },
+    "mfa": {
+      "max_enrolled_factors": 3,
+      "totp": { "enroll_enabled": true, "verify_enabled": true }
+    }
+  },
+  "edge_runtime": { "enabled": true, "policy": "per_worker", "deno_version": 2 },
+  "functions": {
+    // Each function checks the caller itself (supabase/functions/_shared/http.ts).
+    "register-photo": { "verify_jwt": false },
+    "register-selfie": { "verify_jwt": false },
+    "media-urls": { "verify_jwt": false },
+    "delete-account": { "verify_jwt": false },
+    "maintenance": { "verify_jwt": false }
+  },
+  "analytics": { "enabled": false }
+}
