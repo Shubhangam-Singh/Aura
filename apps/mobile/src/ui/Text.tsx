@@ -2,7 +2,9 @@ import { Platform, StyleSheet, Text, useWindowDimensions, type TextProps, type T
 import { Children, type ReactNode } from 'react';
 import { color, type } from './theme';
 
-type Props = TextProps & { variant?: keyof typeof type; tone?: 'bone' | 'muted' | 'danger' | 'seaglass' | 'ink' | 'marigold'; center?: boolean };
+type Props = TextProps & { variant?: keyof typeof type; tone?: 'bone' | 'muted' | 'danger' | 'seaglass' | 'ink' | 'marigold'; center?: boolean;
+  /** Words somebody wrote: shown and copied exactly as they are. */
+  asWritten?: boolean };
 
 /** A browser has no text size setting, so the capture tool sets one for looking at large text. */
 const scale = Platform.OS === 'web' ? ((globalThis as { __TEXT_SCALE__?: number }).__TEXT_SCALE__ ?? 1) : 1;
@@ -21,7 +23,7 @@ export function tidy(children: ReactNode): ReactNode {
     !start.endsWith('·') && start.length - start.trimEnd().lastIndexOf(' ') - 1 + last.length <= KEEP_TOGETHER ? `${start}\u00A0${last}` : whole);
 }
 
-export function T({ variant = 'body', tone, center, style, children, ...rest }: Props) {
+export function T({ variant = 'body', tone, center, asWritten, style, children, ...rest }: Props) {
   const { width } = useWindowDimensions();
   // With large text two joined words may not fit one line, so each word wraps by itself.
   const large = useTextScale() > 1.3;
@@ -32,7 +34,7 @@ export function T({ variant = 'body', tone, center, style, children, ...rest }: 
       style={[type[variant], variant === 'title' && width < 360 && styles.narrow, tone && { color: color[tone] }, center && { textAlign: 'center' }, style,
         bigger(StyleSheet.flatten([type[variant], style]) as TextStyle, rest.maxFontSizeMultiplier ?? Infinity)]}
     >
-      {large ? children : Array.isArray(children) ? Children.toArray(tidy(children)) : tidy(children)}
+      {large || asWritten ? children : Array.isArray(children) ? Children.toArray(tidy(children)) : tidy(children)}
     </Text>
   );
 }

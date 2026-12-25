@@ -102,13 +102,13 @@ function Queue<T extends { id: string; first_name: string; created_at: string }>
     try {
       await review(item, approve, approve ? null : reason.trim());
       setReason('');
+      // On to the next person, not back to one that was skipped. After a failure the same person stays.
+      setChosen(list[at + 1]?.id ?? list[at - 1]?.id ?? null);
       said(`${item.first_name}: ${approve ? 'approved' : 'rejected'}`);
     } catch (e) {
       setError((e as Error).message);
     }
     setBusy(false);
-    // On to the next person, not back to one that was skipped.
-    setChosen(list[at + 1]?.id ?? list[at - 1]?.id ?? null);
     items.reload();
     onChange();
   }, [item, busy, seen, reason, review, items, onChange, said, list, at]);

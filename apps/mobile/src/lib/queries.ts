@@ -110,3 +110,12 @@ export function useMessages(matchId: string) {
   const messages = useMemo(() => (pages ? [...pages].reverse().flat() : undefined), [pages]);
   return { ...query, messages };
 }
+
+/**
+ * Set from the moment Join is tapped until the server has really answered. While it is set nobody knows whether
+ * this person is visible, so no screen may say that they are not.
+ */
+const JOINING = ['joining'];
+export type Joining = { failedAt: number | null };
+export const setJoining = (client: QueryClient, value: Joining | null) => client.setQueryData<Joining | null>(JOINING, value);
+export const useJoining = () => useQuery<Joining | null>({ queryKey: JOINING, queryFn: () => null, enabled: false, initialData: null, staleTime: Infinity }).data;

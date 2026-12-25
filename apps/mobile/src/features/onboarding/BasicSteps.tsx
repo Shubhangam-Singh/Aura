@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { router } from 'expo-router';
+import { open } from '../../lib/open';
 import { ageOn, LEGAL_DOCS, nameSchema, parseBirthDate, TERMS_VERSION } from '@aura/shared';
 import type { Result } from '../../lib/api';
 import { useApi } from '../../lib/context';
@@ -163,8 +163,8 @@ export function TermsStep({ saved }: StepProps) {
           })}>
           <T variant="small" center>You also accept the documents below.</T>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.lg, marginTop: -space.sm }}>
-            <TextLink title="Terms" onPress={() => router.push('/legal/terms')} />
-            <TextLink title="Privacy Policy" onPress={() => router.push('/legal/privacy')} />
+            <TextLink title="Terms" onPress={() => open('/legal/terms')} />
+            <TextLink title="Privacy Policy" onPress={() => open('/legal/privacy')} />
           </View>
         </MainAction>
       }>

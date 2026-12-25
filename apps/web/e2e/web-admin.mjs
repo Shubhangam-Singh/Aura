@@ -104,6 +104,12 @@ try {
   await admin.getByRole('heading', { name: 'Moderation' }).click();
   const ready = () => admin.locator('button:not([disabled])', { hasText: 'Approve' }).waitFor();
   await ready();
+  // A decision that fails keeps the same person on screen, so trying again cannot approve somebody else.
+  await admin.route('**/rpc/admin_review_verification', (r) => r.abort(), { times: 1 });
+  const name = await admin.locator('.card h2').first().innerText();
+  await admin.keyboard.press('a');
+  await admin.getByText(/That did not work/).waitFor();
+  assert.equal(await admin.locator('.card h2').first().innerText(), name);
   // A key held down decides about one person only.
   await admin.keyboard.down('a');
   for (let i = 0; i < 8; i++) { await admin.waitForTimeout(100); await admin.keyboard.down('a'); }

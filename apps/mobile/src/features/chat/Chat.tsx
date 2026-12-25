@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { errorMessage, MAX_MESSAGE } from '@aura/shared';
 import { OfflineError } from '../../lib/api';
 import { useApi, useUserId } from '../../lib/context';
+import { open } from '../../lib/open';
 import { chatTipSeen, dismissChatTip, loadOutbox, saveOutbox } from '../../lib/prefs';
 import { useMatches, useMediaUrls, useMessages, useRefresh } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
-import { ChatSkeleton, HeaderSkeleton, color, Confirm, Empty, ErrorState, gutter, Icon, IconButton, Portrait, Screen, SendBar, space, T } from '../../ui';
+import { ChatSkeleton, HeaderSkeleton, color, Confirm, Empty, ErrorState, gutter, Icon, IconButton, Portrait, Screen, SendBar, space, T, useToast } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
@@ -31,6 +32,7 @@ export function Chat() {
   const [tip, setTip] = useState(false);
   const [confirmUnmatch, setConfirmUnmatch] = useState(false);
   const { busy, error: unmatchError, run } = useAction();
+  const toast = useToast();
   const [restored, setRestored] = useState(false);
 
   useEffect(() => {
@@ -114,7 +116,7 @@ export function Chat() {
         <Header
           title={match.first_name}
           before={
-            <Pressable accessibilityRole="button" accessibilityLabel={`View ${match.first_name}’s profile`} onPress={() => router.push(`/profile/${id}`)} style={styles.face}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`View ${match.first_name}’s profile`} onPress={() => open(`/profile/${id}`)} style={styles.face}>
               <Portrait tags={match.vibe_tags} seed={match.other_id} path={match.photo_path} url={match.photo_path ? urls[match.photo_path] : undefined}
                 name={match.first_name} style={{ width: 36, height: 36, borderRadius: 18 }} />
             </Pressable>
@@ -122,8 +124,8 @@ export function Chat() {
           right={
             <SafetyMenu userId={match.other_id} name={match.first_name} contextType="chat" contextId={id} onBlocked={goBack}
               items={[
-                { icon: 'me', label: 'View profile', onPress: () => router.push(`/profile/${id}`) },
-                { icon: 'shield', label: 'Safety tips', onPress: () => router.push('/safety') },
+                { icon: 'me', label: 'View profile', onPress: () => open(`/profile/${id}`) },
+                { icon: 'shield', label: 'Safety tips', onPress: () => open('/safety') },
                 { icon: 'unmatch', label: 'Unmatch', onPress: () => setConfirmUnmatch(true) },
               ]} />
           }
@@ -172,13 +174,18 @@ export function Chat() {
                   style={[styles.bubble, line.mine ? styles.mine : styles.theirs, !last && (line.mine ? { borderBottomRightRadius: 6 } : { borderBottomLeftRadius: 6 }),
                     !first && (line.mine ? { borderTopRightRadius: 6 } : { borderTopLeftRadius: 6 }), line.status !== 'sent' && { opacity: 0.6 }]}>
                   {/* Plain text: links are never tappable. */}
-                  <T tone={line.mine ? 'ink' : 'bone'}>{line.body}</T>
+                  <T asWritten tone={line.mine ? 'ink' : 'bone'}>{line.body}</T>
                 </View>
                 {line.status === 'failed' && line.final ? (
                   <View style={styles.retry}>
                     <Icon name="alert" size={16} tint={color.danger} />
                     <T variant="small" tone="danger" style={{ flexShrink: 1 }}>{`Not sent. ${line.error}`}</T>
-                    <TextLink title="Change it" onPress={() => { setDraft((d) => (d.trim() ? `${line.body}\n${d}` : line.body).slice(0, MAX_MESSAGE)); setBox((b) => drop(b, line.key)); }} />
+                    <TextLink title="Change it" onPress={() => {
+                      const both = draft.trim() ? `${line.body}\n${draft}` : line.body;
+                      if (both.length > MAX_MESSAGE) return toast('Send or clear what you are writing first');
+                      setDraft(both);
+                      setBox((b) => drop(b, line.key));
+                    }} />
                   </View>
                 ) : line.status === 'failed' ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={`Not sent. ${line.error} Try again`} onPress={() => void deliver(line.key, line.body)} style={styles.retry}>

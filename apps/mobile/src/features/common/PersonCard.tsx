@@ -9,6 +9,15 @@ export const vibes = (tags: readonly string[]) => tagWords(tags).join('\u00A0· 
 
 /** A long name is shortened, the age never is. */
 export function NameAge({ name, age }: { name: string; age: number }) {
+  // With large text there is no room for both on one line of a small card.
+  if (useTextScale() > 1.3) {
+    return (
+      <View>
+        <T variant="strong" numberOfLines={1}>{name}</T>
+        <T variant="strong">{age}</T>
+      </View>
+    );
+  }
   return (
     <View style={{ flexDirection: 'row' }}>
       <T variant="strong" numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T>

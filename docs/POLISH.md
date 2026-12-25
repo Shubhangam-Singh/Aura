@@ -70,3 +70,6 @@ Left as they are: hosts stay visible on event cards (few events in a pilot), and
 Round 2: bug and safety 3 important, 7 minor; design 2 important, 9 minor. No critical. All important ones fixed. The worst was a
 fix from round 1 that never worked ("Leave without saving"): its unit test replaced the broken part, so there is now a browser
 check too (`capture.mjs`, `edit-left`).
+
+Round 3: 2 important, 5 minor, no critical, all fixed: a failed decision no longer moves the moderator's queue on, and while
+Join has no answer Home says that it is checking. Requests now give up after 20 seconds instead of hanging.

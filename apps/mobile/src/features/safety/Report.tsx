@@ -6,7 +6,7 @@ import type { ReportInput } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { tick } from '../../lib/haptics';
 import { useRefresh } from '../../lib/queries';
-import { Choice, color, Field, Icon, MainAction, radius, Screen, space, T, useTextScale } from '../../ui';
+import { Choice, color, Empty, Field, Icon, MainAction, radius, Screen, space, T, useTextScale } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { useAction } from '../common/useAction';
 
@@ -42,13 +42,23 @@ export function Report() {
     await refresh('room', 'inbox', 'matches', 'sent', 'reports', 'blocked');
   }
 
+  if (!params.userId) {
+    return (
+      <Screen>
+        <Header title="Report" />
+        <Empty icon="report" title="Choose someone first" body="Report from their profile, their compliment or your chat. Ended chats are in the safety centre." action="Open the safety centre" onAction={() => router.replace('/safety')} />
+      </Screen>
+    );
+  }
+  const name = params.name || 'this person';
+
   if (done) {
     return (
       <Screen footer={<MainAction title="Done" onPress={() => (block ? router.dismissTo('/home') : goBack())} />}>
         <View style={styles.done}>
           <Icon name="shield" size={44} tint={color.seaglass} />
           <T variant="title" center>Report received</T>
-          <T center>{`Thank you. A person will read it. ${params.name} is never told who reported them${block ? ', and you will not see each other again' : ''}.`}</T>
+          <T center>{`Thank you. A person will read it. ${name} is never told who reported them${block ? ', and you will not see each other again' : ''}.`}</T>
           <T tone="muted" center>If you are in danger now, call 112 or find event staff.</T>
         </View>
       </Screen>
@@ -64,12 +74,12 @@ export function Report() {
   ) : null;
   return (
     <Screen footer={
-      <MainAction title="Send report" busy={busy} error={blockedOnly ? `${params.name} is blocked, but the report was not sent. ${error ?? ''}` : error}
+      <MainAction title="Send report" busy={busy} error={blockedOnly ? `${name} is blocked, but the report was not sent. ${error ?? ''}` : error}
         missing={reason ? null : 'Choose what is wrong.'} onPress={() => void send()}>
         {large ? null : urgent}
       </MainAction>
     }>
-      <Header title={`Report ${params.name}`} />
+      <Header title={`Report ${name}`} />
       <T tone="muted">Only the people who review reports see this.</T>
       <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
         {REPORT_REASONS.map((r) => <Choice key={r.id} label={r.label} selected={reason === r.id} onPress={() => { tick(); setReason(r.id); }} />)}
@@ -77,7 +87,7 @@ export function Report() {
       {/* With large text the note scrolls, so the reasons keep their room. */}
       {large ? urgent : null}
       <Field label="What happened? (optional)" value={details} onChangeText={setDetails} multiline maxLength={1000} style={{ minHeight: 96, textAlignVertical: 'top' }} />
-      <Choice label={`Also block ${params.name}`} detail="You disappear from each other at once." multiple selected={block} onPress={() => setBlock(!block)} />
+      <Choice label={`Also block ${name}`} detail="You disappear from each other at once." multiple selected={block} onPress={() => setBlock(!block)} />
     </Screen>
   );
 }
