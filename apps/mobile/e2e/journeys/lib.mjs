@@ -29,7 +29,8 @@ const helpers = (p, name) => {
     gone: async (locator) => { await p.waitForFunction(([n]) => ![...document.querySelectorAll('[role=button]')].some((e) => e.getAttribute('aria-label') === n && e.offsetParent), [locator]); },
     tab: (n) => p.getByRole('tab', { name: new RegExp(`^${n}`) }).filter({ visible: true }).click(),
     open: (path) => p.goto(APP + path),
-    text: () => p.evaluate(() => document.body.innerText),
+    /** What is on screen, with the no-break spaces that keep last words together read as spaces. */
+    text: () => p.evaluate(() => document.body.innerText.replaceAll('\u00a0', ' ')),
     offline: (yes) => p.context().setOffline(yes),
     /** Waits for the next step of onboarding to take taps. */
     settle: () => p.waitForTimeout(450),

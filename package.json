@@ -13,6 +13,7 @@
     "db:stop": "bash scripts/supabase.sh stop",
     "db:reset": "bash scripts/supabase.sh db reset",
     "db:test": "bash scripts/supabase.sh test db",
+    "e2e": "node apps/mobile/e2e/run.mjs",
     "api:test": "node --test --test-concurrency=1 supabase/tests-api/*.test.mjs",
     "secrets:scan": "bash scripts/scan-secrets.sh",
     "prepare": "git config core.hooksPath .githooks || true"

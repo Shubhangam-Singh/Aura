@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import { join, newEvent, quickMember } from '../../../../supabase/tests-api/helpers.mjs';
-import { assert, currentCode, done, journey, person, rpc, sql } from './lib.mjs';
+import { assert, currentCode, done, journey, person, rpc, sql, until } from './lib.mjs';
 after(done);
 const ignore = /offline|request_failed|Failed to fetch|WebSocket/i;
 
@@ -51,4 +51,25 @@ test('10. airplane mode while joining, sending a compliment and chatting', { tim
   // Someone who only looks around offline is told, and it comes back by itself.
   await h.open('/inbox');
   await h.button(/^Chat with Ivy/).waitFor();
+}));
+
+test('the answer to Join never comes: Home does not claim that nobody can see them', { timeout: 90_000 }, journey('hanging', async () => {
+  const event = await newEvent();
+  const h = await person('Kit', 'man', { ignore });
+  await h.tap('Type the code instead');
+  await h.type('Event code', await currentCode(event));
+  await h.tap('Continue');
+  await h.see('Join the room');
+  await h.pick('radio', /^Open/);
+  await h.pick('radio', /^Show my photo/);
+  // The server does its part, then the line goes silent.
+  await h.p.route('**/rpc/join_event', async (r) => { await r.fetch(); });
+  await h.p.route('**/rpc/get_my_session', (r) => r.abort());
+  await h.tap('Join');
+  await until('joined', async () => (await sql('select count(*)::int as n from public.room_sessions where user_id=$1 and left_at is null', [h.id]))[0].n === 1);
+  await h.tap('Back');
+  await h.see('Checking if you are in the room');
+  assert.ok(!/nobody can see you/i.test(await h.text()));
+  await h.p.unroute('**/rpc/get_my_session');
+  await h.button('Leave').waitFor(); // within seconds, by itself
 }));
