@@ -12,17 +12,20 @@ type User = {
   photos: { id: string; path: string; status: string }[];
   actions: { action: string; reason: string; at: string }[];
   reports: { id: string; reason: string; status: string; at: string }[];
-} | null;
+};
+type Deleted = { deleted: true; now: { id: string; first_name: string | null; status: string }[] };
 
 /** Status, history and reports. Birth date and preferences stay hidden unless asked for, and asking is logged. */
 export function UserPanel({ userId, reportId }: { userId: string; reportId?: string }) {
-  const user = useLoad(() => rpc<User>('admin_get_user', { p_user_id: userId }), userId);
-  const urls = useLoad(() => mediaUrls(user.data?.photos.map((p) => p.path) ?? []), user.data?.photos.map((p) => p.path).join());
+  const user = useLoad(() => rpc<User | Deleted>('admin_get_user', { p_user_id: userId }), userId);
+  const photos = user.data && !('deleted' in user.data) ? user.data.photos.map((p) => p.path) : [];
+  const urls = useLoad(() => mediaUrls(photos), photos.join());
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [secret, setSecret] = useState<{ date_of_birth: string; gender: string } | null>(null);
-  const u = user.data;
+  const u = user.data && !('deleted' in user.data) ? user.data : null;
+  const gone = user.data && 'deleted' in user.data ? user.data : null;
 
   async function run(action: () => Promise<unknown>) {
     setError('');
@@ -60,7 +63,8 @@ export function UserPanel({ userId, reportId }: { userId: string; reportId?: str
     return (
       <div className="card">
         <h2>Deleted account</h2>
-        <p className="muted">You can still decide. It applies to the address, and to any account it has now.</p>
+        <p className="muted">You can still decide. Suspend and ban apply to the address and to any account it has now. Restore undoes only what this old account caused.</p>
+        {gone?.now.map((a) => <p key={a.id}>The address now belongs to <strong>{a.first_name ?? 'an unfinished account'}</strong>: {a.status.replace('_', ' ')}.</p>)}
         {decide}
         {done && <p role="status">{done}</p>}
       </div>

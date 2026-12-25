@@ -4,9 +4,8 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/foundation   Phase: FINAL_POLISH section 3   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/2 (section 2, waiting for its review)
 
 ## Next step
-Fix what the section 2 reviewers found on `fix/confirmed-bugs` (reporting rules, export, birth date double tap) and merge it.
-Their design findings on shared parts (fade above the footer, sheet shade, dimmed button, stray last words) are fixed on this branch. Then rebuild the screens (sections 4 and 5)
-with the new components in `apps/mobile/src/ui`, looking at each with `apps/mobile/e2e/capture.mjs`.
+Section 2 (`fix/confirmed-bugs`, pull request 2): review rounds 1 and 2 are fixed; merge it when round 3 is clean and CI is green.
+This branch holds sections 3 to 5: finish the web app, then look at every state with `apps/mobile/e2e/capture.mjs`, review, merge.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.

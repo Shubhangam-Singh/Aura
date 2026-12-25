@@ -1,7 +1,7 @@
 -- Attacks on reporting found in review. Each block is one attack.
 begin;
 select tests.clean();
-select plan(29);
+select plan(50);
 create temp table ctx as select tests.member('V') as v, tests.member('X') as x, tests.member('A') as a, tests.member('B') as b,
   tests.member('C') as c, tests.member('D') as d, tests.member('Mod') as admin, tests.event() as ev;
 grant select on ctx to authenticated;
@@ -160,5 +160,99 @@ select pg_temp.report('c', 'd', 'harassment', 'third story');
 select tests.logout();
 select is((select snapshot->>'details' from private.report_evidence), 'third story', 'expired evidence is taken afresh');
 
+-- Round 2 of the review. Each person can help hide someone once; after a decision their reports only queue.
+select pg_temp.reset();
+select pg_temp.report('b', 'd', 'under_18'); select pg_temp.act('d', 'suspend'); select pg_temp.act('d', 'restore');
+select pg_temp.report('b', 'd', 'under_18');
+select is(pg_temp.status('d'), 'active', 'repeating an urgent report after an appeal does not hide again');
+select pg_temp.report('b', 'd', 'threats');
+select is(pg_temp.status('d'), 'active', 'nor does another urgent reason');
+select tests.logout();
+select is((select count(*)::int from public.reports where reported_id = pg_temp.id('d') and status = 'received' and priority = 'urgent'), 2, 'both wait for a moderator');
+
+select pg_temp.reset();
+select pg_temp.report('b', 'd', 'under_18'); select pg_temp.report('c', 'd', 'under_18'); select pg_temp.act('d', 'restore');
+select pg_temp.report('c', 'd', 'under_18');
+select is(pg_temp.status('d'), 'active', 'an accomplice who had already reported does not get a second go');
+
+select pg_temp.reset();
+select pg_temp.report('a', 'd', 'other'); select pg_temp.report('b', 'd', 'other'); select pg_temp.report('c', 'd', 'other');
+select pg_temp.act('d', 'restore');
+select pg_temp.report('a', 'd', 'spam_scam'); select pg_temp.report('b', 'd', 'spam_scam'); select pg_temp.report('c', 'd', 'spam_scam');
+select is(pg_temp.status('d'), 'active', 'the same three cannot do it twice');
+select pg_temp.report('a', 'd', 'threats');
+select is(pg_temp.status('d'), 'under_review', 'but one of them can still raise an emergency');
+
+-- Older ordinary reports of a restored person are counted again.
+select pg_temp.reset();
+select pg_temp.report('b', 'd', 'other');
+select pg_temp.report('a', 'b', 'under_18');
+select is(pg_temp.status('b'), 'under_review');
+select pg_temp.report('a', 'd', 'other'); select pg_temp.report('c', 'd', 'other');
+select is(pg_temp.status('d'), 'active', 'a hidden reporter is not one of three');
+select pg_temp.act('b', 'restore');
+select is(pg_temp.status('d'), 'under_review', 'and is again once restored');
+
+-- Banned reporters who delete their accounts still do not count.
+select pg_temp.reset();
+select pg_temp.report('a', 'd', 'other'); select pg_temp.report('b', 'd', 'other');
+select pg_temp.act('a', 'ban'); select pg_temp.act('b', 'ban');
+select tests.logout(); delete from public.profiles where id in (pg_temp.id('a'), pg_temp.id('b'));
+select pg_temp.report('c', 'd', 'other');
+select is(pg_temp.status('d'), 'active');
+
+-- Deleted accounts: the address stays under review while a report is open, and not a moment longer.
+select tests.logout();
+delete from auth.users where id in (pg_temp.id('a'), pg_temp.id('b'));
+update ctx set a = tests.member('A3'), b = tests.member('B3'), x = tests.member('X3');
+select tests.enter(u, ev) from ctx, unnest(array[a, b, x]) u;
+update public.room_sessions set joined_at = now() - interval '1 hour', open_from = now() - interval '1 hour';
+select pg_temp.reset();
+create temp table addr as select email from auth.users where id = pg_temp.id('x');
+create function pg_temp.again() returns uuid language plpgsql as $$
+declare v uuid;
+begin
+  perform tests.logout();
+  delete from public.profiles where id = pg_temp.id('x'); delete from auth.users where id = pg_temp.id('x');
+  v := tests.member('X4');
+  update auth.users set email = (select email from addr) where id = v;
+  -- What finishing sign-up does with a flagged address.
+  update public.profiles set status = 'under_review' where id = v
+     and exists (select 1 from private.email_flags f where f.email_hash = private.email_hash((select email from addr)) and flag = 'under_review');
+  return v;
+end $$;
+select pg_temp.report('a', 'x', 'under_18'); select pg_temp.report('c', 'x', 'threats');
+select tests.logout();
+create temp table back as select pg_temp.again() as id;
+grant select on back to authenticated;
+select is((select status from public.profiles where id = (select id from back)), 'under_review', 'the review follows the address');
+select is(pg_temp.close('a', 'x', true), 'closed');
+select tests.logout();
+select is((select status from public.profiles where id = (select id from back)), 'under_review', 'one false report does not free someone another person reported');
+select is(pg_temp.close('c', 'x', false), 'closed');
+select tests.logout();
+select is((select status from public.profiles where id = (select id from back)), 'active', 'closing the last one does, ticked or not');
+select is_empty('select * from private.email_flags', 'and the address is free');
+
+-- An old decision undone does not lift a new ban.
+select tests.login(pg_temp.id('admin'), 'aal2');
+select public.admin_user_action((select id from back), 'ban', 'new behaviour');
+select is(jsonb_array_length(public.admin_get_user(pg_temp.id('x'))->'now'), 1, 'the panel shows the account the address has now');
+select public.admin_user_action(pg_temp.id('x'), 'restore', 'old one');
+select tests.logout();
+select is((select status from public.profiles where id = (select id from back)), 'banned', 'the new ban stands');
+select is((select flag from private.email_flags), 'banned');
+
+-- A chat with a removed person is forgotten like any other, and a hidden sender hears the same silence.
+insert into public.matches (user_a, user_b, compliment_text, compliment_from) select least(c, b), greatest(c, b), 'hi', c from ctx;
+update public.profiles set status = 'banned' where id = pg_temp.id('b');
+select tests.login(pg_temp.id('c'));
+select is((select count(*)::int from public.get_past_matches() where other_id = pg_temp.id('b')), 1);
+select tests.logout();
+update public.profiles set removed_at = now() - interval '31 days' where id = pg_temp.id('b');
+select tests.login(pg_temp.id('c'));
+select is((select count(*)::int from public.get_past_matches() where other_id = pg_temp.id('b')), 0, 'gone after 30 days, like an ended chat');
+
+select tests.logout();
 select * from finish();
 rollback;

@@ -46,8 +46,6 @@ export function Chat() {
     if (loaded) setBox((b) => settle(b, loaded, myId));
   }, [loaded, myId]);
 
-  const { refetch } = messages;
-  useEffect(() => api.subscribe(`match:${id}`, () => void refetch()), [api, id, refetch]);
   useEffect(() => void chatTipSeen().then((seen) => setTip(!seen)), []);
   // Keyed on the newest message: the count stops changing once a page is full.
   const newest = loaded?.at(-1)?.id;

@@ -229,14 +229,14 @@ isOneToOne: true
                   ]
                 },"profiles": {
                   Row: {
-                    "bio": string,"created_at": string,"first_name": string | null,"id": string,"intent": string | null,"status": string,"verification_status": string,"vibe_tags": (string)[]
+                    "bio": string,"created_at": string,"first_name": string | null,"id": string,"intent": string | null,"removed_at": string | null,"status": string,"verification_status": string,"vibe_tags": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "bio"?: string,"created_at"?: string,"first_name"?: string | null,"id": string,"intent"?: string | null,"status"?: string,"verification_status"?: string,"vibe_tags"?: (string)[]
+                    "bio"?: string,"created_at"?: string,"first_name"?: string | null,"id": string,"intent"?: string | null,"removed_at"?: string | null,"status"?: string,"verification_status"?: string,"vibe_tags"?: (string)[]
                   }
                   Update: {
-                    "bio"?: string,"created_at"?: string,"first_name"?: string | null,"id"?: string,"intent"?: string | null,"status"?: string,"verification_status"?: string,"vibe_tags"?: (string)[]
+                    "bio"?: string,"created_at"?: string,"first_name"?: string | null,"id"?: string,"intent"?: string | null,"removed_at"?: string | null,"status"?: string,"verification_status"?: string,"vibe_tags"?: (string)[]
                   }
                   Relationships: [
                     
@@ -263,14 +263,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "context_id": string | null,"context_type": string,"counts": boolean,"created_at": string,"details": string,"hid": boolean,"id": string,"priority": string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at": string | null,"spent": boolean,"status": string,"unfounded": boolean,"waiting": boolean
+                    "context_id": string | null,"context_type": string,"counts": boolean,"created_at": string,"details": string,"hid": boolean,"id": string,"priority": string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at": string | null,"spent": boolean,"status": string,"unfounded": boolean,"used_alone": boolean,"used_voice": boolean,"waiting": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "context_id"?: string | null,"context_type": string,"counts"?: boolean,"created_at"?: string,"details"?: string,"hid"?: boolean,"id"?: string,"priority"?: string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at"?: string | null,"spent"?: boolean,"status"?: string,"unfounded"?: boolean,"waiting"?: boolean
+                    "context_id"?: string | null,"context_type": string,"counts"?: boolean,"created_at"?: string,"details"?: string,"hid"?: boolean,"id"?: string,"priority"?: string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at"?: string | null,"spent"?: boolean,"status"?: string,"unfounded"?: boolean,"used_alone"?: boolean,"used_voice"?: boolean,"waiting"?: boolean
                   }
                   Update: {
-                    "context_id"?: string | null,"context_type"?: string,"counts"?: boolean,"created_at"?: string,"details"?: string,"hid"?: boolean,"id"?: string,"priority"?: string,"reason"?: string,"reported_id"?: string,"reporter_id"?: string,"reviewed_at"?: string | null,"spent"?: boolean,"status"?: string,"unfounded"?: boolean,"waiting"?: boolean
+                    "context_id"?: string | null,"context_type"?: string,"counts"?: boolean,"created_at"?: string,"details"?: string,"hid"?: boolean,"id"?: string,"priority"?: string,"reason"?: string,"reported_id"?: string,"reporter_id"?: string,"reviewed_at"?: string | null,"spent"?: boolean,"status"?: string,"unfounded"?: boolean,"used_alone"?: boolean,"used_voice"?: boolean,"waiting"?: boolean
                   }
                   Relationships: [
                     

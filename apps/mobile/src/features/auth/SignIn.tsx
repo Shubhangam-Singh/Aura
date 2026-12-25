@@ -74,6 +74,10 @@ export function SignIn() {
   return (
     <Screen footer={
       <MainAction title={reviewer ? 'Sign in' : 'Send me a code'} busy={busy} error={error} missing={missing} onPress={() => void send(parsed.data!)}>
+        {outside ? (
+          // Moderators and hosts may use another address, and anyone must be able to reach the account they have.
+          <Button title="I already have an account" kind="secondary" disabled={busy} onPress={() => void send(parsed.data!)} />
+        ) : null}
         {sentTo && parsed.data === sentTo ? (
           <Button title="I already have a code" kind="secondary" disabled={busy} onPress={() => { setError(null); setEntering(true); }} />
         ) : null}

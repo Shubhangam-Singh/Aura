@@ -59,14 +59,22 @@ Add only. Newest at the bottom.
 
 ## Polish: after the attack on reports
 
-- **What hides an account.** One urgent report, or ordinary reports from three different people, counting only reporters in
-  good standing and only reports made since a moderator last decided about the account. A restore marks as unfounded only the
-  reports that caused the hide. Others stay in the queue, and their reporters are still heard.
+- **What hides an account.** One urgent report, or ordinary reports from three different people in good standing. Each
+  person can help to hide someone once: after a moderator has decided about that account (restore, suspend or ban), their
+  next reports go to the queue, marked urgent when they are, but hide nobody by themselves. The one exception is a first
+  urgent report from someone who had only made ordinary ones. This favours a person who was cleared over one who reports
+  the same person again; a moderator is never bypassed, only the automatic hiding is. A new account with the same address
+  is the same person.
 - **Reports by someone who is hidden** are queued but hide nobody until that person is restored. Letting them hide at once
   would let an abuser hit back; ignoring them would let an abuser silence a victim by reporting first. Moderators see them
   marked urgent either way.
 - **Deleting an account** does not end a review. The evidence keeps a one way code of both addresses for as long as the
-  evidence itself (180 days), and a decision follows the address.
+  evidence itself (180 days), and a decision follows the address. When the last open report about a deleted account is
+  closed, the address is free again. Undoing an old decision never lifts a newer one about a later account.
+- **Chat signals go only to the receiver's own channel.** A signal on the shared chat channel let a hidden sender notice
+  that a message had been held.
+- **The college address rule at sign-in** can be passed with "I already have an account", because moderators, hosts and
+  people who want their data back must get in. The door is still checked on the server when joining.
 - **Anyone you could have seen can be reported**, even after they switch to Quiet. The room remembers from when until when
   someone was Open, and forgets it with the rest of the visit, a day after the event.
 - **Evidence holds 30 messages** as the spec says. Messages the filter flagged come first, so filler cannot push them out. A
