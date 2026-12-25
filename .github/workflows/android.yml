@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17, cache: gradle }
+        with: { distribution: temurin, java-version: 17, cache: gradle, cache-dependency-path: pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - name: Generate the Android project
         working-directory: apps/mobile
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17, cache: gradle }
+        with: { distribution: temurin, java-version: 17, cache: gradle, cache-dependency-path: pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install

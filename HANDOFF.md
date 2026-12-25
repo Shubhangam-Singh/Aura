@@ -1,10 +1,11 @@
 # Handoff
 
 Updated: 2026-12-25 UTC by Claude Code
-Branch: polish/e2e   Phase: FINAL_POLISH section 6   Pull requests: 2 and 3 are merged
+Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Sections 2 to 5 are on `main`. This branch holds section 6 (journeys, performance, accessibility) and the first version of the Android workflow. Review, merge, then start the workflow (section 7) with `gh api`.
+Get the Android workflow green (`.github/workflows/android.yml`, started by hand with `gh api`), look at its screenshots, fix what
+they show, check the demo APK, then the last review, the stop list in `FINAL_POLISH.md` section 9, and the final report.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
