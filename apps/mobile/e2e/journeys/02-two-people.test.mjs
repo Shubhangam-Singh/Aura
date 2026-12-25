@@ -28,7 +28,7 @@ test('2. two people: see each other, compliment, say hi, chat both ways', { time
   await asha.type('Message', 'See you at the food stalls?');
   await asha.tap('Send');
   await vik.see(/food stalls/); // arrives by itself
-  await vik.see(/said/); // the compliment stays on top
+  await vik.see(/^Asha said/); // the compliment stays on top
 }));
 
 test('3. both compliment each other at the same moment: exactly one match', { timeout: 90_000 }, journey('same moment', async () => {

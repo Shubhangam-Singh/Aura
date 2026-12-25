@@ -126,6 +126,7 @@ try {
   assert.equal(await admin.getByLabel('Only this email domain').inputValue(), 'college.test', 'pilot domain prefilled');
   await admin.getByRole('button', { name: 'Save' }).click();
   const card = admin.locator('.card', { hasText: eventName });
+  await card.locator('summary').click();
   await card.waitFor();
   await card.getByLabel('Add a host by email').fill(asha.email);
   await card.getByRole('button', { name: 'Add host' }).click();

@@ -7,6 +7,16 @@ export const tagWords = (tags: readonly string[]) => tags.map((t) => tagInfo(t)?
 /** "Music · Chai · Films", where a line never starts with the dot. */
 export const vibes = (tags: readonly string[]) => tagWords(tags).join('\u00A0· ');
 
+/** A long name is shortened, the age never is. */
+export function NameAge({ name, age }: { name: string; age: number }) {
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      <T variant="strong" numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T>
+      <T variant="strong" style={{ flexShrink: 0 }}>{`,\u00A0${age}`}</T>
+    </View>
+  );
+}
+
 /** How one person looks in the room. The same card is the preview when joining, so it cannot promise something else. */
 export function PersonCard({ name, age, tags, seed, path, url, sent, onPress }: {
   name: string;
@@ -18,7 +28,8 @@ export function PersonCard({ name, age, tags, seed, path, url, sent, onPress }: 
   sent?: boolean;
   onPress?: () => void;
 }) {
-  const twoLines = 2 * type.small.lineHeight * useTextScale();
+  const scale = useTextScale();
+  const lines = scale > 1.3 ? 3 : 2;
   return (
     <Pressable accessibilityRole={onPress ? 'button' : 'image'} disabled={!onPress} onPress={onPress}
       accessibilityLabel={`${name}, ${age}. ${tagWords(tags).join(', ')}.${sent ? ' Compliment sent.' : ''}`}
@@ -34,9 +45,9 @@ export function PersonCard({ name, age, tags, seed, path, url, sent, onPress }: 
         ) : null}
       </View>
       <View style={styles.words}>
-        <T variant="strong" numberOfLines={1}>{`${name}, ${age}`}</T>
+        <NameAge name={name} age={age} />
         {/* Room for two lines on every card, so they are all one height. */}
-        <T variant="small" numberOfLines={2} style={{ minHeight: twoLines }}>{vibes(tags)}</T>
+        <T variant="small" numberOfLines={lines} style={{ minHeight: lines * type.small.lineHeight * scale }}>{vibes(tags)}</T>
       </View>
     </Pressable>
   );

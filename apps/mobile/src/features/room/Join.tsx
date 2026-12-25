@@ -10,7 +10,7 @@ import { success, tick } from '../../lib/haptics';
 import { loadJoinDefaults, saveJoinDefaults } from '../../lib/prefs';
 import { useMe, useMediaUrls, useRefresh } from '../../lib/queries';
 import { Choice, Empty, ErrorState, Loading, MainAction, Screen, space, T } from '../../ui';
-import { Header } from '../common/Header';
+import { goBack, Header } from '../common/Header';
 import { PersonCard } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 
@@ -63,12 +63,15 @@ export function Join() {
         // It may have worked although the answer was lost. Home must not say "nobody can see you" until the server has.
         const now = await api.mySession().catch(() => undefined);
         if (now?.event_id !== event!.event_id) {
-          if (now === undefined) client.removeQueries({ queryKey: ['session'] });
+          if (now === undefined) void client.resetQueries({ queryKey: ['session'] });
           throw e;
         }
         result = { ok: true as const };
       }
-      if (!result.ok) return result;
+      if (!result.ok) {
+        void client.resetQueries({ queryKey: ['session'] });
+        return result;
+      }
       success();
       await saveJoinDefaults(userId!, { visibility: visibility!, photo: photo! });
       await refresh('session', 'room', 'sent', 'inbox');
@@ -89,7 +92,7 @@ export function Join() {
       <Screen>
         <Header title="Join" />
         {preview.data && !preview.data.ok ? (
-          <Empty icon="scan" title="That code did not work" body={preview.data.error === 'invalid_code' ? 'Scan the host’s screen again, or check what you typed.' : errorMessage(preview.data.error)} action="Scan again" onAction={again} />
+          <Refused error={preview.data.error} onScan={again} onRetry={() => void preview.refetch()} />
         ) : (
           <ErrorState what="the event" error={preview.error} onRetry={() => void preview.refetch()} />
         )}
@@ -133,4 +136,17 @@ export function Join() {
       ) : null}
     </Screen>
   );
+}
+
+const TITLES: Record<string, string> = {
+  room_full: 'The room is full', event_over: 'This event has ended', wrong_email_domain: 'This event is for another college',
+  not_approved: 'Not yet', finish_signup: 'Not yet', account_paused: 'Your account is paused', too_many_attempts: 'Too many tries', rate_limited: 'Too many tries',
+};
+/** Only a bad code is blamed on the code, so nobody at the door keeps scanning for nothing. */
+function Refused({ error, onScan, onRetry }: { error?: string; onScan: () => void; onRetry: () => void }) {
+  if (!error || !TITLES[error]) {
+    return <Empty icon="scan" title="That code did not work" body="Scan the host’s screen again, or check what you typed." action="Scan again" onAction={onScan} />;
+  }
+  const again = error === 'room_full';
+  return <Empty icon={again ? 'room' : 'info'} title={TITLES[error]} body={errorMessage(error)} action={again ? 'Try again' : 'Go back'} onAction={again ? onRetry : goBack} />;
 }

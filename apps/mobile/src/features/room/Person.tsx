@@ -72,7 +72,7 @@ export function Person() {
           name={member.first_name} animated={focused} style={StyleSheet.absoluteFill} />
         <View style={styles.words}>
           <Fade />
-          <T variant="title" numberOfLines={3}>{`${member.first_name}, ${member.age}`}</T>
+          <T variant="title" maxFontSizeMultiplier={1.5}>{`${member.first_name}, ${member.age}`}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {member.vibe_tags.map((t) => <Chip key={t} label={tagInfo(t)?.label ?? t} dot={tagInfo(t)?.color} />)}
           </View>

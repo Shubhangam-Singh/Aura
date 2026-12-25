@@ -6,7 +6,7 @@ import type { ReportInput } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { tick } from '../../lib/haptics';
 import { useRefresh } from '../../lib/queries';
-import { Choice, color, Field, Icon, MainAction, radius, Screen, space, T } from '../../ui';
+import { Choice, color, Field, Icon, MainAction, radius, Screen, space, T, useTextScale } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { useAction } from '../common/useAction';
 
@@ -21,6 +21,7 @@ export function Report() {
   const [block, setBlock] = useState(true);
   const [done, setDone] = useState(false);
   const [blockedOnly, setBlockedOnly] = useState(false);
+  const large = useTextScale() > 1.3;
   const { busy, error, run } = useAction();
 
   async function send() {
@@ -54,16 +55,18 @@ export function Report() {
     );
   }
 
-  return (
-    <Screen footer={
-      <MainAction title="Send report" busy={busy} error={blockedOnly ? `${params.name} is blocked, but the report was not sent. ${error ?? ''}` : error}
-        missing={reason ? null : 'Choose what is wrong.'} onPress={() => void send()}>
-        {reason && URGENT.includes(reason) ? (
+  const urgent = reason && URGENT.includes(reason) ? (
           <View style={styles.urgent} accessibilityLiveRegion="polite">
             <Icon name="shield" tint={color.seaglass} />
             <T variant="small" tone="bone" style={{ flex: 1 }}>This goes to the front of the queue. In danger now? Call 112 or find event staff first.</T>
           </View>
-        ) : null}
+        
+  ) : null;
+  return (
+    <Screen footer={
+      <MainAction title="Send report" busy={busy} error={blockedOnly ? `${params.name} is blocked, but the report was not sent. ${error ?? ''}` : error}
+        missing={reason ? null : 'Choose what is wrong.'} onPress={() => void send()}>
+        {large ? null : urgent}
       </MainAction>
     }>
       <Header title={`Report ${params.name}`} />
@@ -71,6 +74,8 @@ export function Report() {
       <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
         {REPORT_REASONS.map((r) => <Choice key={r.id} label={r.label} selected={reason === r.id} onPress={() => { tick(); setReason(r.id); }} />)}
       </View>
+      {/* With large text the note scrolls, so the reasons keep their room. */}
+      {large ? urgent : null}
       <Field label="What happened? (optional)" value={details} onChangeText={setDetails} multiline maxLength={1000} style={{ minHeight: 96, textAlignVertical: 'top' }} />
       <Choice label={`Also block ${params.name}`} detail="You disappear from each other at once." multiple selected={block} onPress={() => setBlock(!block)} />
     </Screen>

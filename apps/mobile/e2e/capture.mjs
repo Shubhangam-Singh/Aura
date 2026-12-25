@@ -113,6 +113,7 @@ const SHOTS = [
   ['me-bottom', '/me?demo=room', async (h) => { await h.wait(300); await h.scroll(3000); }],
   ['me-defaults', '/me?demo=room', async (h) => h.tap(/^When I join a room/)],
   ['edit-leave', '/me?demo=room', async (h) => { await h.tap('Edit profile'); await h.type('Bio', 'Something new'); await h.tap('Back'); await h.see('Leave without saving?'); }],
+  ['edit-left', '/me?demo=room', async (h) => { await h.tap('Edit profile'); await h.type('Bio', 'Something new'); await h.tap('Back'); await h.tap('Leave without saving'); await h.see('Account'); }],
   ['me-delete', '/me?demo=room', async (h) => h.tap(/^Delete account/)],
   ['edit', '/edit?demo=home'],
   ['edit-bottom', '/edit?demo=home', async (h) => { await h.wait(300); await h.scroll(5000); }],

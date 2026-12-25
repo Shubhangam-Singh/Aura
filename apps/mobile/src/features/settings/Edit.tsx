@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useNavigation, usePreventRemove } from 'expo-router';
+import { usePreventRemove } from 'expo-router';
 import { bioSchema, MAX_BIO } from '@aura/shared';
 import type { Me, Result } from '../../lib/api';
 import { useApi } from '../../lib/context';
@@ -32,7 +32,6 @@ function Form({ me }: { me: Me }) {
   const refresh = useRefresh();
   const toast = useToast();
   const session = useSession();
-  const navigation = useNavigation();
   const inRoom = !!session.data;
   const [bio, setBio] = useState(me.bio);
   const [tags, setTags] = useState(me.vibe_tags);
@@ -61,10 +60,15 @@ function Form({ me }: { me: Me }) {
 
   // Header, Android Back, the iPhone swipe and the browser: every way out asks first.
   const leaveNow = useRef<(() => void) | null>(null);
-  usePreventRemove(changed && !busy, ({ data }) => {
-    leaveNow.current = () => navigation.dispatch(data.action);
+  const [discard, setDiscard] = useState(false);
+  usePreventRemove(changed && !discard, ({ repeat }) => {
+    leaveNow.current = repeat;
     setLeaving(true);
   });
+  // The guard has to be off before the way out is tried again.
+  useEffect(() => {
+    if (discard) leaveNow.current?.();
+  }, [discard]);
 
   const touch = <A extends unknown[]>(set: (...a: A) => void) => (...a: A) => { setError(null); set(...a); };
   const heading = (text: string, note?: string) => (
@@ -97,7 +101,7 @@ function Form({ me }: { me: Me }) {
       {heading('Who you see', inRoom ? 'Private. Leave the room to change this.' : 'Private. You can change this once a day.')}
       <GenderPicker gender={gender} showMe={showMe} disabled={inRoom} onGender={touch(setGender)} onShowMe={touch(setShowMe)} />
       <Confirm visible={leaving} title="Leave without saving?" body="Your changes will be lost." action="Leave without saving"
-        onClose={() => setLeaving(false)} onConfirm={() => { setLeaving(false); leaveNow.current?.(); }} />
+        onClose={() => setLeaving(false)} onConfirm={() => { setLeaving(false); setDiscard(true); }} />
     </Screen>
   );
 }

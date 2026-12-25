@@ -8,8 +8,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(() => ({})),
   useIsFocused: () => true,
   // The navigator: `mockLeave.try()` is someone trying to go back, however they do it.
-  useNavigation: () => ({ dispatch: mockLeave.dispatch }),
-  usePreventRemove: (on, ask) => { mockLeave.try = () => (on ? ask({ data: { action: 'GO_BACK' } }) : mockLeave.dispatch('GO_BACK')); },
+  usePreventRemove: (on, ask) => { mockLeave.try = () => (on ? ask({ data: { action: 'GO_BACK' }, repeat: () => mockLeave.dispatch('GO_BACK') }) : mockLeave.dispatch('GO_BACK')); },
 }));
 // Animation is not what these tests are about.
 jest.mock('react-native-reanimated', () => {

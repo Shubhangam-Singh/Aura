@@ -4,7 +4,7 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/foundation   Phase: FINAL_POLISH section 3   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/3
 
 ## Next step
-Section 2 is merged. Sections 3 to 5 are on this branch, pull request 3: review round 1 is fixed, round 2 is running. Then section 6 on `polish/e2e`.
+Section 2 is merged. Sections 3 to 5 are on this branch, pull request 3: review rounds 1 and 2 are fixed, a last check is running. Then section 6 on `polish/e2e`.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
@@ -15,7 +15,7 @@ Section 2 is merged. Sections 3 to 5 are on this branch, pull request 3: review 
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 4, mobile 86) | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 4, mobile 88) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | Browser walkthroughs (app, admin) | pass | 2026-12-25, fresh clone |

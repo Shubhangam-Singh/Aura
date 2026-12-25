@@ -42,7 +42,7 @@ needs a report left unread for 180 days (its evidence is then gone, and a hidden
 | Demo people drawn in code, every state opens from a link | done | `apps/mobile/src/demo` |
 
 ## Sections 4 and 5: every screen, every state
-Looked at by hand at 390x844, 320x640, 430x932 and with text at 200% (390x844), 93 states each:
+Looked at by hand at 390x844, 320x640, 430x932 and with text at 200% (390x844 and 320x640), 97 states each:
 `node apps/mobile/e2e/capture.mjs <folder> 390x844,320x640 "" 1`. It also fails on console problems and sideways overflow.
 
 | Screen | Status | States seen |
@@ -66,3 +66,7 @@ Two fresh agents. Bug and safety: 5 important, 9 minor. Design: 7 important, abo
 with tests, among them: a held key approved several people, the confirm dialog had the dangerous button focused, a lost answer
 to Join left someone visible while the app said otherwise, and a room that ended by itself gave no explanation.
 Left as they are: hosts stay visible on event cards (few events in a pilot), and one line of vibes leaves a strip on some cards.
+
+Round 2: bug and safety 3 important, 7 minor; design 2 important, 9 minor. No critical. All important ones fixed. The worst was a
+fix from round 1 that never worked ("Leave without saving"): its unit test replaced the broken part, so there is now a browser
+check too (`capture.mjs`, `edit-left`).
