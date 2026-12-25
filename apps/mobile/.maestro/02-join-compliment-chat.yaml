@@ -1,0 +1,21 @@
+# Needs a second person already Open in the room who has complimented this account.
+appId: in.aura.app
+---
+- launchApp
+- tapOn: "Enter code instead"
+- tapOn: "Event code"
+- inputText: ${EVENT_CODE}
+- tapOn: "Continue"
+- tapOn: "Open"
+- tapOn: "Show my photo"
+- tapOn: "Join"
+- assertVisible: "Leave"
+- tapOn: "Inbox"
+- tapOn: "Say hi to.*"
+- tapOn: "Message"
+- inputText: "Hello from Maestro"
+- tapOn: "Send"
+- assertVisible: "Hello from Maestro"
+- tapOn: "Block, report and more for.*"
+- tapOn: "Block .*"
+- assertNotVisible: "Hello from Maestro"

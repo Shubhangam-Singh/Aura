@@ -1,0 +1,9 @@
+appId: in.aura.app
+---
+- launchApp
+- tapOn: "Me"
+- scrollUntilVisible:
+    element: "Delete account"
+- tapOn: "Delete account"
+- tapOn: "Delete everything"
+- assertVisible: "Get started"

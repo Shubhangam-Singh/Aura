@@ -1,0 +1,10 @@
+appId: in.aura.app
+---
+- launchApp
+- tapOn: "Inbox"
+- tapOn: "Block, report and more for.*"
+- tapOn: "Report .*"
+- tapOn: "Harassment"
+- tapOn: "Send report"
+- assertVisible: "Report received"
+- tapOn: "Done"
