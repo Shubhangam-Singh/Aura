@@ -57,7 +57,7 @@
 |---|---|
 | Someone appeals or was hidden by mistake | `/admin` > People: find them, then Restore with a reason. |
 | Someone is in danger | Call 112 and campus security first. Then suspend in `/admin`. |
-| "Seems under 18" | The account is already hidden. Find them with event staff, check ID, ban if under 18. |
+| "Seems under 18" | Check "Right now" in the report queue. If it says Still visible, suspend first. Find them with event staff, check ID, ban if under 18. |
 | Intimate images or child abuse material | Do not copy or forward. Ban, preserve the report, contact cybercrime.gov.in or 1930. |
 | Harassment in the venue | Moderator suspends; security handles the person. |
 | Room abused or leaked code | `/admin` > Events > End now. Create a new event (new code secret). |

@@ -240,6 +240,8 @@ create table public.reports (
   priority text not null default 'normal' check (priority in ('urgent', 'normal')),
   -- False when this reporter may not hide anyone by themselves (see report_user).
   counts boolean not null default true,
+  -- Set only when a moderator decides the report had no basis.
+  unfounded boolean not null default false,
   created_at timestamptz not null default now(),
   reviewed_at timestamptz,
   check (reporter_id <> reported_id)

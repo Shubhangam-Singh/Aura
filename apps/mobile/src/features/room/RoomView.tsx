@@ -55,8 +55,16 @@ export function RoomView({ session }: { session: RoomSession }) {
     const next = { ...before, ...patch };
     client.setQueryData(['session'], next);
     void run(() => api.updateSession(next.visibility, next.photo_mode)).then((result) => {
-      // The screen must never say Quiet while the server still has them Open.
-      if (!result?.ok) client.setQueryData(['session'], before);
+      // The screen must never say Quiet while the server still has them Open. A refusal means nothing
+      // changed. No answer means unknown, so show the more visible of the two until the server says.
+      if (result && !result.ok) client.setQueryData(['session'], before);
+      if (!result) {
+        client.setQueryData(['session'], {
+          ...next,
+          visibility: before.visibility === 'open' || next.visibility === 'open' ? 'open' : 'quiet',
+          photo_mode: before.photo_mode === 'photo' || next.photo_mode === 'photo' ? 'photo' : 'aura',
+        });
+      }
       return refresh('session');
     });
   }

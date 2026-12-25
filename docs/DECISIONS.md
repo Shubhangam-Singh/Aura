@@ -52,3 +52,7 @@ Add only. Newest at the bottom.
     state rather than old data (spec 10, partly met).
 24. **Gender totals** follow spec 14 literally: shown only when every group present has at least 10.
 25. **The review loop was run twice on the whole app**, not once per phase, to limit cost (AUTOPILOT 4).
+26. **Who can hide someone with one report:** any reporter in good standing, including one the reported person
+    has blocked (otherwise an abuser could block first and stay visible). Only a moderator marking their report
+    "unfounded", or restoring a hidden account, takes that away. The cost: someone blocked but not yet
+    moderated can hide the blocker once, until a moderator closes it.

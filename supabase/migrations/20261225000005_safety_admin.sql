@@ -81,11 +81,11 @@ begin
 
   v_met := private.have_met(v_uid, p_reported_id);
   -- A report is always recorded for a moderator. It cannot hide anyone by itself if the reporter is
-  -- not in good standing, was blocked by that person first, or had an earlier report on them closed.
+  -- not in good standing, or a moderator has already found their report about this person unfounded.
+  -- Being blocked by the reported person changes nothing: an abuser must not be able to buy that.
   v_counts := (select status from public.profiles where id = v_uid) = 'active'
-    and not exists (select 1 from public.blocks where blocker_id = p_reported_id and blocked_id = v_uid)
     and not exists (select 1 from public.reports
-                     where reporter_id = v_uid and reported_id = p_reported_id and status = 'reviewed');
+                     where reporter_id = v_uid and reported_id = p_reported_id and unfounded);
   -- The block never depends on whether the report is accepted.
   if p_block then perform public.block_user(p_reported_id); end if;
 
@@ -422,14 +422,15 @@ end $$;
 
 create function public.admin_report_queue()
 returns table (id uuid, reported_id uuid, reported_name text, reason text, priority text, context_type text,
-               created_at timestamptz, open_reporters bigint)
+               created_at timestamptz, open_reporters bigint, reported_status text)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform private.require_admin();
   return query
     select r.id, r.reported_id, p.first_name, r.reason, r.priority, r.context_type, r.created_at,
            (select count(distinct x.reporter_id) from public.reports x
-             where x.reported_id = r.reported_id and x.status = 'received')
+             where x.reported_id = r.reported_id and x.status = 'received'),
+           p.status
       from public.reports r left join public.profiles p on p.id = r.reported_id
      where r.status = 'received'
      order by (r.priority = 'urgent') desc, r.created_at
@@ -455,7 +456,7 @@ begin
   return v;
 end $$;
 
-create function public.admin_resolve_report(p_id uuid, p_reason text) returns jsonb
+create function public.admin_resolve_report(p_id uuid, p_reason text, p_unfounded boolean default false) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_admin uuid := private.require_admin();
@@ -469,10 +470,11 @@ begin
                                  where o.reported_id = r.reported_id and o.status = 'received' and o.id <> r.id)) then
     return private.err('decide_account_first');
   end if;
-  update public.reports set status = 'reviewed', reviewed_at = now()
+  update public.reports set status = 'reviewed', reviewed_at = now(), unfounded = unfounded or coalesce(p_unfounded, false)
    where id = p_id and status = 'received' returning reported_id into v_target;
   if v_target is null then return private.err('already_reviewed'); end if;
-  perform private.log_action(v_admin, v_target, 'report_reviewed', p_reason);
+  perform private.log_action(v_admin, v_target,
+    case when p_unfounded then 'report_unfounded' else 'report_reviewed' end, p_reason);
   return private.ok();
 end $$;
 
@@ -505,13 +507,18 @@ begin
   if p_action is null or p_action not in ('suspend', 'ban', 'restore') then return private.err('invalid'); end if;
   if coalesce(btrim(p_reason), '') = '' then return private.err('reason_required'); end if;
   if p_action = 'restore' then
+    -- Restoring a hidden account says the open reports did not hold up, and delivers what was held.
+    -- Lifting a suspension or ban does neither: those reports were upheld.
+    if (select status from public.profiles where id = p_user_id) = 'under_review' then
+      update public.reports set unfounded = true where reported_id = p_user_id and status = 'received';
+      update public.messages set held = false where sender_id = p_user_id and held;
+    end if;
     update public.profiles p set status = case
         when exists (select 1 from public.profile_private x where x.user_id = p.id and x.terms_accepted_at is not null)
           then 'active' else 'onboarding' end
      where p.id = p_user_id returning status into v_status;
     delete from private.email_flags f using auth.users u
      where u.id = p_user_id and f.email_hash = private.email_hash(u.email) and f.flag <> 'underage';
-    update public.messages set held = false where sender_id = p_user_id and held;
   else
     v_status := case p_action when 'suspend' then 'suspended' else 'banned' end;
     update public.profiles set status = v_status where id = p_user_id;

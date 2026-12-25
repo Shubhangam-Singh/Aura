@@ -1,6 +1,6 @@
 -- Findings of the final review.
 begin;
-select plan(26);
+select plan(28);
 create temp table ctx as select tests.member('Vic') as v, tests.member('Bad', 'man') as bad, tests.member('Rep', 'man') as rep,
   tests.member('Mod') as admin, tests.event() as e;
 grant select on ctx to authenticated;
@@ -9,7 +9,7 @@ select tests.enter(x, e) from ctx, unnest(array[v, bad, rep]) x;
 create function pg_temp.status(u uuid) returns text language sql security definer as $$ select status from public.profiles where id = u $$;
 grant execute on function pg_temp.status(uuid) to authenticated;
 
--- A banned person, or someone the target blocked, cannot hide anyone.
+-- A banned person cannot hide anyone. Being blocked by someone does not stop a report working on them.
 update public.profiles set status = 'banned' where id = (select bad from ctx);
 select tests.login((select bad from ctx));
 select is(public.report_user((select v from ctx), 'under_18')->>'ok', 'true', 'recorded');
@@ -19,9 +19,10 @@ select tests.login((select v from ctx));
 select public.block_user((select rep from ctx));
 select tests.login((select rep from ctx));
 select is(public.report_user((select v from ctx), 'threats')->>'ok', 'true');
-select is(pg_temp.status((select v from ctx)), 'active', 'someone already blocked cannot hide the blocker');
+select is(pg_temp.status((select v from ctx)), 'under_review', 'blocking someone first does not protect you from their report');
 select tests.logout();
-select is((select count(*)::int from public.reports where reported_id = (select v from ctx) and not counts), 2, 'queued, not counted');
+select is((select count(*)::int from public.reports where reported_id = (select v from ctx) and not counts), 1, 'the banned one is queued, not counted');
+update public.profiles set status = 'active' where id = (select v from ctx);
 select tests.login((select admin from ctx), 'aal2');
 select is((select count(*)::int from public.admin_report_queue() where reported_id = (select v from ctx)), 2, 'a moderator still sees them');
 
@@ -122,6 +123,27 @@ select public.admin_user_action((select id from t), 'restore', 'fine');
 select tests.logout();
 select ok(not exists(select 1 from private.email_flags f, auth.users u, t
                       where u.id = t.id and f.email_hash = private.email_hash(u.email)), 'and cleared by a restore');
+
+-- An upheld report does not use up the reporter's voice; restoring a suspension is not "unfounded".
+select tests.logout();
+delete from public.reports;
+delete from public.blocks;
+create temp table u as select tests.member('Uma') as id, tests.member('Zed', 'man') as z;
+grant select on u to authenticated;
+select tests.enter(x, (select e from ctx)) from u, unnest(array[id, z]) x;
+-- The clock stands still inside a transaction, so give the visit some length.
+update public.room_sessions set joined_at = now() - interval '1 hour' where user_id in (select id from u union all select z from u);
+select tests.login((select id from u));
+select public.report_user((select z from u), 'harassment');
+select tests.login((select admin from ctx), 'aal2');
+select is((select reported_status from public.admin_report_queue() where reported_id = (select z from u)), 'active',
+  'the queue says whether they are hidden');
+select public.admin_user_action((select z from u), 'suspend', 'upheld');
+select public.admin_resolve_report(id, 'upheld') from public.admin_report_queue() where reported_id = (select z from u);
+select public.admin_user_action((select z from u), 'restore', 'served');
+select tests.login((select id from u));
+select public.report_user((select z from u), 'threats');
+select is(pg_temp.status((select z from u)), 'under_review', 'an upheld reporter can still hide them');
 
 select * from finish();
 rollback;

@@ -24,7 +24,8 @@ export const serviceClient = createClient(API, SERVICE, opts);
 export const uniqueEmail = (name, domain = 'college.test') => `${name}-${randomUUID().slice(0, 8)}@${domain}`;
 
 async function mailedCode(email) {
-  for (let i = 0; i < 40; i++) {
+  // Up to 30 s: the mail server is slow just after it starts.
+  for (let i = 0; i < 120; i++) {
     const found = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json();
     if (found.messages?.length) {
       const msg = await (await fetch(`${MAIL}/api/v1/message/${found.messages[0].ID}`)).json();

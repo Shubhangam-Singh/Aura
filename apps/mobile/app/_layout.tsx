@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -72,9 +72,21 @@ function Routes() {
   const api = useApi();
   // The account was deleted somewhere else: leave this phone's session.
   const gone = me.data?.state === 'gone';
+  const [stuck, setStuck] = useState(false);
+  const leave = useCallback(() => {
+    setStuck(false);
+    void api.signOut().then((r) => setStuck(!r.ok), () => setStuck(true));
+  }, [api]);
   useEffect(() => {
-    if (gone) void api.signOut();
-  }, [gone, api]);
+    if (gone) leave();
+  }, [gone, leave]);
+  if (gone && stuck) {
+    return (
+      <Screen>
+        <Empty title="This account was deleted" body="Connect to the internet to finish signing out." action="Try again" onAction={leave} />
+      </Screen>
+    );
+  }
 
   if (userId === undefined || (userId && (me.isPending || gone))) {
     return (
