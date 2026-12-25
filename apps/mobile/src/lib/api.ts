@@ -106,6 +106,8 @@ export type ReportInput = {
   block: boolean;
 };
 
+export const MESSAGE_PAGE = 50;
+
 export class OfflineError extends Error {
   constructor() {
     super('offline');
@@ -154,7 +156,8 @@ export interface Api {
 
   matches(): Promise<Match[]>;
   matchProfile(matchId: string): Promise<MatchProfile | null>;
-  messages(matchId: string): Promise<Message[]>;
+  /** One page, oldest first: the newest messages, or the ones just before a time. */
+  messages(matchId: string, before?: string): Promise<Message[]>;
   sendMessage(matchId: string, clientId: string, body: string): Promise<Result>;
   markRead(matchId: string): Promise<Result>;
   unmatch(matchId: string): Promise<Result>;

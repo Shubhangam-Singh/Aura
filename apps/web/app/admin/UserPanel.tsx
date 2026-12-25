@@ -12,16 +12,20 @@ type User = {
   photos: { id: string; path: string; status: string }[];
   actions: { action: string; reason: string; at: string }[];
   reports: { id: string; reason: string; status: string; at: string }[];
-} | null;
+};
+type Deleted = { deleted: true; now: { id: string; first_name: string | null; status: string }[] };
 
 /** Status, history and reports. Birth date and preferences stay hidden unless asked for, and asking is logged. */
 export function UserPanel({ userId, reportId }: { userId: string; reportId?: string }) {
-  const user = useLoad(() => rpc<User>('admin_get_user', { p_user_id: userId }), userId);
-  const urls = useLoad(() => mediaUrls(user.data?.photos.map((p) => p.path) ?? []), user.data?.photos.map((p) => p.path).join());
+  const user = useLoad(() => rpc<User | Deleted>('admin_get_user', { p_user_id: userId }), userId);
+  const photos = user.data && !('deleted' in user.data) ? user.data.photos.map((p) => p.path) : [];
+  const urls = useLoad(() => mediaUrls(photos), photos.join());
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [done, setDone] = useState('');
   const [secret, setSecret] = useState<{ date_of_birth: string; gender: string } | null>(null);
-  const u = user.data;
+  const u = user.data && !('deleted' in user.data) ? user.data : null;
+  const gone = user.data && 'deleted' in user.data ? user.data : null;
 
   async function run(action: () => Promise<unknown>) {
     setError('');
@@ -34,8 +38,38 @@ export function UserPanel({ userId, reportId }: { userId: string; reportId?: str
     }
   }
 
+  const decide = (
+    <>
+      <label>
+        Reason (needed for every action)
+        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+      </label>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="row">
+        {(['suspend', 'ban', 'restore'] as const).map((a) => (
+          <button key={a} className={a === 'restore' ? 'secondary' : 'danger'}
+            onClick={() => void run(() => rpc('admin_user_action', { p_user_id: userId, p_action: a, p_reason: reason }).then(() => setDone(`Done: ${a}.`)))}>
+            {a[0]!.toUpperCase() + a.slice(1)}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
   if (user.error) return <p role="alert" className="error">{user.error}</p>;
-  if (!u) return <p className="muted">This account no longer exists, or is loading.</p>;
+  if (!user.loaded) return <p className="muted">Loading…</p>;
+  if (!u) {
+    // The decision then follows the email address, so deleting an account is no way out, and no trap either.
+    return (
+      <div className="card">
+        <h2>Deleted account</h2>
+        <p className="muted">You can still decide. Suspend and ban apply to the address and to any account it has now. Restore undoes only what this old account caused.</p>
+        {gone?.now.map((a) => <p key={a.id}>The address now belongs to <strong>{a.first_name ?? 'an unfinished account'}</strong>: {a.status.replace('_', ' ')}.</p>)}
+        {decide}
+        {done && <p role="status">{done}</p>}
+      </div>
+    );
+  }
   return (
     <div className="card">
       <h2>{u.first_name ?? 'No name'} · {u.status.replace('_', ' ')}</h2>
@@ -51,18 +85,8 @@ export function UserPanel({ userId, reportId }: { userId: string; reportId?: str
           </figure>
         ))}
       </div>
-      <label>
-        Reason (needed for every action)
-        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
-      </label>
-      {error && <p role="alert" className="error">{error}</p>}
+      {decide}
       <div className="row">
-        {(['suspend', 'ban', 'restore'] as const).map((a) => (
-          <button key={a} className={a === 'restore' ? 'secondary' : 'danger'}
-            onClick={() => void run(() => rpc('admin_user_action', { p_user_id: userId, p_action: a, p_reason: reason }))}>
-            {a[0]!.toUpperCase() + a.slice(1)}
-          </button>
-        ))}
         {reportId && (
           <button className="secondary" onClick={() => void run(async () => {
             const res = await rpc<{ date_of_birth: string; gender: string }>('admin_reveal_private', { p_user_id: userId, p_report_id: reportId, p_reason: reason });

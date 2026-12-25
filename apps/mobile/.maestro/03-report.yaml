@@ -1,5 +1,5 @@
 # Report without blocking, so the chat is still there for the next flow.
-appId: in.aura.app
+appId: com.example.aura
 ---
 - launchApp
 - tapOn: "Inbox"

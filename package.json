@@ -23,6 +23,7 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
+    "lucide-static": "^1.96.0",
     "pg": "^8.23.1",
     "supabase": "^3.8.0",
     "typescript": "~6.0.3",

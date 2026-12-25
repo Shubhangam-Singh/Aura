@@ -61,7 +61,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           'The record of who was in a room is deleted about a day after the event. Only totals are kept.',
           'Pending compliments expire 12 hours after the event ends.',
           'If a chat is ended by unmatching or blocking, it is hidden from both people at once, kept on our server for 30 days so it can still be reported, then deleted.',
-          'If someone is reported, a copy of the relevant profile and recent messages is kept for up to 180 days, even if an account is deleted.',
+          'If someone is reported, a copy of the relevant profile and recent messages is kept for up to 180 days, even if an account is deleted. With it we keep a one-way code of both email addresses, so a decision still holds if someone deletes their account and signs up again.',
           'If you are under 18, or your account was under review, suspended or banned, we keep a scrambled form (hash) of your email address so a new account cannot get around it. For under-18s we do not keep the date of birth.',
         ],
       },

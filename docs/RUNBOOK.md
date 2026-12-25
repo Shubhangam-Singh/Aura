@@ -28,7 +28,9 @@
    `select status_code from net._http_response order by id desc limit 3;` must show 200.
 8. Deploy `apps/web` (any Next.js host) with the `NEXT_PUBLIC_*` values. Put its address in
    `EXPO_PUBLIC_WEB_BASE_URL`. (paid? domain)
-9. Set your support email and bundle ID in `packages/shared/src/identity.json`.
+9. Set your support email and bundle ID in `packages/shared/src/identity.json`. **Production builds of the app and
+   the website refuse to build or start while these are placeholders.** Set `EXPO_PUBLIC_PILOT_EMAIL_DOMAIN` to the
+   same domain as in step 5, so people are told at sign-in.
 10. Each moderator signs up in the app, then in the SQL editor:
     `insert into private.admins select id from auth.users where email = '<their email>';`
     They then open `/admin` and set up their authenticator.

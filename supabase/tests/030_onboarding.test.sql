@@ -1,4 +1,5 @@
 begin;
+select tests.clean();
 select plan(33);
 create temp table ctx as select tests.user('kid@college.test') as kid, tests.user('new@college.test') as n,
   tests.member('Ravi', 'man') as r, tests.event() as e;

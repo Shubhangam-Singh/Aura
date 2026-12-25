@@ -1,7 +1,7 @@
 // Races: parallel requests must not beat limits or create duplicates.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { db, join, newEvent, quickMember, rpc, sql } from './helpers.mjs';
+import { db, join, newEvent, quickMember, rpc, signUpAdmin, sql } from './helpers.mjs';
 
 after(() => db.end());
 
@@ -70,4 +70,17 @@ test('three reports at the same moment are all counted', async () => {
     const [{ status }] = await sql('select status from public.profiles where id=$1', [target.id]);
     assert.equal(status, 'under_review');
   }
+});
+
+test('two moderators closing the last two reports at once never leave someone hidden with nothing to review', async () => {
+  const event = await newEvent();
+  const [target, a, b] = await Promise.all(['Tara', 'Ann', 'Bo'].map((n) => quickMember(n)));
+  for (const p of [target, a, b]) assert.equal((await join(p, event)).ok, true);
+  assert.equal((await rpc(a, 'report_user', { p_reported_id: target.id, p_reason: 'under_18' })).ok, true);
+  assert.equal((await rpc(b, 'report_user', { p_reported_id: target.id, p_reason: 'other' })).ok, true);
+  const mods = await Promise.all([signUpAdmin(), signUpAdmin()]);
+  const ids = (await sql('select id from public.reports where reported_id=$1', [target.id])).map((r) => r.id);
+  const answers = await Promise.all(ids.map((id, i) => rpc(mods[i], 'admin_resolve_report', { p_id: id, p_reason: 'x' })));
+  assert.deepEqual(answers.map((r) => r.error ?? 'closed').sort(), ['closed', 'decide_account_first']);
+  assert.equal((await rpc(mods[0], 'admin_user_action', { p_user_id: target.id, p_action: 'restore', p_reason: 'x' })).ok, true);
 });

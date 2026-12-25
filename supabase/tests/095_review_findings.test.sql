@@ -1,5 +1,6 @@
 -- One or more assertions for every finding of the first independent review.
 begin;
+select tests.clean();
 select plan(56);
 create temp table ctx as select tests.member('Ana') as ana, tests.member('Ben', 'man') as ben, tests.member('Cat') as cat,
   tests.member('Mod') as admin, tests.event() as e;

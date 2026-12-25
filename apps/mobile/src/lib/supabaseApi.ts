@@ -3,10 +3,13 @@ import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { randomUUID } from 'expo-crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@aura/shared/src/database';
 import { chunked } from './chunkedStorage';
 import { authResult, looksOffline } from './authResult';
 import { readBytes } from './files';
-import { type Api, type Me, OfflineError, type Result } from './api';
+import { type Api, type Me, MESSAGE_PAGE, OfflineError, type Result } from './api';
+
+type Functions = Database['public']['Functions'];
 
 const secureStorage = chunked({
   getItem: (k) => SecureStore.getItemAsync(k),
@@ -22,7 +25,7 @@ function fail(error: { message: string }): never {
 }
 
 export function supabaseApi(url: string, key: string): Api {
-  const db: SupabaseClient = createClient(url, key, {
+  const db = createClient<Database>(url, key, {
     auth: {
       storage: Platform.OS === 'web' ? undefined : secureStorage,
       autoRefreshToken: true,
@@ -37,8 +40,9 @@ export function supabaseApi(url: string, key: string): Api {
     });
   }
 
-  async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-    const { data, error } = await db.rpc(name, args);
+  // Names and arguments are checked against the database types; T is the shape written in api.ts.
+  async function call<T, N extends keyof Functions = keyof Functions>(name: N, args?: Functions[N]['Args']): Promise<T> {
+    const { data, error } = await (db as unknown as SupabaseClient).rpc(name, args as Record<string, unknown>);
     if (error) fail(error);
     return data as T;
   }
@@ -97,10 +101,10 @@ export function supabaseApi(url: string, key: string): Api {
     setBirthDate: (p_date) => call('set_birth_date', { p_date }),
     updateProfile: (p) =>
       call('update_profile', {
-        p_first_name: p.first_name ?? null,
-        p_bio: p.bio ?? null,
-        p_vibe_tags: p.vibe_tags ?? null,
-        p_intent: p.intent ?? null,
+        p_first_name: p.first_name,
+        p_bio: p.bio,
+        p_vibe_tags: p.vibe_tags,
+        p_intent: p.intent,
       }),
     setPreferences: (p_gender, p_show_me) => call('set_preferences', { p_gender, p_show_me }),
     acceptTerms: (p_version) => call('accept_terms', { p_version }),
@@ -139,13 +143,10 @@ export function supabaseApi(url: string, key: string): Api {
 
     matches: () => call('get_matches'),
     matchProfile: (p_match_id) => call('get_match_profile', { p_match_id }),
-    async messages(matchId) {
-      const { data, error } = await db
-        .from('messages')
-        .select('id,client_id,sender_id,body,created_at')
-        .eq('match_id', matchId)
-        .order('created_at', { ascending: false })
-        .limit(200);
+    async messages(matchId, before) {
+      let query = db.from('messages').select('id,client_id,sender_id,body,created_at').eq('match_id', matchId);
+      if (before) query = query.lt('created_at', before);
+      const { data, error } = await query.order('created_at', { ascending: false }).limit(MESSAGE_PAGE);
       if (error) fail(error);
       return data.reverse();
     },
@@ -162,7 +163,7 @@ export function supabaseApi(url: string, key: string): Api {
         p_reported_id: r.userId,
         p_reason: r.reason,
         p_context_type: r.contextType,
-        p_context_id: r.contextId ?? null,
+        p_context_id: r.contextId,
         p_details: r.details,
         p_block: r.block,
       }),
@@ -178,7 +179,7 @@ export function supabaseApi(url: string, key: string): Api {
     removePushTokens: () => call('remove_push_tokens'),
 
     subscribe(topic, onChange) {
-      let channel: ReturnType<SupabaseClient['channel']> | null = null;
+      let channel: ReturnType<typeof db.channel> | null = null;
       let closed = false;
       void db.realtime.setAuth().then(() => {
         if (closed) return;

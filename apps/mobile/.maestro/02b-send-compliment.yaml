@@ -1,5 +1,5 @@
 # Needs a third person, not yet complimented, Open in the room.
-appId: in.aura.app
+appId: com.example.aura
 ---
 - launchApp
 - tapOn: "Room"

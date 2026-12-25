@@ -72,6 +72,20 @@ begin
   perform set_config('role', 'anon', true);
 end $$;
 
+-- Each file starts from an empty database inside its own transaction, and rolls back at the end.
+-- So the files pass in any order, after the API tests, with or without the seed.
+create function tests.clean() returns void language plpgsql as $$
+begin
+  delete from public.events;
+  delete from auth.users;
+  delete from public.reports;
+  delete from private.email_flags;
+  delete from private.app_settings;
+  delete from private.rate_events;
+  delete from private.crash_reports;
+  delete from private.storage_deletions;
+end $$;
+
 grant usage on schema tests to anon, authenticated;
 grant execute on all functions in schema tests to anon, authenticated;
 

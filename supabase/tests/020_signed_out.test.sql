@@ -1,4 +1,5 @@
 begin;
+select tests.clean();
 select plan(9);
 create temp table ctx as select tests.member('Asha') as a, tests.event() as e;
 grant select on ctx to anon;

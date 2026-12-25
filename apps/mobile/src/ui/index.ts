@@ -8,3 +8,8 @@ export { Portrait } from './Portrait';
 export { Screen, OfflineBanner } from './Screen';
 export { Loading, Empty, ErrorState } from './States';
 export { Sheet, Confirm } from './Sheet';
+export { Icon } from './Icon';
+export { IconButton } from './IconButton';
+export { MainAction } from './MainAction';
+export { CodeInput } from './CodeInput';
+export { matchCircle, MATCH_OVERLAP } from './geometry';

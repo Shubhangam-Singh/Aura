@@ -1,4 +1,5 @@
 begin;
+select tests.clean();
 select plan(32);
 create temp table ctx as select
   tests.member('Asha', 'woman', array['man','woman']) as a,

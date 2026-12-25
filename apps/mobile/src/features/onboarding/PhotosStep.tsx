@@ -1,21 +1,13 @@
-import { Button, Screen, T } from '../../ui';
+import { MainAction } from '../../ui';
 import { PhotoEditor } from './PhotoEditor';
+import { StepScreen } from './StepScreen';
 import type { StepProps } from './types';
 
-export function PhotosStep({ me, done, progress, signOut, onContinue }: StepProps & { onContinue: () => void }) {
+export function PhotosStep({ me, saved, onChange }: StepProps & { onChange: () => void }) {
   return (
-    <Screen
-      footer={
-        <>
-          <Button title="Continue" disabled={!me.photos.length} onPress={onContinue} />
-          {signOut}
-        </>
-      }
-    >
-      {progress}
-      <T variant="title">Add your photos</T>
-      <T tone="muted">One to three. The first must clearly show your face. A person checks them before anyone else sees them.</T>
-      <PhotoEditor me={me} onChange={done} />
-    </Screen>
+    <StepScreen title="Add your photos" note="One to three. A person checks them before anyone else sees them."
+      action={<MainAction title="Continue" missing={me.photos.length ? null : 'Add a main photo that clearly shows your face.'} onPress={() => void saved()} />}>
+      <PhotoEditor me={me} onChange={onChange} />
+    </StepScreen>
   );
 }

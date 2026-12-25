@@ -10,12 +10,12 @@ import { Image } from 'expo-image';
 import { addNetworkStateListener } from 'expo-network';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CrashBoundary } from '../src/features/common/CrashBoundary';
+import Constants from 'expo-constants';
 import { config } from '../src/lib/config';
 import { ApiProvider, useApi, useUserId } from '../src/lib/context';
-import { demoApi } from '../src/lib/demoApi';
 import { forgetPrivateDrafts } from '../src/lib/prefs';
 import { newQueryClient, useMe, useUserSignals } from '../src/lib/queries';
-import { supabaseApi } from '../src/lib/supabaseApi';
+import { startApp } from '../src/lib/startApp';
 import { color, Empty, ErrorState, Loading, Screen } from '../src/ui';
 
 onlineManager.setEventListener((setOnline) => {
@@ -26,28 +26,23 @@ if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (s) => focusManager.setFocused(s === 'active'));
 }
 
-function makeApi() {
-  const c = config();
-  if (c.missing) return null;
-  return c.demo ? demoApi() : supabaseApi(c.url, c.key);
-}
-
 export default function RootLayout() {
-  const [api] = useState(makeApi);
+  const [app] = useState(() => startApp(() => config(Constants.expoConfig?.extra?.demoBuild === true)));
   const [client] = useState(newQueryClient);
   const [fontsReady] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_600SemiBold });
 
   return (
     <SafeAreaProvider style={{ backgroundColor: color.ink }}>
       <StatusBar style="light" />
-      {!api ? (
+      {'problem' in app ? (
         <Screen>
-          <Empty title="Setup needed" body="This build has no server address. See README.md." />
+          <Empty title="This build cannot start" body={app.problem} />
         </Screen>
       ) : !fontsReady ? null : (
         <QueryClientProvider client={client}>
           <ApiProvider
-            api={api}
+            api={app.api}
+            emailDomain={app.emailDomain}
             onUserChange={() => {
               client.clear();
               void Image.clearMemoryCache();
@@ -55,7 +50,7 @@ export default function RootLayout() {
               void forgetPrivateDrafts();
             }}
           >
-            <CrashBoundary api={api}>
+            <CrashBoundary api={app.api}>
               <Routes />
             </CrashBoundary>
           </ApiProvider>

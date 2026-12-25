@@ -1,3 +1,4 @@
+import { checkIdentity } from '../next.config';
 import { describe, expect, it } from 'vitest';
 import { clampIndex, codeExpiresAt, shortcut } from '../lib/logic';
 
@@ -23,5 +24,15 @@ describe('queue shortcuts', () => {
     expect(clampIndex(5, 2)).toBe(1);
     expect(clampIndex(-1, 2)).toBe(0);
     expect(clampIndex(0, 0)).toBe(0);
+  });
+});
+
+describe('the website with placeholder identity values', () => {
+  it('neither builds nor starts, unless that is asked for', () => {
+    for (const phase of ['phase-production-build', 'phase-production-server']) {
+      expect(() => checkIdentity(phase, {})).toThrow('identity.json');
+      expect(() => checkIdentity(phase, { ALLOW_PLACEHOLDER_IDENTITY: '1' })).not.toThrow();
+    }
+    expect(() => checkIdentity('phase-development-server', {})).not.toThrow();
   });
 });

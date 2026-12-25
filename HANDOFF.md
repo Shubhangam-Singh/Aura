@@ -1,23 +1,23 @@
 # Handoff
 
 Updated: 2026-12-25 UTC by Claude Code
-Branch: ss2005/brave-dirac-82wnge   Phase: 0 to 8 built   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/1
+Branch: fix/confirmed-bugs   Phase: FINAL_POLISH section 2   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/2
 
 ## Next step
-Code complete. What is left is the owner's: follow `docs/PILOT.md`, then `docs/RUNBOOK.md`.
-For a code change, branch from `main` as `fix/...` (never edit a merged migration: add a new one).
+Section 2 is reviewed three times and fixed (docs/POLISH.md). Merge it when CI is green, then section 3 (visual foundation) on `polish/foundation`.
 
 ## Status
-- Done: database, edge functions, mobile app, admin/host/legal web app, tests, CI, docs, three review rounds.
-- Not done: nothing has run on a phone, an emulator or a hosted Supabase project.
+- Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
+- Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
+- `apps/mobile/e2e/*.mjs` walkthroughs still follow the old screens. They are replaced in section 6.
 
 ## Checks
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 24, web 3, mobile 45) | pass | 2026-12-25, fresh clone |
-| Database tests (pgTAP, local Supabase) | 298 pass | 2026-12-25, fresh clone |
-| API tests (journey, races, sign-in, cleanup) | 10 pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 4, mobile 66) | pass | 2026-12-25, fresh clone |
+| Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
+| API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | Browser walkthroughs (app, admin) | pass | 2026-12-25, fresh clone |
 | Android JavaScript bundle | compiles in CI | 2026-12-25 |
 | Load test, 300 joins in 5 minutes, local | p95 join 34 ms, no errors | 2026-12-25 |

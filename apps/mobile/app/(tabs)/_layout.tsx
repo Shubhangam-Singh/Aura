@@ -12,7 +12,7 @@ const label = (text: string) =>
     );
   };
 
-export const unstable_settings = { initialRouteName: 'home' };
+export const unstable_settings = { anchor: 'home' };
 
 export default function TabsLayout() {
   const inbox = useInbox();
@@ -21,6 +21,8 @@ export default function TabsLayout() {
   const waiting = (inbox.data?.length ?? 0) + (matches.data?.filter((m) => m.unread).length ?? 0);
   return (
     <Tabs
+      // Android Back goes to the room first, and leaves the app from there.
+      backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: color.ink },

@@ -7,7 +7,7 @@ import { UserPanel } from './UserPanel';
 
 type Row = { id: string; reported_id: string; reported_name: string | null; reason: string; priority: string; created_at: string; open_reporters: number; reported_status: string | null };
 type Line = { from_reported: boolean; body?: string; text?: string; at: string };
-type Snapshot = { profile?: { first_name: string; bio: string; photo_paths?: string[] }; messages?: Line[]; compliments?: Line[] };
+type Snapshot = { details?: string; profile?: { first_name: string; bio: string; photo_paths?: string[] }; messages?: Line[]; compliments?: Line[] };
 type Detail = Row & {
   details: string;
   status: string;
@@ -76,6 +76,9 @@ function Report({ row, onBack }: { row: Row; onBack: () => void }) {
           <h2>{label(d.reason)} {d.priority === 'urgent' && <span className="error">· urgent</span>}</h2>
           <p className="muted">Reported from a {d.context_type}. {new Date(d.created_at).toLocaleString()}</p>
           {d.details && <p>“{d.details}”</p>}
+          {/* What they wrote later. The first text has a limit, these copies do not. */}
+          {[...(d.evidence?.earlier ?? []), ...(d.evidence ? [d.evidence] : [])].filter((e) => e.details && !d.details.includes(e.details))
+            .map((e, i) => <p key={i}>“{e.details}”</p>)}
           {d.evidence ? (
             <>
               <h3>Snapshot at the time of the latest report</h3>

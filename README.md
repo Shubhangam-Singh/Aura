@@ -22,7 +22,8 @@ If images fail to download from public.ecr.aws: `export SUPABASE_INTERNAL_IMAGE_
 Create the two env files using the `API_URL` and `PUBLISHABLE_KEY` (or `ANON_KEY`) printed by `db:start`
 (see `.env.example`):
 
-    apps/mobile/.env      EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, EXPO_PUBLIC_WEB_BASE_URL
+    apps/mobile/.env      EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, EXPO_PUBLIC_WEB_BASE_URL,
+                          EXPO_PUBLIC_PILOT_EMAIL_DOMAIN=college.test
     apps/web/.env.local   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
                           NEXT_PUBLIC_PILOT_EMAIL_DOMAIN=college.test
 

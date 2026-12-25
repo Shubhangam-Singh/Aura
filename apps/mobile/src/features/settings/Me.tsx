@@ -3,12 +3,12 @@ import { Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import { IDENTITY, LEGAL_PAGES } from '@aura/shared';
 import { useApi, useUserId } from '../../lib/context';
-import { saveDataFile } from '../../lib/files';
 import { loadJoinDefaults, saveJoinDefaults, type JoinDefaults } from '../../lib/prefs';
 import { enablePush } from '../../lib/push';
 import { useMe, useMediaUrls } from '../../lib/queries';
 import { Button, Choice, Confirm, Loading, Portrait, radius, Screen, Sheet, space, T } from '../../ui';
 import { useAction } from '../common/useAction';
+import { useDownload } from './useDownload';
 
 export function Me() {
   const api = useApi();
@@ -20,7 +20,8 @@ export function Me() {
   const [defaults, setDefaults] = useState<JoinDefaults | null>(null);
   const [defaultsOpen, setDefaultsOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const { busy, error, setError, run } = useAction();
+  const { busy, error, run } = useAction();
+  const { download, saving, failed } = useDownload();
 
   useEffect(() => void loadJoinDefaults(userId).then(setDefaults), [userId]);
   if (!me.data) {
@@ -46,15 +47,6 @@ export function Me() {
     );
   }
 
-  async function download() {
-    setError(null);
-    try {
-      await saveDataFile(`${IDENTITY.slug}-my-data.json`, await api.exportData());
-    } catch {
-      setError('Could not prepare your data. Try again.');
-    }
-  }
-
   return (
     <Screen edges={['top']}>
       <View style={{ alignItems: 'center', gap: space.sm }}>
@@ -72,10 +64,10 @@ export function Me() {
       {LEGAL_PAGES.map((p) => <Button key={p.slug} title={p.title} kind="quiet" onPress={() => router.push(`/legal/${p.slug}`)} />)}
       <Button title="Contact support" kind="quiet" onPress={() => void Linking.openURL(`mailto:${IDENTITY.supportEmail}`)} />
       <T variant="small" center>{IDENTITY.supportEmail}</T>
-      <Button title="Download my data" kind="secondary" onPress={() => void download()} />
+      <Button title="Download my data" kind="secondary" busy={saving} onPress={() => void download()} />
       <Button title="Sign out" kind="secondary" onPress={() => void run(() => api.signOut())} />
       <Button title="Delete account" kind="danger" onPress={() => setConfirm(true)} />
-      {error ? <T tone="danger" accessibilityRole="alert">{error}</T> : null}
+      {error || failed ? <T tone="danger" accessibilityRole="alert">{error ?? failed}</T> : null}
 
       <Sheet visible={defaultsOpen} title="Visibility defaults" onClose={() => setDefaultsOpen(false)}>
         <T variant="small">Preselected when you join. You can always change them.</T>

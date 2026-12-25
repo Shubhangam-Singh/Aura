@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
-import { emailSchema, otpSchema } from '@aura/shared';
-import { useApi } from '../../lib/context';
-import { Button, Field, Screen, T } from '../../ui';
+import { emailSchema } from '@aura/shared';
+import { useApi, useEmailDomain } from '../../lib/context';
+import { Button, CodeInput, Field, MainAction, Screen, space, T } from '../../ui';
+import { View } from 'react-native';
 import { Header } from '../common/Header';
+import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
 
 const RESEND_SECONDS = 30;
 
 export function SignIn() {
   const api = useApi();
+  const domain = useEmailDomain();
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [entering, setEntering] = useState(false);
   const [code, setCode] = useState('');
   const [wait, setWait] = useState(0);
-  const [fieldError, setFieldError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
-  const reviewer = email.trim().toLowerCase().endsWith('@review.invalid');
   const { busy, error, setError, run } = useAction();
 
   useEffect(() => {
@@ -24,64 +26,74 @@ export function SignIn() {
     return () => clearTimeout(t);
   }, [wait]);
 
-  async function send() {
-    const parsed = emailSchema.safeParse(email);
-    if (!parsed.success) return setFieldError(parsed.error.issues[0]!.message);
-    setFieldError(null);
-    if (reviewer) return void (await run(() => api.signInWithPassword(parsed.data, password)));
-    const result = await run(() => api.sendCode(parsed.data));
+  const parsed = emailSchema.safeParse(email);
+  const reviewer = email.trim().toLowerCase().endsWith('@review.invalid');
+  // Said here, not after someone has filled in a whole profile and stands at the door.
+  const outside = parsed.success && !!domain && !reviewer && !parsed.data.endsWith(`@${domain}`);
+  const missing = !email.trim() ? 'Enter your email.' : !parsed.success ? 'Enter a whole email address.'
+    : outside ? `Events are only open to @${domain} addresses.` : reviewer && !password ? 'Enter the review password.' : null;
+
+  async function send(to: string) {
+    if (reviewer) return void (await run(() => api.signInWithPassword(to, password)));
+    const result = await run(() => api.sendCode(to));
     if (result?.ok) {
-      setSentTo(parsed.data);
+      setSentTo(to);
+      setEntering(true);
       setWait(RESEND_SECONDS);
     }
   }
+  // The address is remembered, so a code already on its way can still be used.
+  const leave = () => { setEntering(false); setCode(''); setError(null); };
+  const verify = (value: string) => run(() => api.verifyCode(sentTo!, value));
 
-  async function verify(value = code) {
-    if (!otpSchema.safeParse(value).success) return setFieldError('Enter the 6 digit code.');
-    setFieldError(null);
-    await run(() => api.verifyCode(sentTo!, value));
-  }
-
-  function typeCode(value: string) {
-    const digits = value.replace(/\D/g, '').slice(0, 6); // pasting "123 456" works too
-    setCode(digits);
-    setError(null);
-    if (digits.length === 6 && !busy) void verify(digits);
-  }
-
-  return (
-    <Screen
-      footer={
-        sentTo ? (
-          <>
-            <Button title="Sign in" busy={busy} onPress={() => void verify()} />
-            <Button title={wait > 0 ? `Send again in ${wait}s` : 'Send a new code'} kind="quiet" disabled={wait > 0 || busy}
-              onPress={() => void send()} />
-            <Button title="Use another email" kind="quiet" onPress={() => { setSentTo(null); setCode(''); setError(null); }} />
-          </>
+  if (sentTo && entering) {
+    return (
+      <Screen footer={<MainAction title="Sign in" busy={busy} error={error} missing={code.length < 6 ? 'Enter the 6-digit code.' : null} onPress={() => void verify(code)} />}>
+        <Header title="" onBack={leave} />
+        <View style={{ gap: space.xs }}>
+          <T variant="title">Check your email</T>
+          <T tone="muted">We sent a 6-digit code to</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <T variant="strong" style={{ flexShrink: 1 }}>{sentTo}</T>
+            <TextLink title="Change" label="Use another email" onPress={leave} />
+          </View>
+        </View>
+        <CodeInput value={code} bad={!!error} onChange={(digits) => {
+          setCode(digits);
+          setError(null);
+          if (digits.length === 6 && digits !== code && !busy) void verify(digits);
+        }} />
+        {wait > 0 ? (
+          <T variant="small">{`It can take a minute, and it may land in spam. You can ask for a new one in ${wait}s.`}</T>
         ) : (
-          <Button title={reviewer ? 'Sign in' : 'Send me a code'} busy={busy} onPress={() => void send()} />
-        )
-      }
-    >
-      <Header title="Sign in" />
-      {sentTo ? (
-        <>
-          <T>We sent a 6 digit code to {sentTo}.</T>
-          <Field label="Code" value={code} onChangeText={typeCode} keyboardType="number-pad" autoFocus
-            autoComplete="one-time-code" textContentType="oneTimeCode" error={fieldError ?? error} />
-        </>
-      ) : (
-        <>
-          <T>Use your college email. We send a code, so there is no password.</T>
-          <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
-            keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus
-            onSubmitEditing={() => void send()} error={fieldError ?? error} />
-          {reviewer ? (
-            <Field label="Review password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
-          ) : null}
-        </>
-      )}
+          <Button title="Send a new code" kind="secondary" disabled={busy} onPress={() => { setCode(''); void send(sentTo); }} />
+        )}
+      </Screen>
+    );
+  }
+  return (
+    <Screen footer={
+      <MainAction title={reviewer ? 'Sign in' : 'Send me a code'} busy={busy} error={error} missing={missing} onPress={() => void send(parsed.data!)}>
+        {outside ? (
+          // Moderators and hosts may use another address, and anyone must be able to reach the account they have.
+          <Button title="I already have an account" kind="secondary" disabled={busy} onPress={() => void send(parsed.data!)} />
+        ) : null}
+        {sentTo && parsed.data === sentTo ? (
+          <Button title="I already have a code" kind="secondary" disabled={busy} onPress={() => { setError(null); setEntering(true); }} />
+        ) : null}
+      </MainAction>
+    }>
+      <Header title="" />
+      <View style={{ gap: space.xs }}>
+        <T variant="title">What’s your email?</T>
+        <T tone="muted">{`Use your college email${domain ? `, ending in @${domain}` : ''}. We’ll send a code, so there’s no password.`}</T>
+      </View>
+      <Field label="Email" value={email} onChangeText={(v) => { setEmail(v); setError(null); }} autoCapitalize="none" autoCorrect={false}
+        keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus returnKeyType="send"
+        placeholder={domain ? `you@${domain}` : undefined} onSubmitEditing={() => !missing && void send(parsed.data!)} />
+      {reviewer ? (
+        <Field label="Review password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
+      ) : null}
     </Screen>
   );
 }
