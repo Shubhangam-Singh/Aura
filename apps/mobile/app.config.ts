@@ -9,6 +9,7 @@ import { identityProblems } from '../../packages/shared/src/identityCheck';
 const demo = process.env.APP_VARIANT === 'demo';
 
 const problems = identityProblems(identity);
+if (process.env.EAS_BUILD_PROFILE === 'production' && demo) throw new Error('The demo app is never built for a store.');
 if (process.env.EAS_BUILD_PROFILE === 'production' && problems.length) {
   throw new Error(`Fill in packages/shared/src/identity.json before a store build: ${problems.join(', ')}.`);
 }

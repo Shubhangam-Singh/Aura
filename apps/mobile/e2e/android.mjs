@@ -1,7 +1,7 @@
 // Runs the Maestro flows on a connected emulator or phone against local Supabase, and plays everyone else.
 // Run: node apps/mobile/e2e/android.mjs <debug.apk>     Results: apps/mobile/test-results/android
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, openSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ANON, API, currentCode, db, join, MAIL, newEvent, photoWithExif, quickMember, rpc, serviceClient, signUpAdmin, sql, uniqueEmail } from '../../../supabase/tests-api/helpers.mjs';
 
@@ -9,6 +9,7 @@ const app = fileURLToPath(new URL('..', import.meta.url));
 const OUT = `${app}test-results/android`;
 mkdirSync(OUT, { recursive: true });
 const APP_ID = process.env.APP_ID ?? 'com.example.aura';
+const METRO_LOG = `${OUT}/code-server.log`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
 const log = [];
@@ -32,6 +33,19 @@ async function mailCode(email) {
 }
 
 let failed = 0;
+/** What a person would want to know first: the words on screen, the app's own log, and what the code server said. */
+function explain() {
+  try {
+    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
+    const words = [...adb('shell', 'cat', '/sdcard/ui.xml').matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
+    say(`on screen: ${[...new Set(words)].join(' | ').slice(0, 900) || 'no words'}`);
+  } catch (e) { say(`could not read the screen: ${String(e.message).split('\n')[0]}`); }
+  try {
+    const lines = adb('logcat', '-d', '-t', '4000').split('\n').filter((l) => /ReactNative|AndroidRuntime|ExpoModules|unknown:|SoLoader|ANR in|E \/?.*aura/.test(l));
+    say(`app log:\n${lines.slice(-18).map((l) => l.slice(0, 260)).join('\n')}`);
+  } catch { /* no log */ }
+  try { say(`code server:\n${readFileSync(METRO_LOG, 'utf8').split('\n').filter(Boolean).slice(-12).join('\n').slice(-1500)}`); } catch { /* none */ }
+}
 function flow(name, env = {}) {
   const args = ['test', `${app}.maestro/${name}.yaml`, '-e', `APP_ID=${APP_ID}`, ...Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
     '--debug-output', `${OUT}/maestro-${name}`, '--format', 'junit', '--output', `${OUT}/${name}.xml`];
@@ -41,6 +55,7 @@ function flow(name, env = {}) {
   if (!ok) {
     failed++;
     say((run.stdout + run.stderr).split('\n').filter((l) => /FAILED|not visible|not found|Error|Assertion/i.test(l)).slice(0, 6).join('\n'));
+    explain();
     try { writeFileSync(`${OUT}/${name}-failed.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); } catch { /* no picture */ }
   }
   return ok;
@@ -62,8 +77,9 @@ function tapText(pattern) {
 }
 
 // The app loads its code from this computer, as in development.
+const out = openSync(METRO_LOG, 'w');
 const metro = spawn('pnpm', ['exec', 'expo', 'start', '--port', '8081'], {
-  cwd: app, stdio: 'ignore', detached: true,
+  cwd: app, stdio: ['ignore', out, out], detached: true,
   env: { ...process.env, CI: '1', EXPO_OFFLINE: '1', DO_NOT_TRACK: '1', EXPO_PUBLIC_SUPABASE_URL: API, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON, EXPO_PUBLIC_DEMO_MODE: '' },
 });
 let filming = true;
@@ -87,7 +103,13 @@ try {
   adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Pictures/aura-photo.jpg');
   await until('the development server', async () => (await fetch('http://localhost:8081/status')).ok, 90_000);
   say('building the app code');
-  await fetch('http://localhost:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=true&minify=false').then((r) => r.arrayBuffer()).catch(() => undefined);
+  // Once before the clock runs, with the address the app itself uses.
+  const manifest = await (await fetch('http://localhost:8081/', { headers: { 'expo-platform': 'android', accept: 'application/json' } })).json().catch(() => null);
+  const code = manifest?.launchAsset?.url?.replace(/^https?:\/\/[^/]+/, 'http://localhost:8081') ?? 'http://localhost:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=true&minify=false';
+  const begun = Date.now();
+  const res = await fetch(code);
+  const size = (await res.arrayBuffer()).byteLength;
+  say(`the app code: ${res.status}, ${(size / 1e6).toFixed(1)} MB, ${Math.round((Date.now() - begun) / 1000)} s`);
 
   const email = uniqueEmail('maya');
   const steps = async () => {

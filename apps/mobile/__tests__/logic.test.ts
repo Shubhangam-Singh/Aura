@@ -278,3 +278,29 @@ describe('opening a screen', () => {
     expect((router.push as jest.Mock).mock.calls.map(([to]) => to)).toEqual(['/person/1', '/compliment/1']);
   });
 });
+
+describe('the build itself', () => {
+  const build = (env: Record<string, string>) => {
+    const before = { ...process.env };
+    Object.assign(process.env, env);
+    try {
+      let made: { name: string; android?: { package?: string; allowBackup?: boolean }; extra?: { demoBuild?: boolean } };
+      // Read afresh each time, because it looks at the environment while loading.
+      jest.isolateModules(() => { made = jest.requireActual('../app.config').default; });
+      return made!;
+    } finally {
+      process.env = before;
+    }
+  };
+  it('the real app never says demo, and the demo is another app beside it', () => {
+    const [real, demo] = [build({ APP_VARIANT: '' }), build({ APP_VARIANT: 'demo' })];
+    expect(real.extra?.demoBuild).toBeFalsy();
+    expect(demo).toMatchObject({ name: 'Aura Demo', extra: { demoBuild: true } });
+    expect(demo.android!.package).toBe(`${real.android!.package}.demo`);
+    expect(real.android!.allowBackup).toBe(false);
+  });
+  it('a store build refuses the demo and placeholder values', () => {
+    expect(() => build({ EAS_BUILD_PROFILE: 'production', APP_VARIANT: 'demo' })).toThrow('never built for a store');
+    expect(() => build({ EAS_BUILD_PROFILE: 'production', APP_VARIANT: '' })).toThrow('identity.json');
+  });
+});

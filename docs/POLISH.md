@@ -120,3 +120,7 @@ TalkBack is **not run** (needs a phone).
 
 Review: design found nothing critical or important, 12 minor (11 done). Bug and safety found no app bug that exposes, strands or
 loses anything, but seven claims here that the tests did not prove. The tests now prove them, or the claim is narrower.
+
+## Section 7: Android
+Workflow: `.github/workflows/android.yml`, started by hand only, included runners only, 45 minutes at most for each job.
+Results are added here after each run.
