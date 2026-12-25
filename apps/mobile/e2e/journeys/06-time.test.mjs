@@ -13,7 +13,7 @@ test('6. time runs out, the event ends, and on to a second one', { timeout: 90_0
   // The session runs out while the screen is open.
   await sql("update public.room_sessions set expires_at = now() + interval '3 seconds' where user_id=$1 and left_at is null", [a.id]);
   await a.p.reload();
-  await a.see('You are ready'); // by itself
+  await a.see('Your time in API Fest is up'); // by itself, and says why
   assert.equal((await rpc(b.who, 'get_room_members', { p_event_id: first })).length, 0, 'gone for the others too');
 
   // A moderator ends the event while someone is looking at the room.

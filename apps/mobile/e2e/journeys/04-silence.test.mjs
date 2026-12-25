@@ -13,8 +13,6 @@ test('4. pass, expire and block look the same to the sender', { timeout: 90_000 
   const sent = answers(sender, 'get_sent_compliments');
   for (const n of names) {
     await compliment(sender, n);
-    await sender.see('Sent');
-    await sender.button('Leave').waitFor();
   }
   const inbox = async (w) => (await rpc(w, 'get_inbox_compliments'))[0].id;
   await rpc(pia, 'respond_to_compliment', { p_id: await inbox(pia), p_accept: false });
@@ -57,8 +55,8 @@ test('5. Quiet and Aura only: what the server really sends', { timeout: 90_000 }
   assert.deepEqual(data.urls, {}, 'and a guessed address gives nothing');
 
   // A Quiet person becomes visible only to the one they compliment.
+  await quiet.p.reload();
   await compliment(quiet, 'Lea');
-  await quiet.see('Sent');
   await looker.p.reload();
   await looker.button(/^Quin, /).waitFor();
   assert.ok(seen.at(-1).find((m) => m.first_name === 'Quin').photo_path);

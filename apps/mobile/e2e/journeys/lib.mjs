@@ -117,6 +117,10 @@ export async function compliment(h, name, line = 'That outfit is a whole mood.')
   await h.tap(`Compliment ${name}`);
   await h.pick('radio', line);
   await h.tap('Send');
+  await h.see('Sent');
+  await h.see(/^You said/); // back on their profile
+  await h.tap('Back');
+  await h.button('Leave').waitFor();
 }
 
 /** The answers of one server function, as this phone received them. */

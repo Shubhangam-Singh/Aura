@@ -33,7 +33,7 @@ test('8. main photo changed in a room, selfie refused, new selfie, approved', { 
   const first = await selfie('Take a selfie');
   await rpc(mod, 'admin_review_verification', { p_id: first.id, p_approve: false, p_reason: 'Your face is too dark', p_photo_ids: [] });
   await h.see('Let’s try that selfie again');
-  await h.see('Your face is too dark.');
+  await h.see(/^Your face is too dark\./);
   const next = await selfie('Take a new selfie');
   await rpc(mod, 'admin_review_verification', { p_id: next.id, p_approve: true, p_photo_ids: next.photo_ids });
   await h.see('You are ready');

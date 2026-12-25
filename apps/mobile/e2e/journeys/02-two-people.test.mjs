@@ -10,10 +10,9 @@ test('2. two people: see each other, compliment, say hi, chat both ways', { time
   await joinRoom(vik, event);
   await asha.p.reload();
   await compliment(asha, 'Vik');
-  await asha.see('Sent');
   await asha.button(/^Vik, .*Compliment sent/).waitFor(); // back in the room, marked
 
-  await vik.button(/^Inbox, something new|^Inbox/).first().waitFor().catch(() => undefined);
+  await vik.p.getByRole('tab', { name: 'Inbox, something new' }).waitFor(); // by itself
   await vik.tab('Inbox');
   await vik.see('“That outfit is a whole mood.”');
   await vik.tap('Say hi to Asha');
