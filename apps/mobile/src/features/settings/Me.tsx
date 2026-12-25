@@ -9,7 +9,7 @@ import { loadJoinDefaults, saveJoinDefaults, type JoinDefaults } from '../../lib
 import { enablePush, pushState, type PushState } from '../../lib/push';
 import { useMe, useMediaUrls } from '../../lib/queries';
 import { Choice, Confirm, ErrorState, ListSkeleton, Portrait, Row, Screen, Section, Sheet, space, T, useToast } from '../../ui';
-import { tagWords } from '../common/PersonCard';
+import { vibes } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { useDownload } from './useDownload';
 
@@ -72,7 +72,7 @@ export function Me() {
           style={{ width: 84, height: 84, borderRadius: 42 }} />
         <View style={{ flex: 1, gap: 2 }}>
           <T variant="title" numberOfLines={2}>{`${me.data.first_name}, ${me.data.age}`}</T>
-          <T variant="small">{tagWords(me.data.vibe_tags).join(' · ')}</T>
+          <T variant="small">{vibes(me.data.vibe_tags)}</T>
         </View>
       </View>
       {error || failed ? <T tone="danger" accessibilityRole="alert">{error ?? failed}</T> : null}

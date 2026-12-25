@@ -1,6 +1,6 @@
 export * from './theme';
 
-export { T } from './Text';
+export { T, useTextScale } from './Text';
 export { Button } from './Button';
 export { Field } from './Field';
 export { Choice, Chip } from './Choice';

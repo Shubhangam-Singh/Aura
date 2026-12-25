@@ -4,6 +4,9 @@ import { color, Icon, Portrait, radius, space, T } from '../../ui';
 
 export const tagWords = (tags: readonly string[]) => tags.map((t) => tagInfo(t)?.label ?? t);
 
+/** "Music · Chai · Films", where a line never starts with the dot. */
+export const vibes = (tags: readonly string[]) => tagWords(tags).join('\u00A0· ');
+
 /** How one person looks in the room. The same card is the preview when joining, so it cannot promise something else. */
 export function PersonCard({ name, age, tags, seed, path, url, sent, onPress }: {
   name: string;
@@ -31,7 +34,7 @@ export function PersonCard({ name, age, tags, seed, path, url, sent, onPress }: 
       </View>
       <View style={styles.words}>
         <T variant="strong" numberOfLines={1}>{`${name}, ${age}`}</T>
-        <T variant="small" numberOfLines={1}>{tagWords(tags).join(' · ')}</T>
+        <T variant="small" numberOfLines={2}>{vibes(tags)}</T>
       </View>
     </Pressable>
   );

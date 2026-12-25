@@ -8,7 +8,7 @@ import { success, tick } from '../../lib/haptics';
 import { useMe, useMediaUrls, useRefresh, useRoom, useSession } from '../../lib/queries';
 import { Aura, Chip, Choice, color, Empty, ErrorState, gutter, Loading, MainAction, Portrait, radius, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
-import { tagWords } from '../common/PersonCard';
+import { vibes } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 
 export function Compose() {
@@ -106,7 +106,7 @@ export function Compose() {
                 style={{ width: 64, height: 80, borderRadius: radius.sm + 4 }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T variant="small" tone="bone" numberOfLines={1}>{`${me.data?.first_name ?? ''}, ${me.data?.age ?? ''}`}</T>
-                <T variant="small" numberOfLines={1}>{tagWords(me.data?.vibe_tags ?? []).join(' · ')}</T>
+                <T variant="small" numberOfLines={1}>{vibes(me.data?.vibe_tags ?? [])}</T>
                 <T variant="heading" tone={text ? 'bone' : 'muted'} style={{ marginTop: space.xs }}>{text ? `“${text}”` : 'Your line goes here'}</T>
               </View>
             </View>

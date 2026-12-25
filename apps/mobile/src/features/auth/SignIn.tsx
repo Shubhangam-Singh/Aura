@@ -53,7 +53,7 @@ export function SignIn() {
         <View style={{ gap: space.xs }}>
           <T variant="title">Check your email</T>
           <T tone="muted">We sent a 6-digit code to</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md }}>
             <T variant="strong" style={{ flexShrink: 1 }}>{sentTo}</T>
             <TextLink title="Change" label="Use another email" onPress={leave} />
           </View>

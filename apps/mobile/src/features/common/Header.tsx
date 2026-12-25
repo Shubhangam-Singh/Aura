@@ -16,7 +16,7 @@ export function Header({ title, before, right, onBack = goBack }: {
     <View style={styles.row}>
       <IconButton icon="back" label="Back" onPress={onBack} style={styles.back} />
       {before}
-      <T variant="heading" style={{ flex: 1 }} numberOfLines={1}>{title}</T>
+      <T variant="heading" style={{ flex: 1 }} numberOfLines={2}>{title}</T>
       {right}
     </View>
   );

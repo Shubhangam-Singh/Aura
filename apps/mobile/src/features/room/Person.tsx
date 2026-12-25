@@ -58,7 +58,7 @@ export function Person() {
             <T style={{ flex: 1 }}>You said: “{mine.text}”</T>
           </View>
         ) : (
-          <MainAction title={`Compliment ${member.first_name}`} onPress={() => router.push(`/compliment/${member.user_id}`)} />
+          <MainAction title={member.first_name.length > 14 ? 'Send a compliment' : `Compliment ${member.first_name}`} onPress={() => router.push(`/compliment/${member.user_id}`)} />
         )
       }
     >

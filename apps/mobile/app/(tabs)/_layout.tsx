@@ -3,8 +3,8 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IconName } from '@aura/shared';
 import { useInbox, useMatches } from '../../src/lib/queries';
-import { color, Icon, T } from '../../src/ui';
-import { tabBarSize } from '../../src/ui/tabBar';
+import { color, Icon, T, useTextScale } from '../../src/ui';
+import { TAB_TEXT_MAX, tabBarSize } from '../../src/ui/tabBar';
 
 /** Icon and word. The chosen tab also has a filled shape behind its icon, so colour is not the only sign. */
 const item = (icon: IconName, text: string, isNew = false) => ({
@@ -17,7 +17,7 @@ const item = (icon: IconName, text: string, isNew = false) => ({
     </View>
   ),
   tabBarLabel: ({ focused }: { focused: boolean }) => (
-    <T variant="small" tone={focused ? 'marigold' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ fontSize: 13, lineHeight: 18 }}>{text}</T>
+    <T variant="small" tone={focused ? 'marigold' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={TAB_TEXT_MAX} style={{ fontSize: 13, lineHeight: 18 }}>{text}</T>
   ),
 });
 
@@ -27,6 +27,7 @@ export default function TabsLayout() {
   const inbox = useInbox();
   const matches = useMatches();
   const insets = useSafeAreaInsets();
+  const textScale = useTextScale();
   // A mark, not a number: nothing in the app counts how much attention someone gets.
   const isNew = !!inbox.data?.length || !!matches.data?.some((m) => m.unread);
   return (
@@ -36,7 +37,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: color.ink },
-        tabBarStyle: { backgroundColor: color.surface, borderTopColor: color.line, ...tabBarSize(insets.bottom) },
+        tabBarStyle: { backgroundColor: color.surface, borderTopColor: color.line, ...tabBarSize(insets.bottom, textScale) },
         tabBarIconStyle: { width: 56, height: 30 },
       }}
     >

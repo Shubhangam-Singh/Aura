@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { ageOn, LEGAL_DOCS, nameSchema, parseBirthDate, TERMS_VERSION } from '@aura/shared';
 import type { Result } from '../../lib/api';
@@ -35,7 +35,7 @@ export function BirthDateStep({ me, draft, edit, saved }: StepProps) {
   if (me.has_birth_date) {
     return (
       <StepScreen title="When were you born?" action={<MainAction title="Continue" onPress={() => void saved()} />}>
-        <Field label="Age" hideLabel value={`${me.age}`} editable={false} hint="This is saved and cannot be changed here." />
+        <Field label="Age" hideLabel value={`${me.age} years old`} editable={false} hint="This is saved and cannot be changed here." />
       </StepScreen>
     );
   }
@@ -131,6 +131,7 @@ export function TagsStep({ me, draft, edit, saved }: StepProps) {
 }
 
 export function IntentStep({ me, draft, edit, saved }: StepProps) {
+  const size = useWindowDimensions().height < 700 ? 104 : 160;
   const api = useApi();
   const { busy, error, save } = useSave(saved);
   return (
@@ -140,7 +141,7 @@ export function IntentStep({ me, draft, edit, saved }: StepProps) {
           onPress={() => save(() => api.updateProfile({ intent: draft.intent! }))} />
       }>
       <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Aura tags={draft.tags} seed={me.id} style={{ width: 160, height: 160, borderRadius: 80 }} />
+        <Aura tags={draft.tags} seed={me.id} style={{ width: size, height: size, borderRadius: size / 2 }} />
       </View>
       <IntentPicker intent={draft.intent} onChange={(intent) => edit({ intent })} />
     </StepScreen>

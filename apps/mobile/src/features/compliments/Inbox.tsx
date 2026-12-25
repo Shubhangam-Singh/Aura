@@ -8,7 +8,7 @@ import { success } from '../../lib/haptics';
 import { useInbox, useMatches, useMediaUrls, useRefresh } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
 import { Button, color, Empty, ErrorState, ListSkeleton, Portrait, radius, Row, Screen, Section, space, T, useToast } from '../../ui';
-import { tagWords } from '../common/PersonCard';
+import { vibes } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { SafetyMenu } from '../safety/SafetyMenu';
 
@@ -110,7 +110,7 @@ function ComplimentCard({ item, url }: { item: InboxCompliment; url?: string }) 
           <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             <View style={{ flex: 1, paddingTop: space.xs }}>
               <T variant="strong" numberOfLines={1}>{`${item.first_name}, ${item.age}`}</T>
-              <T variant="small" numberOfLines={2}>{tagWords(item.vibe_tags).join(' · ')}</T>
+              <T variant="small" numberOfLines={2}>{vibes(item.vibe_tags)}</T>
             </View>
             <SafetyMenu userId={item.sender_id} name={item.first_name} contextType="compliment" contextId={item.id} />
           </View>
