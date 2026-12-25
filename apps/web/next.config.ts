@@ -33,6 +33,7 @@ export function checkIdentity(phase: string, env: Record<string, string | undefi
 }
 
 export default (phase: string) => {
-  checkIdentity(phase, process.env);
+  // `next typegen` reads this file too, and only writes types.
+  if (!process.argv.includes('typegen')) checkIdentity(phase, process.env);
   return config;
 };
