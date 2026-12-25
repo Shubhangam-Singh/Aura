@@ -6,6 +6,8 @@ import { color, control, font, radius, space } from './theme';
 
 export type InputRef = ComponentRef<typeof TextInput>;
 type Props = Omit<TextInputProps, 'ref'> & { label: string; error?: string | null; hint?: string;
+  /** Marks the field when the message itself is shown above the button. */
+  bad?: boolean;
   /** The screen title already asks this. The label is then for screen readers only. */
   hideLabel?: boolean;
   ref?: Ref<InputRef> };
@@ -13,7 +15,7 @@ type Props = Omit<TextInputProps, 'ref'> & { label: string; error?: string | nul
 /** Our border shows the focus, so the browser's own ring would be a second one. */
 export const noRing = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
 
-export function Field({ label, hideLabel, error, hint, style, ref, editable = true, onFocus, onBlur, ...rest }: Props) {
+export function Field({ label, hideLabel, bad, error, hint, style, ref, editable = true, onFocus, onBlur, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: space.xs }}>
@@ -30,7 +32,7 @@ export function Field({ label, hideLabel, error, hint, style, ref, editable = tr
           {...rest}
           onFocus={(e) => { setFocused(true); onFocus?.(e); }}
           onBlur={(e) => { setFocused(false); onBlur?.(e); }}
-          style={[styles.input, focused && styles.focused, !!error && styles.bad, !editable && styles.locked, noRing, style]}
+          style={[styles.input, focused && styles.focused, (bad || !!error) && styles.bad, !editable && styles.locked, noRing, style]}
         />
         {!editable ? <View style={styles.lock} pointerEvents="none"><Icon name="lock" size={18} tint={color.muted} /></View> : null}
       </View>

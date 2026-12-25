@@ -6,6 +6,7 @@ import type { Result } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { Aura, Button, Field, MainAction, Sheet, space, T } from '../../ui';
 import type { InputRef } from '../../ui/Field';
+import { Bullets } from '../common/Bullets';
 import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
 import { GenderPicker, IntentPicker, TagPicker } from './pickers';
@@ -170,12 +171,7 @@ export function TermsStep({ saved }: StepProps) {
       {guidelines.sections.map((s) => (
         <View key={s.heading} style={{ gap: space.xs }}>
           <T variant="strong">{s.heading}</T>
-          {s.body.map((line) => s.body.length === 1 ? <T key={line} tone="muted">{line}</T> : (
-            <View key={line} style={{ flexDirection: 'row', gap: space.sm }}>
-              <T tone="muted" aria-hidden>•</T>
-              <T tone="muted" style={{ flex: 1 }}>{line}</T>
-            </View>
-          ))}
+          <Bullets lines={s.body} tone="muted" />
         </View>
       ))}
     </StepScreen>

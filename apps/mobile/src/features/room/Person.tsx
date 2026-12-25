@@ -26,11 +26,12 @@ export function Person() {
       </Screen>
     );
   }
-  if (room.isError && !room.data) {
+  const failed = (!session.data && session.error) || (!room.data && room.error);
+  if (failed) {
     return (
       <Screen>
         <Header title="Profile" />
-        <ErrorState what="this person" error={room.error} onRetry={() => void room.refetch()} />
+        <ErrorState what="this person" error={failed} onRetry={() => void Promise.all([session.refetch(), room.refetch()])} />
       </Screen>
     );
   }

@@ -88,7 +88,7 @@ export function SignIn() {
         <T variant="title">What’s your email?</T>
         <T tone="muted">{`Use your college email${domain ? `, ending in @${domain}` : ''}. We’ll send a code, so there’s no password.`}</T>
       </View>
-      <Field label="Email" hideLabel value={email} onChangeText={(v) => { setEmail(v); setError(null); }} autoCapitalize="none" autoCorrect={false}
+      <Field label="Email" hideLabel bad={!!error} value={email} onChangeText={(v) => { setEmail(v); setError(null); }} autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus returnKeyType="send"
         placeholder={domain ? `you@${domain}` : undefined} onSubmitEditing={() => !missing && void send(parsed.data!)} />
       {reviewer ? (

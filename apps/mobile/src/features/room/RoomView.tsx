@@ -87,8 +87,8 @@ export function RoomView({ session }: { session: RoomSession }) {
   }
 
   const bar = (
-    <View style={styles.bar}>
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130 * textScale }}>
+    <View style={[styles.bar, textScale > 1.3 && { flexWrap: 'wrap' }]}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: textScale > 1.3 ? 130 * textScale : 0 }}>
         <T variant="strong" accessibilityRole="header" numberOfLines={textScale > 1.3 ? 2 : 1}>{session.name}</T>
         <T variant="small" numberOfLines={1} accessibilityLabel={`${timeLeft(session.expires_at, now)}, until ${clock(session.expires_at)}`}>
           {timeLeft(session.expires_at, now)}
@@ -139,7 +139,7 @@ export function RoomView({ session }: { session: RoomSession }) {
   ) : room.isError ? (
     <ErrorState what="the room" error={room.error} onRetry={() => void room.refetch()} />
   ) : expired ? (
-    <Empty icon="clock" title="Your time in this room is up" body="You are no longer visible. Scan the code again to go back in." />
+    <Empty icon="clock" title="Your time in this room is up" body="You are no longer visible. Scan the code again to go back in." action="Scan again" onAction={() => router.push('/scan')} />
   ) : tag ? (
     <Empty icon="search" title="Nobody with that vibe yet" body="Try another one, or see everyone." action="Show everyone" onAction={() => setTag(null)} />
   ) : (
@@ -192,7 +192,7 @@ export function RoomView({ session }: { session: RoomSession }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.ink, width: '100%', maxWidth: 560, alignSelf: 'center' },
   bar: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, paddingLeft: gutter, paddingRight: space.md, paddingVertical: space.sm,
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: gutter, paddingRight: space.md, paddingVertical: space.sm,
     borderBottomWidth: 1, borderBottomColor: color.line,
   },
   pill: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch, paddingHorizontal: space.sm, borderRadius: radius.pill },

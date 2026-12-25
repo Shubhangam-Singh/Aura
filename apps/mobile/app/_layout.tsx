@@ -107,6 +107,8 @@ function Routes() {
   const restricted = !!data && !guest && (data.underage || data.state === 'suspended' || data.state === 'banned');
   const onboarding = !!data && !guest && !restricted && data.state === 'onboarding';
   const member = !!data && !guest && !restricted && !onboarding;
+  // Any link leads somewhere sensible, whoever opens it.
+  const start = guest ? 'index' : restricted ? 'account' : onboarding ? 'onboarding' : '(tabs)';
 
   return (
     <Stack screenOptions={{
@@ -115,17 +117,17 @@ function Routes() {
       animation: reduce ? 'none' : 'default',
       animationDuration: motion.normal,
     }}>
-      <Stack.Protected guard={guest}>
+      <Stack.Protected guard={guest} redirectTo={start}>
         <Stack.Screen name="index" />
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
-      <Stack.Protected guard={restricted}>
+      <Stack.Protected guard={restricted} redirectTo={start}>
         <Stack.Screen name="account" />
       </Stack.Protected>
-      <Stack.Protected guard={onboarding}>
+      <Stack.Protected guard={onboarding} redirectTo={start}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={member}>
+      <Stack.Protected guard={member} redirectTo={start}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="scan" />
         <Stack.Screen name="join" />

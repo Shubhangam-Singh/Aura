@@ -118,7 +118,6 @@ const SHOTS = [
   ['safety-offline', '/safety?demo=room&net=offline', async (h) => h.see('No connection')],
   ['selfie-again', '/selfie?demo=selfie-needed', async (h) => h.wait(1200)],
   ['room-expired', '/home?demo=expiring', async (h) => h.wait(4500)],
-  ['person-left', '/person/demo-1?demo=left', async (h) => { await h.wait(1800); await h.p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await h.wait(300); }],
   ['chat-blocked', '/chat/match-demo-1?demo=room', async (h) => { await h.tap(/^Block, report/); await h.wait(200); await h.tap('Block Kabir'); }],
   ['person-offline', '/person/demo-1?demo=room&net=offline', async (h) => h.see('No connection')],
   ['match-profile-offline', '/profile/match-demo-1?demo=room&net=offline', async (h) => h.see('No connection')],

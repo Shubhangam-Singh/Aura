@@ -18,7 +18,7 @@ export function tidy(children: ReactNode): ReactNode {
   if (Array.isArray(children)) return typeof children.at(-1) === 'string' ? [...children.slice(0, -1), tidy(children.at(-1))] : children;
   if (typeof children !== 'string') return children;
   return children.replace(/^(.*\S\s+\S*) (\S+)$/s, (whole, start: string, last: string) =>
-    start.length - start.trimEnd().lastIndexOf(' ') - 1 + last.length <= KEEP_TOGETHER ? `${start}\u00A0${last}` : whole);
+    !start.endsWith('·') && start.length - start.trimEnd().lastIndexOf(' ') - 1 + last.length <= KEEP_TOGETHER ? `${start}\u00A0${last}` : whole);
 }
 
 export function T({ variant = 'body', tone, center, style, children, ...rest }: Props) {

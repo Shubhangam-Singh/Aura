@@ -38,7 +38,7 @@ export function Scan() {
         }
       >
         <Header title="Type the code" />
-        <Field label="Event code" value={code} onChangeText={(v) => { setCode(v); setError(null); }} autoCapitalize="characters" autoCorrect={false}
+        <Field label="Event code" bad={!!error} value={code} onChangeText={(v) => { setCode(v); setError(null); }} autoCapitalize="characters" autoCorrect={false}
           autoFocus hint="It is under the QR code on the host’s screen. Spaces do not matter." returnKeyType="go" onSubmitEditing={() => code.trim() && open(code)} />
       </Screen>
     );
