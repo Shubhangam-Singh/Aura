@@ -1,42 +1,52 @@
 # Handoff
 
 Updated: 2026-12-25 UTC by Claude Code
-Branch: ss2005/brave-dirac-82wnge   Phase: database (spec phases 2, 5-7 server side)   Pull request: none
+Branch: ss2005/brave-dirac-82wnge   Phase: 0 to 8 built   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/1
 
 ## Next step
-Build the mobile app in `apps/mobile` (routes in `app/`, logic in `src/`), against `packages/shared`.
+Code complete. What is left is the owner's: follow `docs/PILOT.md`, then `docs/RUNBOOK.md`.
+For a code change, branch from `main` as `fix/...` (never edit a merged migration: add a new one).
 
 ## Status
-- Done: workspace; Supabase schema, rules, storage, realtime, jobs (`supabase/migrations`); 5 edge functions;
-  pgTAP (`supabase/tests`), API journey and race tests (`supabase/tests-api`); shared package with tests.
-- Not started: mobile app, web app (admin, host, legal), CI, docs (SECURITY, RUNBOOK, PILOT, REVIEW), review agents.
+- Done: database, edge functions, mobile app, admin/host/legal web app, tests, CI, docs, three review rounds.
+- Not done: nothing has run on a phone, an emulator or a hosted Supabase project.
 
 ## Checks
 | Check | Result | When |
 |---|---|---|
-| Typecheck (shared) | pass | 2026-12-25 |
-| Lint | pass | 2026-12-25 |
-| Shared tests | 20 pass | 2026-12-25 |
-| Database tests (pgTAP, real local Supabase) | 198 pass | 2026-12-25 |
-| API journey and race tests | 5 pass | 2026-12-25 |
-| Tried on a real phone | not run | |
+| Typecheck, lint | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 24, web 3, mobile 45) | pass | 2026-12-25, fresh clone |
+| Database tests (pgTAP, local Supabase) | 298 pass | 2026-12-25, fresh clone |
+| API tests (journey, races, sign-in, cleanup) | 10 pass | 2026-12-25, fresh clone |
+| Browser walkthroughs (app, admin) | pass | 2026-12-25, fresh clone |
+| Android JavaScript bundle | compiles in CI | 2026-12-25 |
+| Load test, 300 joins in 5 minutes, local | p95 join 34 ms, no errors | 2026-12-25 |
+| Secret scan | clean | 2026-12-25 |
+| Maestro flows, real phone, EAS build, hosted project | **not run** | |
 
 ## Faked or temporary
-- `supabase/seed.sql` is a placeholder.
-- `packages/shared/src/identity.json` has a placeholder support email and bundle ID.
+- `packages/shared/src/identity.json`: placeholder support email and bundle ID.
+- Demo mode (`EXPO_PUBLIC_DEMO_MODE=1`) is in-memory and refuses to start in a production build.
+- Push: `PUSH_PROVIDER=fake` only when `APP_ENV=development`. Real push is untested.
+- Legal pages are drafts marked for a lawyer.
 
 ## Known problems
-- `public.ecr.aws` and `ghcr.io` are unreachable here. Use `export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`.
-- `npx expo install` needs `EXPO_OFFLINE=1` here (api.expo.dev is blocked).
-- Docker must be started by hand in this container: `dockerd &`.
+- None open that are critical or important. Minor ones and unverified items: `docs/REVIEW.md`.
+- The last review round's fixes (report counting) are tested but were not re-reviewed.
+- Here only: `public.ecr.aws` is blocked (`export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`), `expo install`
+  needs `EXPO_OFFLINE=1`, and Docker is started with `dockerd &`.
 
 ## Waiting on the owner
-Nothing blocking yet.
+Accounts and money: Supabase, email (SMTP) provider, domain, web hosting, Apple and Google developer accounts.
+Settings: `PILOT_EMAIL_DOMAIN` (database row, see runbook), support email, bundle ID, `MAINTENANCE_SECRET`,
+`EAS_PROJECT_ID` if push is wanted. People: moderators, door staff, a lawyer, Hindi and Tamil reviewers for
+the word filter. Phone tests in `docs/PILOT.md`.
 
 ## Run it
-    pnpm install
-    pnpm db:start && pnpm db:reset && pnpm db:test && pnpm api:test
-    pnpm typecheck && pnpm lint && pnpm test && pnpm secrets:scan
+See README.md. Short form:
+
+    pnpm install && pnpm db:start && pnpm db:reset
+    pnpm typecheck && pnpm lint && pnpm test && pnpm db:test && pnpm api:test && pnpm secrets:scan
 
 ## Recent decisions
-See docs/DECISIONS.md, items 6, 12, 13, 14.
+`docs/DECISIONS.md` items 17 (quiet under review), 18 (locked names), 23 (offline cache), 26 (who can hide).

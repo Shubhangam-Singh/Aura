@@ -54,6 +54,7 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | Requirement | Test | Status |
 |---|---|---|
 | RLS everywhere, no direct writes, grants | db/010, 020 | verified |
+| Only an emailed code proves an address | api/auth, db/090 | verified locally; **owner**: keep Confirm email on |
 | Constraints (6) | db/030 to 095 | verified |
 | RPC rules (7), limits, races, capacity | db/040, 050, api/concurrency | verified |
 | Rotating and poster codes, rate limit | db/040, admin | rotating verified; poster printing not verified |
@@ -103,7 +104,16 @@ items listed as open below. Highlights: a banned person kept their victim's chat
 reporter; first names were free text; approval covered unseen photos; a second account on one phone saw the
 first one's chats; signing out left you visible.
 
-**Final round**: see the end of this file.
+**Round 2** (whole-app attack): no critical, 6 important, all fixed with tests (`db/096`, `app`, `shared`):
+re-registering under review got stuck and looked different; banned accounts could hide their victim; a restore
+could be undone at once; reporting again overwrote evidence; a failed switch to Quiet still said Quiet; the
+runbook's cleanup job would always have been refused.
+
+**Round 3** (check of those fixes): 1 critical and 1 important, both in the new report-counting rule (an abuser
+could block first and stay visible; any closed report silenced that reporter). Both fixed with tests, plus its
+four minor points. **Three rounds is the limit in AUTOPILOT 4, so these last fixes are covered by tests but
+were not re-reviewed by a separate agent.** They are in `report_user`, `admin_resolve_report` and
+`admin_user_action`.
 
 ## Open, minor
 - Thumbnail and photo processing time on the hosted function limit is unmeasured.
@@ -114,3 +124,4 @@ first one's chats; signing out left you visible.
 - A person with a non-college email learns it only at join.
 - Newest 200 messages only; no older history.
 - Test gaps: no test of the real `supabaseApi` class; contrast pairs are listed by hand.
+- The maintenance function's dedicated secret is unit tested; only the service-key path ran against the stack.
