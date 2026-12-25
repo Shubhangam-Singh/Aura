@@ -1,11 +1,10 @@
 # Handoff
 
 Updated: 2026-12-25 UTC by Claude Code
-Branch: polish/foundation   Phase: FINAL_POLISH section 3   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/2 (section 2, waiting for its review)
+Branch: polish/foundation   Phase: FINAL_POLISH section 3   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/3
 
 ## Next step
-Section 2 (`fix/confirmed-bugs`, pull request 2): reviewed three times and fixed; merge it when CI is green.
-Sections 3 to 5 are finished on this branch and wait for their two reviewers. Then section 6 on `polish/e2e`.
+Section 2 is merged. Sections 3 to 5 are on this branch, pull request 3: review round 1 is fixed, round 2 is running. Then section 6 on `polish/e2e`.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
@@ -16,7 +15,7 @@ Sections 3 to 5 are finished on this branch and wait for their two reviewers. Th
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 4, mobile 82) | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 4, mobile 86) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | Browser walkthroughs (app, admin) | pass | 2026-12-25, fresh clone |

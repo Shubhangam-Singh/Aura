@@ -30,14 +30,16 @@ export function Events() {
   const [host, setHost] = useState<Record<string, string>>({});
   const [metrics, setMetrics] = useState<{ id: string; data: Record<string, unknown> } | null>(null);
 
-  async function run(action: () => Promise<unknown>, done?: string) {
+  async function run(action: () => Promise<unknown>, done?: string): Promise<boolean> {
     setError('');
     try {
       await action();
       if (done) said(done);
       events.reload();
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     }
   }
 
@@ -79,10 +81,10 @@ export function Events() {
           {!e.host_emails.length && <p className="muted">Nobody yet. A host can open the code screen, and sees no names.</p>}
           {e.host_emails.map((h) => (
             <p key={h} className="row">{h}
-              <button className="secondary small" aria-label={`Remove host ${h}`} onClick={() => void run(() => rpc('admin_remove_host', { p_event_id: e.id, p_email: h }), 'Host removed')}>Remove</button>
+              <button className="secondary small" aria-label={`Remove host ${h}`} onClick={() => ask({ title: 'Remove this host?', body: `${h} can no longer open the code screen.`, action: 'Remove', run: () => void run(() => rpc('admin_remove_host', { p_event_id: e.id, p_email: h }), 'Host removed') })}>Remove</button>
             </p>
           ))}
-          <form className="row" onSubmit={(x) => { x.preventDefault(); void run(() => rpc('admin_assign_host', { p_event_id: e.id, p_email: host[e.id] }), 'Host added').then(() => setHost({ ...host, [e.id]: '' })); }}>
+          <form className="row" onSubmit={(x) => { x.preventDefault(); void run(() => rpc('admin_assign_host', { p_event_id: e.id, p_email: host[e.id] }), 'Host added').then((ok) => ok && setHost({ ...host, [e.id]: '' })); }}>
             <label className="grow" style={{ margin: 0 }}>
               Add a host by email
               <input type="email" required value={host[e.id] ?? ''} onChange={(x) => setHost({ ...host, [e.id]: x.target.value })} />
@@ -136,8 +138,15 @@ function Form({ event, onDone }: { event: Event | null; onDone: (saved: boolean)
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [key]: e.target.value }),
   });
 
-  async function save(e: React.FormEvent) {
+  const { ask } = useFeedback();
+  function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (f.status === 'ended' && event?.status === 'live') {
+      return ask({ title: `End ${event.name}?`, body: 'Everyone leaves the room now.', action: 'End the event', run: () => void save() });
+    }
+    void save();
+  }
+  async function save() {
     setError('');
     try {
       await rpc('admin_save_event', {
@@ -153,7 +162,7 @@ function Form({ event, onDone }: { event: Event | null; onDone: (saved: boolean)
   }
 
   return (
-    <form className="card" onSubmit={(e) => void save(e)}>
+    <form className="card" onSubmit={submit}>
       <h2>{event ? 'Edit event' : 'New event'}</h2>
       <div className="fields">
       <label>Name<input required maxLength={80} {...field('name')} /></label>
@@ -162,7 +171,7 @@ function Form({ event, onDone }: { event: Event | null; onDone: (saved: boolean)
       <label>Ends<input type="datetime-local" required {...field('ends_at')} /></label>
       <label>Status<select {...field('status')}><option value="draft">Not live yet</option><option value="live">Live: people can join</option><option value="ended">Ended</option></select></label>
       <label>Capacity<input type="number" min={1} max={5000} {...field('capacity')} /></label>
-      <label>Code<select {...field('join_mode')}><option value="rotating">Rotating, on the host screen</option><option value="poster">Printed poster</option></select></label>
+      <label>Code<select {...field('join_mode')}><option value="rotating">Rotating</option><option value="poster">Printed poster</option></select></label>
       <label>Only this email domain<input placeholder="For example college.edu" {...field('domain')} /></label>
       <label>Longest stay in minutes<input type="number" min={15} max={1440} {...field('max')} /></label>
       </div>

@@ -22,13 +22,17 @@ const Wait = ({ label, children, style }: { label: string; children: React.React
 
 export const GridSkeleton = () => (
   <Wait label="Finding people" style={styles.grid}>
-    {[0, 1, 2, 3].map((i) => (
+    {[0, 1].map((row) => (
+      <View key={row} style={styles.pair}>
+    {[0, 1].map((i) => (
       <View key={i} style={styles.card}>
         <Bone style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 0 }} />
         <View style={{ padding: space.md, gap: space.sm }}>
           <Bone style={{ height: 16, width: '65%' }} />
           <Bone style={{ height: 12, width: '90%' }} />
         </View>
+      </View>
+    ))}
       </View>
     ))}
   </Wait>
@@ -48,6 +52,13 @@ export const ListSkeleton = ({ label, rows = 3 }: { label: string; rows?: number
   </Wait>
 );
 
+export const HeaderSkeleton = () => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginLeft: -2 }} aria-hidden>
+    <Bone style={{ width: 36, height: 36, borderRadius: 18 }} />
+    <Bone style={{ width: 96, height: 18 }} />
+  </View>
+);
+
 export const ChatSkeleton = () => (
   <Wait label="Opening chat" style={{ flex: 1, justifyContent: 'flex-end', gap: space.sm, padding: space.lg }}>
     {(['60%', '45%', '70%', '35%'] as const).map((width, i) => (
@@ -58,7 +69,8 @@ export const ChatSkeleton = () => (
 
 const styles = StyleSheet.create({
   bone: { backgroundColor: color.raised, borderRadius: radius.sm },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  card: { width: '48%', backgroundColor: color.surface, borderRadius: radius.md, overflow: 'hidden' },
+  grid: { gap: space.md },
+  pair: { flexDirection: 'row', gap: space.md },
+  card: { flex: 1, backgroundColor: color.surface, borderRadius: radius.md, overflow: 'hidden' },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg },
 });

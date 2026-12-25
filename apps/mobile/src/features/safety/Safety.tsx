@@ -47,7 +47,7 @@ export function Safety() {
       {shareError ? <T variant="small" accessibilityRole="alert">Sharing is not available on this device. Send a friend a message yourself.</T> : null}
       <Section title="Meeting someone">
         <Row icon="room" label="Stay where there are people" />
-        <Row icon="share" label="Tell a friend before you go" />
+        <Row icon="phone" label="Tell a friend before you go" />
         <Row icon="leave" label="Leave whenever you like" detail="You never owe anyone a reason." />
       </Section>
 

@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { FEW_PEOPLE, VIBE_TAGS } from '@aura/shared';
 import type { PhotoMode, RoomSession, Visibility } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { clock, timeLeft } from '../../lib/format';
+import { open } from '../../lib/open';
 import { tick } from '../../lib/haptics';
 import { enablePush } from '../../lib/push';
 import { useMediaUrls, useRefresh, useRoom, useSent } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
-import { Button, Chip, Choice, color, Empty, ErrorState, GridSkeleton, gutter, Icon, OfflineBanner, radius, Sheet, space, T, touch, useTextScale } from '../../ui';
+import { Button, Chip, Choice, color, Empty, ErrorState, GridSkeleton, gutter, Icon, OfflineBanner, radius, Sheet, space, T, touch, useTextScale, useToast } from '../../ui';
 import { PersonCard } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { splitRoom } from './merge';
 
-export function RoomView({ session }: { session: RoomSession }) {
+export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: () => void }) {
   const api = useApi();
   const refresh = useRefresh();
   const client = useQueryClient();
@@ -31,6 +31,7 @@ export function RoomView({ session }: { session: RoomSession }) {
   const [watchNote, setWatchNote] = useState<string | null>(null);
   const [, redraw] = useState(0);
   const { busy, error, run } = useAction();
+  const toast = useToast();
 
   useEffect(() => {
     const t = setInterval(() => redraw((n) => n + 1), 30_000);
@@ -77,7 +78,13 @@ export function RoomView({ session }: { session: RoomSession }) {
       return refresh('session');
     });
   }
-  const leave = () => void run(() => api.leaveEvent()).then((r) => (r?.ok ? refresh('session', 'room') : undefined));
+  const leave = () =>
+    void run(() => api.leaveEvent()).then((r) => {
+      if (!r?.ok) return;
+      onLeave();
+      toast('You left. Nobody can see you');
+      return refresh('session', 'room');
+    });
 
   async function watch() {
     const state = await enablePush(api);
@@ -90,10 +97,12 @@ export function RoomView({ session }: { session: RoomSession }) {
     <View style={[styles.bar, textScale > 1.3 && { flexWrap: 'wrap' }]}>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: textScale > 1.3 ? 130 * textScale : 0 }}>
         <T variant="strong" accessibilityRole="header" numberOfLines={textScale > 1.3 ? 2 : 1}>{session.name}</T>
-        <T variant="small" numberOfLines={1} accessibilityLabel={`${timeLeft(session.expires_at, now)}, until ${clock(session.expires_at)}`}>
-          {timeLeft(session.expires_at, now)}
+        <T variant="small" numberOfLines={1} accessibilityLabel={expired ? 'Ended' : `${timeLeft(session.expires_at, now)}, until ${clock(session.expires_at)}`}>
+          {expired ? 'Ended' : timeLeft(session.expires_at, now)}
         </T>
       </View>
+      {/* Once the time is up nobody sees you, so there is nothing left to choose or leave. */}
+      {expired ? null : <>
       <Pressable accessibilityRole="button" accessibilityLabel={`You are ${quiet ? 'Quiet' : 'Open'}. Change how you appear.`}
         onPress={() => setSettings(true)} style={({ pressed }) => [styles.pill, pressed && { opacity: 0.7 }]}>
         <Icon name={quiet ? 'quiet' : 'open'} size={18} tint={quiet ? color.muted : color.seaglass} />
@@ -104,6 +113,7 @@ export function RoomView({ session }: { session: RoomSession }) {
         <Icon name="leave" size={18} tint={color.danger} />
         <T variant="small" tone="danger">Leave</T>
       </Pressable>
+      </>}
     </View>
   );
 
@@ -111,7 +121,7 @@ export function RoomView({ session }: { session: RoomSession }) {
     <View style={{ gap: space.md, paddingBottom: space.md }}>
       {error ? <T variant="small" tone="danger" accessibilityRole="alert">{error}</T> : null}
       {room.isError && room.data ? <T variant="small">Could not refresh. This is the last list we had.</T> : null}
-      {quiet ? <T variant="small">You are Quiet. Someone sees you only if you compliment them.</T> : null}
+      {quiet && !expired ? <T variant="small">You are Quiet. Someone sees you only if you compliment them.</T> : null}
       {present.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -gutter }}
           contentContainerStyle={{ gap: space.sm, paddingHorizontal: gutter }}>
@@ -139,7 +149,7 @@ export function RoomView({ session }: { session: RoomSession }) {
   ) : room.isError ? (
     <ErrorState what="the room" error={room.error} onRetry={() => void room.refetch()} />
   ) : expired ? (
-    <Empty icon="clock" title="Your time in this room is up" body="You are no longer visible. Scan the code again to go back in." action="Scan again" onAction={() => router.push('/scan')} />
+    <Empty icon="clock" title="Your time in this room is up" body="You are no longer visible. Scan the code again to go back in." action="Scan again" onAction={() => open('/scan')} />
   ) : tag ? (
     <Empty icon="search" title="Nobody with that vibe yet" body="Try another one, or see everyone." action="Show everyone" onAction={() => setTag(null)} />
   ) : (
@@ -165,7 +175,7 @@ export function RoomView({ session }: { session: RoomSession }) {
         renderItem={({ item }) => (
           <View style={styles.cell}>
             <PersonCard name={item.first_name} age={item.age} tags={item.vibe_tags} seed={item.user_id} path={item.thumb_path}
-              url={item.thumb_path ? urls[item.thumb_path] : undefined} sent={sentTo.has(item.user_id)} onPress={() => router.push(`/person/${item.user_id}`)} />
+              url={item.thumb_path ? urls[item.thumb_path] : undefined} sent={sentTo.has(item.user_id)} onPress={() => open(`/person/${item.user_id}`)} />
           </View>
         )}
       />
@@ -174,7 +184,7 @@ export function RoomView({ session }: { session: RoomSession }) {
           <Button title="New people" icon="refresh" accessibilityLabel="Show new people" onPress={() => setShown(new Set(latest.map((m) => m.user_id)))} />
         </View>
       ) : null}
-      <Sheet visible={settings} title="How you appear" onClose={() => setSettings(false)}>
+      <Sheet visible={settings && !expired} title="How you appear" onClose={() => setSettings(false)}>
         <T variant="small">Who can see you</T>
         <Choice icon="open" label="Open" detail="You appear in the room." selected={!quiet} disabled={busy} onPress={() => change({ visibility: 'open' })} />
         <Choice icon="quiet" label="Quiet" detail="Only people you compliment see you." selected={quiet} disabled={busy}

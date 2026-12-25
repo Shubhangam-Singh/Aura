@@ -104,7 +104,10 @@ try {
   await admin.getByRole('heading', { name: 'Moderation' }).click();
   const ready = () => admin.locator('button:not([disabled])', { hasText: 'Approve' }).waitFor();
   await ready();
-  await admin.keyboard.press('a');
+  // A key held down decides about one person only.
+  await admin.keyboard.down('a');
+  for (let i = 0; i < 8; i++) { await admin.waitForTimeout(100); await admin.keyboard.down('a'); }
+  await admin.keyboard.up('a');
   await admin.getByText(/1 of 1 waiting/).waitFor();
   await ready();
   await admin.keyboard.press('a');
@@ -166,6 +169,7 @@ try {
   await admin.getByLabel('Reason (needed for every action)').fill('Threat confirmed');
   await admin.getByRole('button', { name: 'Suspend' }).click();
   await shot(admin, 'confirm-suspend');
+  assert.equal(await admin.evaluate(() => document.activeElement?.textContent), 'Cancel', 'the safe answer has the focus');
   await admin.getByRole('dialog').getByRole('button', { name: 'Suspend' }).click();
   await admin.getByText('Suspended: Vik').waitFor();
   await admin.getByRole('heading', { name: 'Vik · suspended' }).waitFor();

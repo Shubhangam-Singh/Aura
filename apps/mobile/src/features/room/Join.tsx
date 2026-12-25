@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage, parseJoinCode } from '@aura/shared';
 import type { PhotoMode, Visibility } from '../../lib/api';
 import { useApi, useUserId } from '../../lib/context';
@@ -19,11 +19,14 @@ export function Join() {
   const userId = useUserId();
   const me = useMe();
   const refresh = useRefresh();
+  const client = useQueryClient();
   const params = useLocalSearchParams<{ code?: string }>();
   const code = parseJoinCode(params.code ?? '');
   // Nothing is preselected the first time ever.
   const [visibility, setVisibility] = useState<Visibility | null>(null);
   const [photo, setPhoto] = useState<PhotoMode | null>(null);
+  // The preview scrolls into view after the last choice, but not when both were already filled in.
+  const [remembered, setRemembered] = useState(false);
   const { busy, error, run } = useAction();
   const main = me.data?.photos.find((p) => p.position === 1);
   const urls = useMediaUrls([main?.path]);
@@ -41,6 +44,7 @@ export function Join() {
   useEffect(() => {
     void loadJoinDefaults(userId!).then((d) => {
       if (!d) return;
+      setRemembered(true);
       setVisibility((v) => v ?? d.visibility ?? null);
       setPhoto((p) => p ?? d.photo ?? null);
     });
@@ -52,7 +56,18 @@ export function Join() {
   // Stays busy until the room is on screen, so a second tap cannot spend the code twice.
   const join = () =>
     void run(async () => {
-      const result = await api.joinEvent(event!.ticket, visibility!, photo!);
+      let result;
+      try {
+        result = await api.joinEvent(event!.ticket, visibility!, photo!);
+      } catch (e) {
+        // It may have worked although the answer was lost. Home must not say "nobody can see you" until the server has.
+        const now = await api.mySession().catch(() => undefined);
+        if (now?.event_id !== event!.event_id) {
+          if (now === undefined) client.removeQueries({ queryKey: ['session'] });
+          throw e;
+        }
+        result = { ok: true as const };
+      }
       if (!result.ok) return result;
       success();
       await saveJoinDefaults(userId!, { visibility: visibility!, photo: photo! });
@@ -74,7 +89,7 @@ export function Join() {
       <Screen>
         <Header title="Join" />
         {preview.data && !preview.data.ok ? (
-          <Empty icon="scan" title="That did not work" body={errorMessage(preview.data.error)} action="Try another code" onAction={again} />
+          <Empty icon="scan" title="That code did not work" body={preview.data.error === 'invalid_code' ? 'Scan the host’s screen again, or check what you typed.' : errorMessage(preview.data.error)} action="Scan again" onAction={again} />
         ) : (
           <ErrorState what="the event" error={preview.error} onRetry={() => void preview.refetch()} />
         )}
@@ -85,7 +100,7 @@ export function Join() {
   const until = clock(event.visible_until);
   const missing = !visibility && !photo ? 'Choose who can see you, and what they see.' : !visibility ? 'Choose who can see you.' : !photo ? 'Choose what they see.' : null;
   return (
-    <Screen footer={<MainAction title="Join" busy={busy} error={error} missing={missing} onPress={join} />}>
+    <Screen toEnd={!!visibility && !!photo && !remembered} footer={<MainAction title="Join" busy={busy} error={error} missing={missing} onPress={join} />}>
       <Header title="Join the room" />
       <View>
         <T variant="title">{event.name}</T>

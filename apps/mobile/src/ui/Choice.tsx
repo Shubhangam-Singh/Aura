@@ -26,6 +26,7 @@ export function Choice({
     <Pressable
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
       accessibilityState={{ checked: selected, disabled: !!disabled }}
+      aria-checked={selected} // the browser reads this one
       disabled={disabled}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
       onPress={onPress}
@@ -48,6 +49,7 @@ export function Chip({ label, selected, onPress, dot, disabled }: { label: strin
     <Pressable
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityState={onPress ? { selected: !!selected, disabled: !!disabled } : undefined}
+      aria-pressed={onPress ? !!selected : undefined}
       accessibilityLabel={label}
       disabled={!onPress || disabled}
       onPress={onPress}

@@ -16,6 +16,7 @@ import { SignIn } from '../src/features/auth/SignIn';
 import { Inbox } from '../src/features/compliments/Inbox';
 import { Chat } from '../src/features/chat/Chat';
 import { Home } from '../src/features/room/Home';
+import { Compose } from '../src/features/compliments/Compose';
 import { Join } from '../src/features/room/Join';
 import { Person } from '../src/features/room/Person';
 
@@ -112,7 +113,8 @@ test('join: nothing is preselected the first time', async () => {
 test('join: a bad code explains itself', async () => {
   params.mockReturnValue({ code: 'ABCDEFGHJK' });
   await show(<Join />, member());
-  expect(await screen.findByText('That code did not work. Scan the screen again.')).toBeTruthy();
+  expect(await screen.findByText('That code did not work')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Scan again' })).toBeTruthy();
 });
 
 test('a person who left shows a clear message', async () => {
@@ -471,21 +473,76 @@ test('a suspended person can still download their data', async () => {
   await waitFor(() => expect(exportData).toHaveBeenCalled());
 });
 
-test('edit: leaving with unsaved changes asks first', async () => {
+test('edit: leaving with unsaved changes asks first, whichever way they leave', async () => {
+  const leave = (global as unknown as { mockLeave: { try: () => void; dispatch: jest.Mock } }).mockLeave;
   const api = member();
   const update = jest.spyOn(api, 'updateProfile');
   await show(<Edit />, api);
   expect((await screen.findByLabelText('First name')).props.editable).toBe(false);
   expect(screen.getByText('Nothing to save yet.')).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('Bio'), 'New words');
-  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
-  expect(router.back).not.toHaveBeenCalled();
+  await act(async () => leave.try());
+  expect(leave.dispatch).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  await act(async () => leave.try());
+  await fireEvent.press(screen.getByRole('button', { name: 'Leave without saving' }));
+  expect(leave.dispatch).toHaveBeenCalledWith('GO_BACK');
+  leave.dispatch.mockClear();
   await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ bio: 'New words' })));
   await screen.findByText('Nothing to save yet.');
-  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
-  expect(router.back).toHaveBeenCalled();
+  await act(async () => leave.try());
+  expect(leave.dispatch).toHaveBeenCalled();
+});
+
+test('join: when only the answer is lost, the app still knows they are in the room', async () => {
+  params.mockReturnValue({ code: DEMO_CODE });
+  const api = member();
+  const real = api.joinEvent.bind(api);
+  api.joinEvent = async (...a) => { await real(...a); throw new OfflineError(); };
+  await show(<Join />, api);
+  await fireEvent.press(await screen.findByRole('radio', { name: /^Open/ }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Show my photo/ }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Join' }));
+  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/home'));
+});
+
+test('home: a room that ended by itself says so, leaving on purpose does not', async () => {
+  const api = member();
+  await api.joinEvent('t', 'open', 'photo');
+  const client = await show(<Home />, api);
+  await screen.findByRole('button', { name: 'Leave' });
+  await act(async () => { client.setQueryData(['session'], null); });
+  expect(await screen.findByText('Your time in Demo Fest is up')).toBeTruthy();
+  expect(screen.getByText(/no longer visible to anyone/)).toBeTruthy();
+  await act(async () => { client.setQueryData(['session'], await api.mySession()); });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Leave' }));
+  expect(await screen.findByText('You are ready')).toBeTruthy();
+});
+
+test('compliment: a refusal offers the way back, in words that give no reason', async () => {
+  params.mockReturnValue({ id: 'demo-1' });
+  const api = member({ sendCompliment: async () => ({ ok: false, error: 'unavailable' }) });
+  await api.joinEvent('t', 'open', 'photo');
+  await show(<Compose />, api);
+  await fireEvent.press(await screen.findByRole('radio', { name: 'That outfit is a whole mood.' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('You cannot send Kabir a compliment right now.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to the room' }));
+  expect(router.dismissTo).toHaveBeenCalledWith('/home');
+});
+
+test('chat: words that are not allowed go back into the box, and are not offered again', async () => {
+  const api = member();
+  params.mockReturnValue({ id: await matched(api) });
+  api.sendMessage = async () => ({ ok: false, error: 'not_allowed' });
+  await show(<Chat />, api);
+  await fireEvent.changeText(await screen.findByLabelText('Message'), 'bad words');
+  await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.queryByText(/Tap to try again/)).toBeNull();
+  await fireEvent.press(await screen.findByRole('link', { name: 'Change it' }));
+  expect(screen.getByLabelText('Message').props.value).toBe('bad words');
+  expect(screen.queryByText(/Not sent/)).toBeNull();
 });
 
 test('me: one notification switch that shows what is really so', async () => {

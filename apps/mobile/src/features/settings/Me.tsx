@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
-import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { IDENTITY, LEGAL_PAGES } from '@aura/shared';
 import { useApi, useUserId } from '../../lib/context';
 import { tick } from '../../lib/haptics';
+import { open } from '../../lib/open';
 import { loadJoinDefaults, saveJoinDefaults, type JoinDefaults } from '../../lib/prefs';
 import { enablePush, pushState, type PushState } from '../../lib/push';
 import { useMe, useMediaUrls } from '../../lib/queries';
@@ -31,6 +31,7 @@ export function Me() {
   const push = useQuery({ queryKey: ['push'], queryFn: () => pushState(api) });
   const [ask, setAsk] = useState<'delete' | 'signout' | null>(null);
   const [defaults, setDefaults] = useState<JoinDefaults | null>(null);
+  const opened = useRef<JoinDefaults | null>(null);
   const [defaultsOpen, setDefaultsOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const { busy, error, run } = useAction();
@@ -77,17 +78,17 @@ export function Me() {
       </View>
       {error || failed ? <T tone="danger" accessibilityRole="alert">{error ?? failed}</T> : null}
       <Section>
-        <Row icon="edit" label="Edit profile" onPress={() => router.push('/edit')} />
-        <Row icon="open" label="When I join a room" value={visibility} onPress={() => setDefaultsOpen(true)} />
+        <Row icon="edit" label="Edit profile" onPress={() => open('/edit')} />
+        <Row icon="open" label="When I join a room" value={visibility} onPress={() => { opened.current = defaults; setDefaultsOpen(true); }} />
         <Row icon="bell" label="Notifications" detail={PUSH_DETAIL[push.data ?? 'off']} on={push.data === 'on'}
           disabled={switching || push.data === undefined || push.data === 'unavailable'} onPress={() => void toggleNotifications()} />
       </Section>
       <Section title="Safety">
-        <Row icon="shield" label="Safety centre" onPress={() => router.push('/safety')} />
+        <Row icon="shield" label="Safety centre" onPress={() => open('/safety')} />
         <Row icon="mail" label="Contact support" detail={IDENTITY.supportEmail} onPress={() => void Linking.openURL(`mailto:${IDENTITY.supportEmail}`)} />
       </Section>
       <Section title="Legal">
-        {LEGAL_PAGES.map((p) => <Row key={p.slug} icon="legal" label={p.title} onPress={() => router.push(`/legal/${p.slug}`)} />)}
+        {LEGAL_PAGES.map((p) => <Row key={p.slug} icon="legal" label={p.title} onPress={() => open(`/legal/${p.slug}`)} />)}
       </Section>
       <Section title="Account">
         <Row icon="download" label="Download my data" value={saving ? 'Preparing…' : undefined} disabled={saving} onPress={() => void download()} />
@@ -95,11 +96,12 @@ export function Me() {
         <Row icon="trash" label="Delete account" danger onPress={() => setAsk('delete')} />
       </Section>
 
-      <Sheet visible={defaultsOpen} title="When I join a room" onClose={() => { setDefaultsOpen(false); toast('Saved'); }}>
+      <Sheet visible={defaultsOpen} title="When I join a room" onClose={() => { setDefaultsOpen(false); if (defaults !== opened.current) toast('Saved'); }}>
         <T variant="small">Picked for you on the join screen. You can always change it there.</T>
+        <T variant="strong">Who can see you</T>
         <Choice icon="open" label="Open" selected={defaults?.visibility === 'open'} onPress={() => setDefault({ visibility: 'open' })} />
         <Choice icon="quiet" label="Quiet" selected={defaults?.visibility === 'quiet'} onPress={() => setDefault({ visibility: 'quiet' })} />
-        <View style={{ height: space.xs }} />
+        <T variant="strong">What they see</T>
         <Choice icon="photo" label="Show my photo" selected={defaults?.photo === 'photo'} onPress={() => setDefault({ photo: 'photo' })} />
         <Choice icon="aura" label="Aura only" selected={defaults?.photo === 'aura'} onPress={() => setDefault({ photo: 'aura' })} />
       </Sheet>

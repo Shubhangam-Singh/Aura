@@ -122,7 +122,7 @@ function Report({ row, onBack }: { row: Row; onBack: () => void }) {
           </label>
           <label className="tick">
             <input type="checkbox" checked={unfounded} onChange={(e) => setUnfounded(e.target.checked)} />
-            Unfounded. This person’s reports about them no longer hide anyone.
+            This report is unfounded. Later reports by the same reporter will not hide {row.reported_name ?? 'this account'}.
           </label>
           {error && <Problem>{error}</Problem>}
           <button onClick={() => void resolve()}>Mark reviewed</button>

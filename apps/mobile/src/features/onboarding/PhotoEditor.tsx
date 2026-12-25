@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import type { Me, Photo } from '../../lib/api';
 import { useApi } from '../../lib/context';
@@ -13,6 +13,9 @@ const STATUS: Record<Photo['status'], { icon: 'approved' | 'wait' | 'alert'; tin
   pending: { icon: 'wait', tint: color.marigold, text: 'Being checked' },
   rejected: { icon: 'alert', tint: color.danger, text: 'Replace this' },
 };
+
+/** An iPhone cannot open the photo picker while a sheet is still closing. */
+const later = (work: () => void) => (Platform.OS === 'ios' ? void setTimeout(work, 500) : work());
 
 /** One large main photo and two smaller ones. Tap an empty one to add, a full one to replace or remove. */
 export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) {
@@ -79,7 +82,7 @@ export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) 
       <Sheet visible={!!open} title={open?.position === 1 ? 'Main photo' : `Photo ${open?.position}`} onClose={() => setOpen(null)}>
         {open?.status === 'rejected' ? <T tone="muted">A reviewer could not accept this photo. Nobody else can see it.</T> : null}
         <Section>
-          <Row icon="photo" label="Replace" accessibilityLabel="Replace photo" onPress={() => { const at = open!.position; setOpen(null); guard(at, () => void pick(at)); }} />
+          <Row icon="photo" label="Replace" accessibilityLabel="Replace photo" onPress={() => { const at = open!.position; setOpen(null); guard(at, () => later(() => void pick(at))); }} />
           {me.photos.length > 1 ? (
             <Row icon="trash" label="Remove" accessibilityLabel="Remove photo" danger right={null}
               onPress={() => { const gone = open!; setOpen(null); guard(gone.position, () => void run(() => api.deletePhoto(gone.id)).then(onChange)); }} />
