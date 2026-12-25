@@ -14,3 +14,13 @@ export function shortcut(key: string, typing: boolean, modified: boolean): Short
 }
 
 export const clampIndex = (index: number, length: number) => Math.max(0, Math.min(index, length - 1));
+
+/** "just now", "12 min", "3 h", "2 days": how long someone has been waiting. */
+export function waited(iso: string, now = Date.now()) {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.floor(hours / 24)} days`;
+}

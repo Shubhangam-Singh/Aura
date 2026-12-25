@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { rpc, supabase } from '../../lib/supabase';
+import { Loading, Problem } from '../../lib/ui';
 
 type Stage =
   | { kind: 'loading' }
@@ -40,13 +41,13 @@ export function MfaGate({ children }: { children: ReactNode }) {
     e.preventDefault();
     setError('');
     const res = await supabase().auth.mfa.challengeAndVerify({ factorId, code });
-    if (res.error) return setError('That code did not work.');
+    if (res.error) return setError('That code did not work. Wait for the next one in your authenticator app and try again.');
     await check();
   }
 
-  if (stage.kind === 'loading') return <p>Checking access…</p>;
-  if (stage.kind === 'error') return <p role="alert" className="error">{stage.message}</p>;
-  if (stage.kind === 'denied') return <p role="alert" className="error">This account is not an admin.</p>;
+  if (stage.kind === 'loading') return <Loading>Checking access…</Loading>;
+  if (stage.kind === 'error') return <Problem>{stage.message}</Problem>;
+  if (stage.kind === 'denied') return <Problem>This account is not a moderator. Ask the owner to add it, or sign in with another email.</Problem>;
   if (stage.kind === 'ready') return <>{children}</>;
 
   return (
@@ -55,15 +56,15 @@ export function MfaGate({ children }: { children: ReactNode }) {
       {stage.kind === 'enroll' && (
         <>
           <p>Scan this with an authenticator app, then enter the code.</p>
-          <img src={stage.qr} alt="Authenticator setup QR code" width={200} height={200} style={{ background: '#fff' }} />
+          <img src={stage.qr} alt="Authenticator setup QR code" width={200} height={200} style={{ background: '#fff', borderRadius: 16, padding: 8 }} />
           <p className="muted">Or type this key: <code>{stage.secret}</code></p>
         </>
       )}
       <label>
         Authenticator code
-        <input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+        <input inputMode="numeric" autoFocus autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
       </label>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <Problem>{error}</Problem>}
       <button>Continue</button>
     </form>
   );

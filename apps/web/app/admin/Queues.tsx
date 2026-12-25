@@ -1,12 +1,14 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { POSES } from '@aura/shared';
-import { clampIndex, shortcut } from '../../lib/logic';
+import { useFeedback } from '../../lib/feedback';
+import { clampIndex, shortcut, waited } from '../../lib/logic';
 import { mediaUrls, rpc } from '../../lib/supabase';
+import { Empty, Loading, Problem } from '../../lib/ui';
 import { useEvery, useLoad } from '../../lib/useLoad';
 
-type Verification = { id: string; user_id: string; first_name: string; pose_code: string; selfie_path: string; photo_paths: string[]; photo_ids: string[] };
-type PhotoItem = { id: string; user_id: string; first_name: string; path: string; photo_position: number };
+type Verification = { id: string; user_id: string; first_name: string; pose_code: string; selfie_path: string; photo_paths: string[]; photo_ids: string[]; created_at: string };
+type PhotoItem = { id: string; user_id: string; first_name: string; path: string; photo_position: number; created_at: string };
 
 export function SelfieQueue({ onChange }: { onChange: () => void }) {
   return (
@@ -20,13 +22,13 @@ export function SelfieQueue({ onChange }: { onChange: () => void }) {
         <>
           <h2>{v.first_name}</h2>
           <p>Asked to: <strong>{POSES[v.pose_code] ?? v.pose_code}</strong></p>
-          <p className="muted">Approve only if the selfie shows this pose and the same person as every photo, the photos are acceptable, and the name is a real first name.</p>
           <div className="photos">
             <figure><img src={url[v.selfie_path]} alt="Selfie" onLoad={() => loaded(v.selfie_path)} /><figcaption>Selfie</figcaption></figure>
             {v.photo_paths.map((p, i) => (
               <figure key={p}><img src={url[p]} alt={`Profile photo ${i + 1}`} onLoad={() => loaded(p)} /><figcaption>Photo {i + 1}</figcaption></figure>
             ))}
           </div>
+          <p className="muted small">Approve only if the pose is right, it is the same person in every photo, the photos are acceptable, and the name is a real first name.</p>
         </>
       )}
     />
@@ -51,7 +53,7 @@ export function PhotoQueue({ onChange }: { onChange: () => void }) {
 }
 
 /** One at a time. A approve, R reject, J next, K previous. */
-function Queue<T extends { id: string }>({ load, paths, review, render, onChange }: {
+function Queue<T extends { id: string; first_name: string; created_at: string }>({ load, paths, review, render, onChange }: {
   load: () => Promise<T[]>;
   paths: (item: T) => string[];
   review: (item: T, approve: boolean, reason: string | null) => Promise<unknown>;
@@ -64,6 +66,7 @@ function Queue<T extends { id: string }>({ load, paths, review, render, onChange
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { said } = useFeedback();
   const list = items.data ?? [];
   const at = clampIndex(index, list.length);
   const item = list[at];
@@ -91,13 +94,14 @@ function Queue<T extends { id: string }>({ load, paths, review, render, onChange
     try {
       await review(item, approve, approve ? null : reason.trim());
       setReason('');
+      said(`${item.first_name}: ${approve ? 'approved' : 'rejected'}`);
     } catch (e) {
       setError((e as Error).message);
     }
     setBusy(false);
     items.reload();
     onChange();
-  }, [item, busy, seen, reason, review, items, onChange]);
+  }, [item, busy, seen, reason, review, items, onChange, said]);
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
@@ -112,25 +116,32 @@ function Queue<T extends { id: string }>({ load, paths, review, render, onChange
     return () => window.removeEventListener('keydown', press);
   }, [decide, list.length]);
 
-  if (items.error) return <p role="alert" className="error">{items.error}</p>;
-  if (!items.data) return <p>Loading the queue…</p>;
-  if (!item) return <p>Nothing waiting. <button className="secondary" onClick={items.reload}>Check again</button></p>;
+  if (items.error) return <><Problem>{items.error}</Problem><button className="secondary" onClick={items.reload}>Try again</button></>;
+  if (!items.data) return <Loading>Loading the queue…</Loading>;
+  if (!item) return <Empty icon="check" title="Nothing waiting"><button className="secondary" onClick={items.reload}>Check again</button></Empty>;
 
   return (
     <div className="card">
-      <p className="muted">{at + 1} of {list.length} waiting · A approve · R reject · J next · K previous</p>
-      {urls.error && <p role="alert" className="error">{urls.error}</p>}
+      <div className="between">
+        <p className="muted small" style={{ margin: 0 }}>{at + 1} of {list.length} waiting · asked {waited(item.created_at)}{waited(item.created_at) === 'just now' ? '' : ' ago'}</p>
+        <p className="keys" style={{ margin: 0 }}><kbd>A</kbd> approve <kbd>R</kbd> reject <kbd>J</kbd> next <kbd>K</kbd> previous</p>
+      </div>
+      {urls.error && <Problem>{urls.error}</Problem>}
       {render(item, urls.data?.key === key ? urls.data.map : {}, (path) => setLoaded((s) => new Set(s).add(`${key}:${path}`)))}
       <label>
         Reason (needed to reject)
-        <input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+        <input id="reason" value={reason} onChange={(e) => { setReason(e.target.value); setError(''); }} maxLength={300} />
       </label>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <Problem>{error}</Problem>}
       <div className="row">
-        <button disabled={busy || !seen} onClick={() => void decide(true)}>Approve (A)</button>
-        <button className="danger" disabled={busy} onClick={() => void decide(false)}>Reject (R)</button>
-        <button className="secondary" onClick={() => setIndex(clampIndex(at - 1, list.length))}>Previous (K)</button>
-        <button className="secondary" onClick={() => setIndex(clampIndex(at + 1, list.length))}>Next (J)</button>
+        <button disabled={busy || !seen} onClick={() => void decide(true)}>{seen ? 'Approve' : 'Loading pictures…'}</button>
+        <button className="danger" disabled={busy} onClick={() => void decide(false)}>Reject</button>
+        {list.length > 1 && (
+          <>
+            <button className="secondary" onClick={() => setIndex(clampIndex(at - 1, list.length))}>Previous</button>
+            <button className="secondary" onClick={() => setIndex(clampIndex(at + 1, list.length))}>Next</button>
+          </>
+        )}
       </div>
     </div>
   );

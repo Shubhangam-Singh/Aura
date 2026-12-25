@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { emailSchema, otpSchema } from '@aura/shared';
 import { supabase } from './supabase';
+import { Loading, Problem } from './ui';
 
 /** Email code sign-in, then renders its children with the session. */
 export function SignedIn({ children }: { children: (session: Session) => ReactNode }) {
@@ -30,8 +31,8 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
     }
   }, []);
 
-  if (broken) return <p role="alert" className="error">{broken}</p>;
-  if (session === undefined) return <p>Loading…</p>;
+  if (broken) return <Problem>{broken}</Problem>;
+  if (session === undefined) return <Loading />;
   if (session) return <>{children(session)}</>;
 
   async function sendCode(address: string) {
@@ -78,31 +79,30 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
   }
 
   return (
-    <form onSubmit={submit} className="card narrow">
-      <h2>Sign in</h2>
+    <form onSubmit={submit} className="card">
       {!sent ? (
         <label>
           Email
-          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
       ) : (
         <>
-          <p>If there is an account for {email}, a code is on its way.</p>
+          <p>If there is an account for <strong>{email}</strong>, a 6-digit code is on its way.</p>
           <label>
             Code
-            <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+            <input inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
           </label>
         </>
       )}
-      {error && <p role="alert" className="error">{error}</p>}
-      <button disabled={busy}>{busy ? 'One moment…' : sent ? 'Sign in' : 'Send me a code'}</button>
+      {error && <Problem>{error}</Problem>}
+      <button disabled={busy} style={{ width: '100%' }}>{busy ? 'One moment…' : sent ? 'Sign in' : 'Send me a code'}</button>
       {sent && (
         <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="secondary" disabled={wait > 0 || busy} onClick={() => void resend()}>
+          <button type="button" className="secondary small" disabled={wait > 0 || busy} onClick={() => void resend()}>
             {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
           </button>
-          <button type="button" className="secondary" onClick={() => { setSent(false); setCode(''); setError(''); }}>Use another email</button>
+          <button type="button" className="secondary small" onClick={() => { setSent(false); setCode(''); setError(''); }}>Use another email</button>
         </div>
       )}
     </form>

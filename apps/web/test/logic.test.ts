@@ -1,6 +1,6 @@
 import { checkIdentity } from '../next.config';
 import { describe, expect, it } from 'vitest';
-import { clampIndex, codeExpiresAt, shortcut } from '../lib/logic';
+import { clampIndex, codeExpiresAt, shortcut, waited } from '../lib/logic';
 
 describe('host code', () => {
   it('is dropped before the server would refuse it', () => {
@@ -34,5 +34,14 @@ describe('the website with placeholder identity values', () => {
       expect(() => checkIdentity(phase, { ALLOW_PLACEHOLDER_IDENTITY: '1' })).not.toThrow();
     }
     expect(() => checkIdentity('phase-development-server', {})).not.toThrow();
+  });
+});
+
+describe('waiting times', () => {
+  it('reads like a person would say it', () => {
+    const now = Date.parse('2026-01-02T12:00:00Z');
+    const ago = (minutes: number) => waited(new Date(now - minutes * 60_000).toISOString(), now);
+    expect([0, 12, 59, 60, 47 * 60, 49 * 60].map(ago)).toEqual(['just now', '12 min', '59 min', '1 h', '47 h', '2 days']);
+    expect(ago(-5)).toBe('just now');
   });
 });

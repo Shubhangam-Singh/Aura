@@ -376,7 +376,7 @@ isOneToOne: false
                            },
 "admin_photo_queue":
 { Args: Record<PropertyKey, never>; Returns: {
-              "first_name": string,"id": string,"path": string,"photo_position": number,"user_id": string
+              "created_at": string,"first_name": string,"id": string,"path": string,"photo_position": number,"user_id": string
             }[]
                            },
 "admin_remove_host":

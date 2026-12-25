@@ -1,7 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { REPORT_REASONS } from '@aura/shared';
+import { useFeedback } from '../../lib/feedback';
+import { waited } from '../../lib/logic';
 import { mediaUrls, rpc } from '../../lib/supabase';
+import { Empty, Icon, Loading, Problem } from '../../lib/ui';
 import { useEvery, useLoad } from '../../lib/useLoad';
 import { UserPanel } from './UserPanel';
 
@@ -21,31 +24,29 @@ export function Reports({ onChange }: { onChange: () => void }) {
   const queue = useLoad(() => rpc<Row[]>('admin_report_queue'));
   useEvery(20_000, queue.reload);
   const [open, setOpen] = useState<Row | null>(null);
-  if (queue.error) return <p role="alert" className="error">{queue.error}</p>;
-  if (!queue.data) return <p>Loading reports…</p>;
-  if (open) {
-    return <Report row={open} onBack={() => { setOpen(null); queue.reload(); onChange(); }} />;
-  }
-  if (!queue.data.length) return <p>No open reports.</p>;
+  if (open) return <Report row={open} onBack={() => { setOpen(null); queue.reload(); onChange(); }} />;
+  if (queue.error) return <><Problem>{queue.error}</Problem><button className="secondary" onClick={queue.reload}>Try again</button></>;
+  if (!queue.data) return <Loading>Loading reports…</Loading>;
+  if (!queue.data.length) return <Empty icon="shield" title="No open reports"><p className="muted">New ones appear here by themselves.</p></Empty>;
   return (
-    <table>
-      <thead><tr><th>Priority</th><th>Reason</th><th>About</th><th>Right now</th><th>Reporters</th><th>Received</th><th /></tr></thead>
-      <tbody>
-        {queue.data.map((r) => (
-          <tr key={r.id}>
-            <td className={r.priority === 'urgent' ? 'error' : ''}>{r.priority === 'urgent' ? 'URGENT' : 'Normal'}</td>
-            <td>{label(r.reason)}</td>
-            <td>{r.reported_name ?? 'Deleted account'}</td>
-            <td className={r.reported_status === 'active' ? 'error' : ''}>
-              {r.reported_status === 'active' ? 'Still visible' : r.reported_status ? 'Hidden' : 'Deleted'}
-            </td>
-            <td>{r.open_reporters}</td>
-            <td>{new Date(r.created_at).toLocaleString()} ({Math.max(0, Math.round((Date.now() - Date.parse(r.created_at)) / 60_000))} min ago)</td>
-            <td><button className="secondary" onClick={() => setOpen(r)}>Review</button></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div role="list" aria-label="Open reports">
+      {queue.data.map((r) => (
+        <div key={r.id} role="listitem" className={`item ${r.priority === 'urgent' ? 'urgent' : ''}`}>
+          <div>
+            <p className="row">
+              {r.priority === 'urgent' && <span className="pill hot"><Icon name="alert" size={16} />URGENT</span>}
+              <strong>{label(r.reason)}</strong>
+              <span>about {r.reported_name ?? 'a deleted account'}</span>
+            </p>
+            <p className="muted small">
+              Waiting {waited(r.created_at)} · {r.open_reporters} {r.open_reporters === 1 ? 'person' : 'people'} reported them ·{' '}
+              {r.reported_status === 'active' ? <span className="error">still visible</span> : r.reported_status ? 'hidden now' : 'account deleted'}
+            </p>
+          </div>
+          <button className={r.priority === 'urgent' ? '' : 'secondary'} aria-label={`Review: ${label(r.reason)}, ${r.reported_name ?? 'deleted account'}`} onClick={() => setOpen(r)}>Review</button>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -54,6 +55,7 @@ function Report({ row, onBack }: { row: Row; onBack: () => void }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [unfounded, setUnfounded] = useState(false);
+  const { said } = useFeedback();
   const d = detail.data;
   const kept = d?.evidence?.profile?.photo_paths ?? [];
   const photos = useLoad(() => mediaUrls(kept), kept.join());
@@ -61,65 +63,73 @@ function Report({ row, onBack }: { row: Row; onBack: () => void }) {
   async function resolve() {
     try {
       await rpc('admin_resolve_report', { p_id: row.id, p_reason: note, p_unfounded: unfounded });
+      said('Report closed');
       onBack();
     } catch (e) {
       setError((e as Error).message);
     }
   }
 
+  const copies = d?.evidence ? [...(d.evidence.earlier ?? []), d.evidence] : [];
+  // Messages from earlier copies too, so nothing stored is out of the moderator's sight.
+  const lines = [...new Map(copies.flatMap((e) => [...(e.compliments ?? []), ...(e.messages ?? [])]).map((m) => [`${m.at}|${m.from_reported}|${m.body ?? m.text}`, m])).values()]
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+
   return (
     <>
-      <button className="secondary" onClick={onBack}>Back to the queue</button>
-      {detail.error && <p role="alert" className="error">{detail.error}</p>}
+      <p><button className="secondary small" onClick={onBack}><Icon name="back" size={20} />Back to the queue</button></p>
+      {detail.error && <Problem>{detail.error}</Problem>}
+      {!d && !detail.error && <Loading>Opening the report…</Loading>}
+      <div className="sides">
       {d && (
         <div className="card">
-          <h2>{label(d.reason)} {d.priority === 'urgent' && <span className="error">· urgent</span>}</h2>
-          <p className="muted">Reported from a {d.context_type}. {new Date(d.created_at).toLocaleString()}</p>
-          {d.details && <p>“{d.details}”</p>}
-          {/* What they wrote later. The first text has a limit, these copies do not. */}
-          {[...(d.evidence?.earlier ?? []), ...(d.evidence ? [d.evidence] : [])].filter((e) => e.details && !d.details.includes(e.details))
-            .map((e, i) => <p key={i}>“{e.details}”</p>)}
+          <h2 className="row">{d.priority === 'urgent' && <span className="pill hot"><Icon name="alert" size={16} />URGENT</span>}{label(d.reason)}</h2>
+          <p className="muted small">From a {d.context_type}, {new Date(d.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
+          <h3>What they wrote</h3>
+          {d.details ? <p>“{d.details}”</p> : <p className="muted">Nothing.</p>}
+          {/* The first text has a limit, these later copies do not. */}
+          {copies.filter((e) => e.details && !d.details.includes(e.details)).map((e, i) => <p key={i}>“{e.details}”</p>)}
           {d.evidence ? (
             <>
-              <h3>Snapshot at the time of the latest report</h3>
-              {d.evidence.earlier?.map((e, i) => (
-                <p key={i} className="muted">Earlier: {e.profile?.first_name}: {e.profile?.bio || 'no bio'}</p>
-              ))}
-              <p>{d.evidence.profile?.first_name}: {d.evidence.profile?.bio || 'no bio'}</p>
+              <h3>The profile when it was reported</h3>
+              {copies.map((e) => `${e.profile?.first_name}: ${e.profile?.bio || 'no bio'}`).filter((t, i, all) => all.indexOf(t) === i).map((t) => <p key={t}>{t}</p>)}
+              {photos.error && <Problem>{photos.error}</Problem>}
               <div className="photos">
-                {kept.map((p) => (
-                  <figure key={p}><img src={photos.data?.[p]} alt="Photo at the time of the report" /></figure>
+                {kept.map((p) => <figure key={p}><img src={photos.data?.[p]} alt="Photo at the time of the report" /></figure>)}
+              </div>
+              <h3>What was said</h3>
+              {!lines.length && <p className="muted">They had not talked.</p>}
+              <div className="lines">
+                {lines.map((m, i) => (
+                  <p key={i} className={m.from_reported ? 'them' : ''}><strong>{m.from_reported ? 'Reported person' : 'Reporter'}:</strong> {m.body ?? m.text}</p>
                 ))}
               </div>
-              {[
-                // Messages from earlier copies too, so nothing stored is out of the moderator's sight.
-                ...new Map(
-                  [...(d.evidence.earlier ?? []), d.evidence]
-                    .flatMap((e) => [...(e.compliments ?? []), ...(e.messages ?? [])])
-                    .map((m) => [`${m.at}|${m.from_reported}|${m.body ?? m.text}`, m]),
-                ).values(),
-              ].map((m, i) => (
-                <p key={i}>
-                  <strong>{m.from_reported ? 'Reported person' : 'Reporter'}:</strong> {m.body ?? m.text}
-                </p>
-              ))}
             </>
           ) : (
             <p className="muted">The evidence has expired.</p>
           )}
+        </div>
+      )}
+      <div>
+      <UserPanel userId={row.reported_id} reportId={row.id} />
+      {d && (
+        <div className="card">
+          <h2>Close this report</h2>
+          <p className="muted">Decide about the account first, then close the report.</p>
           <label>
             What you decided
-            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+            <input value={note} onChange={(e) => { setNote(e.target.value); setError(''); }} maxLength={500} />
           </label>
-          <label className="row">
-            <input type="checkbox" style={{ width: 24, minHeight: 24 }} checked={unfounded} onChange={(e) => setUnfounded(e.target.checked)} />
-            Unfounded: this reporter’s reports about this person will no longer hide them
+          <label className="tick">
+            <input type="checkbox" checked={unfounded} onChange={(e) => setUnfounded(e.target.checked)} />
+            Unfounded. This person’s reports about them no longer hide anyone.
           </label>
-          {error && <p role="alert" className="error">{error}</p>}
+          {error && <Problem>{error}</Problem>}
           <button onClick={() => void resolve()}>Mark reviewed</button>
         </div>
       )}
-      <UserPanel userId={row.reported_id} reportId={row.id} />
+      </div>
+      </div>
     </>
   );
 }
@@ -129,23 +139,37 @@ type Flag = { id: string; sender_id: string; sender_name: string; body: string; 
 export function Flagged({ onChange }: { onChange: () => void }) {
   const list = useLoad(() => rpc<Flag[]>('admin_flagged_messages'));
   const [user, setUser] = useState<string | null>(null);
-  if (list.error) return <p role="alert" className="error">{list.error}</p>;
-  if (!list.data) return <p>Loading…</p>;
+  const { said } = useFeedback();
+  const [error, setError] = useState('');
+  if (list.error) return <><Problem>{list.error}</Problem><button className="secondary" onClick={list.reload}>Try again</button></>;
+  if (!list.data) return <Loading />;
+
+  async function clear(id: string) {
+    setError('');
+    try {
+      await rpc('admin_clear_flag', { p_message_id: id });
+      said('Flag removed');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    list.reload();
+    onChange();
+  }
   return (
     <>
-      {!list.data.length && <p>Nothing flagged.</p>}
+      {error && <Problem>{error}</Problem>}
+      {!list.data.length && <Empty icon="check" title="Nothing flagged"><p className="muted">Messages caught by the word filter appear here.</p></Empty>}
       {list.data.map((m) => (
         <div key={m.id} className="card">
-          <p><strong>{m.sender_name}</strong>: {m.body}</p>
+          <p className="muted small">{m.sender_name} · {waited(m.created_at)} ago</p>
+          <p>“{m.body}”</p>
           <div className="row">
-            <button className="secondary" onClick={() => void rpc('admin_clear_flag', { p_message_id: m.id }).then(() => { list.reload(); onChange(); })}>
-              It is fine
-            </button>
-            <button className="secondary" onClick={() => setUser(m.sender_id)}>Look at this person</button>
+            <button className="secondary small" onClick={() => void clear(m.id)}>It is fine</button>
+            <button className="secondary small" onClick={() => setUser(m.sender_id)}>Look at {m.sender_name}</button>
           </div>
+          {user === m.sender_id && <div style={{ marginTop: 16 }}><UserPanel userId={m.sender_id} /></div>}
         </div>
       ))}
-      {user && <UserPanel key={user} userId={user} />}
     </>
   );
 }
