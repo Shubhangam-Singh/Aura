@@ -11,6 +11,8 @@ Network block, reported and not worked around: GitHub keeps workflow artifacts o
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
 download `emulator-run` from the run's page, or allow the host. A job that copied them to a release was removed for this reason.
 
+The workflow may not create releases either (`403 Resource not accessible by integration`), so the demo APK is a run artifact.
+
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
 - Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).

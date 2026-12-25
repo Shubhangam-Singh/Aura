@@ -27,15 +27,13 @@ jobs:
     if: inputs.what != 'test'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: write # to attach the APK to a pre-release of this private repository
     env:
       APP_VARIANT: demo
       EXPO_OFFLINE: 1
       DO_NOT_TRACK: 1
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false } # the token that can write is only given to the last step
+        with: { persist-credentials: false }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
@@ -51,13 +49,7 @@ jobs:
       - name: Check that it is only a demo
         run: bash scripts/check-demo-apk.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk aura-demo.apk
       - uses: actions/upload-artifact@v4
-        with: { name: aura-demo-apk, path: aura-demo.apk, retention-days: 30 }
-      - name: Attach to a pre-release, so a phone can download it directly
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          gh release delete demo --cleanup-tag --yes 2>/dev/null || true
-          gh release create demo aura-demo.apk --prerelease --target "$GITHUB_SHA" --title "Aura Demo" \
-            --notes "Made-up people only. No server, no keys. Install steps are in README.md."
+        with: { name: aura-demo-apk, path: aura-demo.apk, retention-days: 90 }
 
   test-build:
     name: Build for the emulator

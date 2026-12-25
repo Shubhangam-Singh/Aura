@@ -46,13 +46,15 @@ The seeded "Demo Fest" admits only `@college.test` addresses, so sign up as `you
 ## Try it on an Android phone, without a computer
 **Aura Demo** is a separate app with made-up people. It has no server, no keys, and sends nothing anywhere.
 
-1. On the phone, open this repository's **Releases** page on GitHub (sign in first, the repository is private) and tap
-   `aura-demo.apk` under **Aura Demo**.
-2. Open the downloaded file. Android asks once whether your browser may install apps: allow it, then go back and tap **Install**.
+1. In the phone's browser, sign in to GitHub and open this repository. Then **Actions > Android**, tap the newest run whose job
+   **Demo app for a phone** is green, and at the bottom, under **Artifacts**, tap **aura-demo-apk** (a 28 MB zip; use the
+   browser's "Desktop site" if the list does not show). GitHub keeps it for a limited time: build it again when it is gone.
+2. Open the zip in the phone's **Files** app and tap `aura-demo.apk` (61 MB). Android asks once whether Files may install apps:
+   allow it, go back and tap **Install**.
 3. If Play Protect warns that it does not know the app, choose **More details**, then **Install anyway**. It is signed with a test key.
 4. Open **Aura Demo**. The screens tell you what to type: any email, any six digits, and the event code `PARTY NGHT7`.
 
-To build it again: **Actions > Android > Run workflow**, choose `demo`. It takes about 20 minutes of GitHub's free time.
+To build it again: **Actions > Android > Run workflow**, choose `demo`. It takes about 35 minutes of GitHub's free time.
 
 ## On your phone, with your own computer
 Set `EXPO_PUBLIC_SUPABASE_URL=http://<your computer's LAN address>:54321` in `apps/mobile/.env`, then:
