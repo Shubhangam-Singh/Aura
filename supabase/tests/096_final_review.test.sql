@@ -1,5 +1,6 @@
 -- Findings of the final review.
 begin;
+select tests.clean();
 select plan(28);
 create temp table ctx as select tests.member('Vic') as v, tests.member('Bad', 'man') as bad, tests.member('Rep', 'man') as rep,
   tests.member('Mod') as admin, tests.event() as e;

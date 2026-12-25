@@ -1,4 +1,5 @@
 begin;
+select tests.clean();
 select plan(11);
 create temp table ctx as select tests.event() as e, tests.member('Mod') as admin;
 grant select on ctx to authenticated;

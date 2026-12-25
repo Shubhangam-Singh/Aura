@@ -2,7 +2,8 @@
 
 Read in this order: `HANDOFF.md`, this file, `AURA_SPEC.md` (the parts that matter),
 and **`AUTOPILOT.md`, which replaces every "stop and wait" rule in the spec**. Where the two
-disagree, `AUTOPILOT.md` wins.
+disagree, `AUTOPILOT.md` wins. **`FINAL_POLISH.md` reopened the work**: its section 9 says when to stop, and
+`docs/POLISH.md` tracks each item.
 
 ## Nine product rules (never break)
 1. Visible only by choice, and visibility always has an end time.

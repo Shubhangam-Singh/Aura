@@ -1,15 +1,14 @@
 # Handoff
 
 Updated: 2026-12-25 UTC by Claude Code
-Branch: ss2005/brave-dirac-82wnge   Phase: 0 to 8 built   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/1
+Branch: fix/confirmed-bugs   Phase: FINAL_POLISH section 2   Pull request: none yet
 
 ## Next step
-Code complete. What is left is the owner's: follow `docs/PILOT.md`, then `docs/RUNBOOK.md`.
-For a code change, branch from `main` as `fix/...` (never edit a merged migration: add a new one).
+Work through `docs/POLISH.md` in order. Section 2 bugs 3 to 13 are next (`apps/mobile/src`).
 
 ## Status
-- Done: database, edge functions, mobile app, admin/host/legal web app, tests, CI, docs, three review rounds.
-- Not done: nothing has run on a phone, an emulator or a hosted Supabase project.
+- Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
+- Done: baseline, bugs 1 and 2 (new migration `20261225210000_polish_fixes.sql`).
 
 ## Checks
 | Check | Result | When |
