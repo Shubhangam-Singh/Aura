@@ -43,6 +43,7 @@ export function useRoom(eventId: string | undefined, inFront = true) {
     queryKey: ['room', eventId],
     queryFn: () => api.roomMembers(eventId!),
     enabled: !!eventId && inFront,
+    staleTime: 0, // who is here must be right on every return
     refetchInterval: ROOM_REFRESH_MS,
   });
 }

@@ -51,6 +51,7 @@ export async function phone(name, { width = 390, height = 844, ignore, ...option
   };
   page.on('pageerror', (e) => note(e.message));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && note(m.text()));
+  page.on('response', (r) => r.status() >= 500 && problems.push(`server error ${r.status()} from ${new URL(r.url()).pathname}`));
   phones.push({ name, page, problems });
   return helpers(page, name);
 }
@@ -102,7 +103,7 @@ export async function signIn(h, email) {
 
 /** Types the code from the host's screen and joins. */
 export async function joinRoom(h, eventId, { visibility = 'Open', photo = 'Show my photo', eventName = 'API Fest' } = {}) {
-  await h.tap('Type the code instead');
+  await h.tap('Type the event code');
   await h.type('Event code', await currentCode(eventId));
   await h.tap('Continue');
   await h.see('Join the room');

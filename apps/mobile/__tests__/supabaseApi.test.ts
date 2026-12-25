@@ -95,3 +95,12 @@ test('the app talks to the real server unless the configuration says demo', asyn
   expect(startApp(() => ({ ...real, missing: true }))).toMatchObject({ problem: expect.stringContaining('no server address') });
   expect(startApp(() => { throw new Error('Demo mode cannot be used'); })).toEqual({ problem: 'Demo mode cannot be used' });
 });
+
+test('what to type is said only in the separate demo app', () => {
+  const demo = { demo: true, url: '', key: '', webBaseUrl: '', emailDomain: '', missing: false };
+  const hints = (app: boolean) => { const s = startApp(() => demo, app); return 'api' in s ? s.api.demoHints?.event : s.problem; };
+  expect(hints(true)).toContain('PARTY NGHT7');
+  expect(hints(false)).toBeUndefined();
+  const real = startApp(() => ({ ...demo, demo: false, url: 'https://x.supabase.co', key: 'k' }), true);
+  expect('api' in real && real.api.demoHints).toBeUndefined();
+});

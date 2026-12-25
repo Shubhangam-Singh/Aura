@@ -6,12 +6,20 @@ import { supabaseApi } from './supabaseApi';
 
 export type Start = { api: Api; emailDomain: string } | { problem: string };
 
+const HINTS = {
+  email: 'This is the demo. Type any address: nothing is sent.',
+  code: 'This is the demo. Type any six digits.',
+  event: 'This is the demo. The code is PARTY NGHT7.',
+};
+
 /** The real server, unless the configuration says demo. A bad configuration stops here: no screen can be reached. */
-export function startApp(read: () => AppConfig): Start {
+export function startApp(read: () => AppConfig, demoApp = false): Start {
   try {
     const c = read();
     if (c.missing) return { problem: 'This build has no server address. See README.md.' };
-    return { api: c.demo ? demoFromLink(Platform.OS === 'web' ? window.location.search : '') : supabaseApi(c.url, c.key), emailDomain: c.emailDomain };
+    if (!c.demo) return { api: supabaseApi(c.url, c.key), emailDomain: c.emailDomain };
+    const api = demoFromLink(Platform.OS === 'web' ? window.location.search : '');
+    return { api: demoApp ? Object.assign(api, { demoHints: HINTS }) : api, emailDomain: '' };
   } catch (e) {
     return { problem: (e as Error).message };
   }

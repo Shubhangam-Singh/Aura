@@ -15,7 +15,7 @@ Sections 2 to 5 are on `main`. This branch holds section 6 (journeys, performanc
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 4, mobile 88) | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 4, mobile 89) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | All 12 journeys and the break-it list, real local server | pass, 3 times in a row | 2026-12-25 |

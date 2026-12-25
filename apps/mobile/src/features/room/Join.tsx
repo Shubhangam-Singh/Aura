@@ -84,7 +84,7 @@ export function Join() {
   if (preview.isPending) {
     return (
       <Screen>
-        <Header title="Join" />
+        <Header title="Join the room" />
         <Loading label="Checking the code" />
       </Screen>
     );
@@ -92,7 +92,7 @@ export function Join() {
   if (!event) {
     return (
       <Screen>
-        <Header title="Join" />
+        <Header title="Join the room" />
         {preview.data && !preview.data.ok ? (
           <Refused error={preview.data.error} onScan={again} onRetry={() => void preview.refetch()} />
         ) : (
@@ -150,5 +150,5 @@ function Refused({ error, onScan, onRetry }: { error?: string; onScan: () => voi
     return <Empty icon="scan" title="That code did not work" body="Scan the host’s screen again, or check what you typed." action="Scan again" onAction={onScan} />;
   }
   const again = error === 'room_full';
-  return <Empty icon={again ? 'room' : 'info'} title={TITLES[error]} body={errorMessage(error)} action={again ? 'Try again' : 'Go back'} onAction={again ? onRetry : goBack} />;
+  return <Empty icon={again ? 'room' : 'info'} title={TITLES[error]} body={again ? 'People leave all the time. Try again in a little while.' : errorMessage(error)} action={again ? 'Try again' : 'Go back'} onAction={again ? onRetry : goBack} />;
 }

@@ -31,6 +31,7 @@ jobs:
       DO_NOT_TRACK: 1
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false } # the token that can write is only given to the last step
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
@@ -68,8 +69,6 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17, cache: gradle }
       - run: pnpm install --frozen-lockfile
-      # Without its launcher screen the app opens directly, like a real one.
-      - run: pnpm --filter @aura/mobile remove expo-dev-client
       - working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install
       - working-directory: apps/mobile/android

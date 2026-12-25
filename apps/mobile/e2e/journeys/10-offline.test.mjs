@@ -10,7 +10,7 @@ test('10. airplane mode while joining, sending a compliment and chatting', { tim
   await join(other, event);
   const h = await person('Max', 'man', { ignore });
 
-  await h.tap('Type the code instead');
+  await h.tap('Type the event code');
   await h.type('Event code', await currentCode(event));
   await h.tap('Continue');
   await h.see('Join the room');
@@ -48,15 +48,22 @@ test('10. airplane mode while joining, sending a compliment and chatting', { tim
   await h.button(/^Not sent/).click();
   await h.p.waitForFunction(() => !document.body.innerText.includes('Not sent'));
   assert.equal((await sql('select count(*)::int as n from public.messages where match_id=$1', [match_id]))[0].n, 1);
-  // Someone who only looks around offline is told, and it comes back by itself.
+  // Someone who only looks around offline still sees their chats, is told that they are offline, and it comes back by itself.
   await h.open('/inbox');
   await h.button(/^Chat with Ivy/).waitFor();
+  await h.offline(true);
+  await h.see(/You are offline/);
+  await h.tab('Me');
+  await h.tab('Inbox');
+  await h.button(/^Chat with Ivy/).waitFor();
+  await h.offline(false);
+  await h.p.waitForFunction(() => !document.body.innerText.includes('You are offline'));
 }));
 
 test('the answer to Join never comes: Home does not claim that nobody can see them', { timeout: 90_000 }, journey('hanging', async () => {
   const event = await newEvent();
   const h = await person('Kit', 'man', { ignore });
-  await h.tap('Type the code instead');
+  await h.tap('Type the event code');
   await h.type('Event code', await currentCode(event));
   await h.tap('Continue');
   await h.see('Join the room');
@@ -72,4 +79,22 @@ test('the answer to Join never comes: Home does not claim that nobody can see th
   assert.ok(!/nobody can see you/i.test(await h.text()));
   await h.p.unroute('**/rpc/get_my_session');
   await h.button('Leave').waitFor(); // within seconds, by itself
+}));
+
+test('the answer to a compliment is lost: trying again says it was sent, once', { timeout: 90_000 }, journey('lost compliment', async () => {
+  const event = await newEvent();
+  const other = await quickMember('Una');
+  await join(other, event);
+  const h = await person('Lee', 'man', { ignore });
+  await join(h.who, event);
+  await h.open('/home');
+  await h.button(/^Una, /).click();
+  await h.tap('Compliment Una');
+  await h.pick('radio', 'That outfit is a whole mood.');
+  await h.p.route('**/rpc/send_compliment', async (r) => { await r.fetch(); await r.abort(); }, { times: 1 });
+  await h.tap('Send');
+  await h.see(/offline|did not work|try again/i);
+  await h.tap('Send');
+  await h.see(/^You said/);
+  assert.equal((await sql('select count(*)::int as n from public.compliments where sender_id=$1', [h.id]))[0].n, 1);
 }));

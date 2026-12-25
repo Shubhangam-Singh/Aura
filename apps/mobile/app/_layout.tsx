@@ -13,8 +13,7 @@ import { addNetworkStateListener } from 'expo-network';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CrashBoundary } from '../src/features/common/CrashBoundary';
-import Constants from 'expo-constants';
-import { DemoLabel } from '../src/demo/DemoLabel';
+import { DemoLabel, isDemoApp } from '../src/demo/DemoLabel';
 import { config } from '../src/lib/config';
 import { ApiProvider, useApi, useUserId } from '../src/lib/context';
 import { forgetPrivateDrafts } from '../src/lib/prefs';
@@ -30,17 +29,15 @@ if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (s) => focusManager.setFocused(s === 'active'));
 }
 
-const isDemoApp = Constants.expoConfig?.extra?.demoBuild === true;
-
 export default function RootLayout() {
-  const [app] = useState(() => startApp(() => config(isDemoApp)));
+  const [app] = useState(() => startApp(() => config(isDemoApp), isDemoApp));
   const [client] = useState(newQueryClient);
   const [fontsReady] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_600SemiBold });
 
   return (
     <SafeAreaProvider style={{ backgroundColor: color.ink }}>
       <StatusBar style="light" />
-      {isDemoApp ? <DemoLabel /> : null}
+      <DemoLabel />
       {'problem' in app ? (
         <Screen>
           <Empty title="This build cannot start" body={app.problem} />

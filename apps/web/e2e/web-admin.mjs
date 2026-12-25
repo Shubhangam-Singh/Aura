@@ -86,12 +86,15 @@ try {
   // Not on the list: nothing.
   const admin = await tab();
   await admin.goto(`${WEB}/admin`);
+  await admin.getByLabel('Email').waitFor();
+  await shot(admin, 'sign-in');
   await webSignIn(admin, modEmail);
   await admin.getByText(/This account is not a moderator/).waitFor();
   await sql('insert into private.admins (user_id) values ($1)', [mod.id]);
   await admin.reload();
 
   await admin.getByText('Scan this with an authenticator app').waitFor();
+  await shot(admin, 'authenticator');
   const secret = await admin.locator('code').innerText();
   await admin.getByLabel('Authenticator code').fill(totp(secret));
   await admin.getByRole('button', { name: 'Continue' }).click();
@@ -195,6 +198,17 @@ try {
   await admin.getByText(/Vik · suspended/).first().waitFor();
   await shot(admin, 'people');
 
+  // The end of the event: the room empties, and the host screen says so.
+  assert.equal((await sql('select count(*)::int as n from public.room_sessions where event_id=$1 and left_at is null', [eventId]))[0].n, 1);
+  await admin.getByRole('tab', { name: 'Events' }).click();
+  await admin.locator('.card', { hasText: eventName }).getByRole('button', { name: 'End now' }).click();
+  await admin.getByRole('dialog').getByRole('button', { name: 'End the event' }).click();
+  await admin.getByText('Event ended').waitFor();
+  await host.getByText('This event has ended').waitFor();
+  assert.equal(await host.getByAltText('QR code to join the event').count(), 0);
+  await shot(host, 'host-ended');
+  assert.equal((await sql('select count(*)::int as n from public.room_sessions where event_id=$1 and left_at is null', [eventId]))[0].n, 0);
+
   // Deleting an account from the web.
   const bye = await tab();
   await bye.goto(`${WEB}/delete-account`);
@@ -204,6 +218,11 @@ try {
   await bye.getByRole('button', { name: 'Delete my account' }).click();
   await bye.getByText('Your account and data have been deleted.').waitFor();
   assert.equal((await sql('select count(*)::int as n from auth.users where id=$1', [asha.id]))[0].n, 0);
+  // The same address can start again, as a new person.
+  await new Promise((r) => setTimeout(r, 1100));
+  const back = await signUpWithCode(asha.email);
+  assert.notEqual(back.id, asha.id);
+  assert.equal((await rpc(back, 'get_me')).state, 'onboarding');
 
   await bye.goto(`${WEB}/legal/privacy`);
   await bye.getByText(/DRAFT: needs review by a lawyer/).waitFor();

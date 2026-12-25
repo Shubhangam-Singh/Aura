@@ -20,6 +20,13 @@ type Deleted = { deleted: true; now: { id: string; first_name: string | null; st
 
 const words = (text: string) => text.replace(/_/g, ' ');
 const when = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const ACTIONS: Record<string, string> = {
+  selfie_approve: 'Selfie approved', selfie_reject: 'Selfie rejected', photo_approve: 'Photo approved', photo_reject: 'Photo rejected',
+  view_report: 'Report opened', report_reviewed: 'Report closed', report_unfounded: 'Report closed as unfounded', suspend: 'Suspended', ban: 'Banned',
+  restore: 'Restored', remove_photo: 'Photo removed', view_private_details: 'Birth date looked at', flag_cleared: 'Message flag removed',
+};
+/** Reasons the system fills in by itself add nothing. */
+const SILENT = ['report review', 'reviewed'];
 const DONE = { suspend: 'Suspended', ban: 'Banned', restore: 'Restored' } as const;
 const WHAT = {
   suspend: 'They leave every room and cannot use the app until someone restores them.',
@@ -120,7 +127,7 @@ export function UserPanel({ userId, reportId }: { userId: string; reportId?: str
       {secret && <p style={{ marginTop: 12 }}>Born {secret.date_of_birth}. Gender: {words(secret.gender)}.</p>}
       <h3>History</h3>
       {!u.actions.length && <p className="muted">No actions.</p>}
-      {u.actions.map((a, i) => <p key={i} className="small">{when(a.at)} · {words(a.action)}{a.reason && a.reason !== a.action ? `: ${a.reason}` : ''}</p>)}
+      {u.actions.map((a, i) => <p key={i} className="small">{when(a.at)} · {ACTIONS[a.action] ?? words(a.action)}{a.reason && a.reason !== a.action && !SILENT.includes(a.reason) ? `: ${a.reason}` : ''}</p>)}
       <h3>Reports about them</h3>
       {!u.reports.length && <p className="muted">None.</p>}
       {u.reports.map((r) => <p key={r.id} className="small">{when(r.at)} · {REPORT_REASONS.find((x) => x.id === r.reason)?.label ?? words(r.reason)} · {r.status}</p>)}

@@ -20,24 +20,26 @@ test('7. block, unmatch and report, with the other person online', { timeout: 90
   await c.open(`/chat/${withCal}`);
   await c.field('Message').waitFor();
 
-  // Block: two taps.
+  // Ada blocks Ben in two taps, and unmatches Cal, while both have the chat open.
   await a.open(`/chat/${withBen}`);
   await a.tap('Block, report and more for Ben');
   await a.tap('Block Ben');
   await a.see('Ben is blocked');
-  await b.type('Message', 'hello?');
-  await b.tap('Send');
-  await b.button(/Not sent/).or(b.p.getByText('This chat has ended')).first().waitFor();
-  assert.ok(!/block/i.test((await b.text()).replace(/Block, report.*/g, '')), 'nothing says they were blocked');
-
-  // Unmatch looks the same from the other side.
   await a.open(`/chat/${withCal}`);
   await a.tap('Block, report and more for Cal');
   await a.tap('Unmatch');
   await a.tap('Unmatch');
-  await a.p.waitForTimeout(500);
-  await c.p.reload();
-  await c.see('This chat has ended');
+  // Both chats end by themselves, and the two people read exactly the same.
+  const ended = async (h) => { await h.p.getByText('This chat has ended').waitFor({ timeout: 45_000 }); return h.text(); };
+  const [blocked, unmatched] = await Promise.all([ended(b), ended(c)]);
+  assert.equal(blocked, unmatched);
+  // In the room: gone at once for the one who blocked, and gone for the other too.
+  await a.open('/home');
+  await a.button('Leave').waitFor();
+  await b.open('/home');
+  await b.button('Leave').waitFor();
+  assert.equal(await a.p.getByRole('button', { name: /^Ben, / }).count(), 0);
+  assert.equal(await b.p.getByRole('button', { name: /^Ada, / }).count(), 0);
 
   // Report from the list of ended chats, then a moderator acts while Cal is online.
   await a.open('/safety');

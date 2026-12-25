@@ -8,13 +8,13 @@ export default function Admin() {
   return (
     <main>
       <FeedbackProvider>
-        <SignedIn>
+        <SignedIn title="Moderation">
           {(session) => (
             <>
               <div className="between" style={{ marginBottom: 16 }}>
                 <h1 style={{ margin: 0 }}>Moderation</h1>
                 <div className="row small muted">
-                  {session.user.email}
+                  <span className="wide">{session.user.email}</span>
                   <button className="secondary small" onClick={() => void signOut()}>Sign out</button>
                 </div>
               </div>

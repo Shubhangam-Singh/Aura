@@ -82,7 +82,7 @@ test('inbox: when only the compliments fail, the chats are still there', async (
 test('home: not in a room offers scan and code entry', async () => {
   await show(<Home />, member());
   expect(await screen.findByRole('button', { name: 'Scan to join' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Type the code instead' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Type the code' })).toBeTruthy();
 });
 
 test('room: a small room says it is filling up, and Leave works at once', async () => {

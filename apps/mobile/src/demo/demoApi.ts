@@ -180,7 +180,7 @@ export function demoApi(options: DemoOptions = {}): Api {
     },
     sendCode: () => ok(),
     async verifyCode(_email, code) {
-      if (!/^\d{6}$/.test(code)) return no('invalid_code');
+      if (!/^\d{6}$/.test(code)) return no('wrong_email_code');
       setUser('me');
       return ok();
     },

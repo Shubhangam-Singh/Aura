@@ -24,7 +24,7 @@ export default function HostScreen({ params }: { params: Promise<{ id: string }>
   const { id } = use(params);
   return (
     <FeedbackProvider>
-      <SignedIn>{() => <Code eventId={id} />}</SignedIn>
+      <SignedIn title="Host screen">{() => <Code eventId={id} />}</SignedIn>
     </FeedbackProvider>
   );
 }

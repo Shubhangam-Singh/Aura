@@ -43,16 +43,27 @@ The seeded "Demo Fest" admits only `@college.test` addresses, so sign up as `you
 3. Open http://localhost:3000/admin, set up the authenticator step, then approve selfies and create events.
 4. Add yourself as host, open the event's code screen, and in the app choose **Enter code instead**.
 
-## On your phone
+## Try it on an Android phone, without a computer
+**Aura Demo** is a separate app with made-up people. It has no server, no keys, and sends nothing anywhere.
+
+1. On the phone, open this repository's **Releases** page on GitHub (sign in first, the repository is private) and tap
+   `aura-demo.apk` under **Aura Demo**.
+2. Open the downloaded file. Android asks once whether your browser may install apps: allow it, then go back and tap **Install**.
+3. If Play Protect warns that it does not know the app, choose **More details**, then **Install anyway**. It is signed with a test key.
+4. Open **Aura Demo**. The screens tell you what to type: any email, any six digits, and the event code `PARTY NGHT7`.
+
+To build it again: **Actions > Android > Run workflow**, choose `demo`. It takes about 20 minutes of GitHub's free time.
+
+## On your phone, with your own computer
 Set `EXPO_PUBLIC_SUPABASE_URL=http://<your computer's LAN address>:54321` in `apps/mobile/.env`, then:
 
     pnpm --filter @aura/mobile exec expo start --go    # scan the QR with Expo Go (SDK 58)
 
-To show the app with no server at all (made-up data, development only):
+To see the app with no server at all (development only; `apps/mobile/src/demo/scenarios.ts` lists links to every state):
 
-    EXPO_PUBLIC_DEMO_MODE=1 pnpm --filter @aura/mobile exec expo start --go     # event code: PARTYNGHT7
+    EXPO_PUBLIC_DEMO_MODE=1 pnpm --filter @aura/mobile exec expo start --web    # event code: PARTYNGHT7
 
-Android screenshot blocking and notifications need a development build (needs a free Expo account):
+Android screenshot blocking and notifications need a build of your own (needs a free Expo account):
 
     cd apps/mobile && npx eas build --profile development --platform android
 
@@ -65,10 +76,13 @@ Android credentials when EAS asks, and set the function secret `PUSH_PROVIDER=ex
     pnpm db:test                                # database rules (pgTAP)
     pnpm api:test                               # journey, races and sign-in through the real API
     pnpm secrets:scan
-    # Browser walkthroughs need Playwright once: pnpm add -w -D playwright && pnpm exec playwright install chromium
-    node apps/mobile/e2e/web-journey.mjs /tmp/shots     # needs `pnpm --filter @aura/mobile web`
-    node apps/web/e2e/web-admin.mjs /tmp/shots          # admin walkthrough (needs `pnpm --filter @aura/web dev`)
-    node scripts/load-test.mjs 300 300                  # 300 people over 5 minutes
+    # These need Playwright once: npm install -g playwright && playwright install chromium
+    pnpm e2e 3                                  # all 12 journeys and the break-it list, three times, real local server
+    AXE=1 node apps/mobile/e2e/capture.mjs /tmp/shots 390x844,320x640   # pictures and accessibility of 97 states (demo server on 8082)
+    node apps/mobile/e2e/perf.mjs               # 300 people on a slow processor
+    node scripts/load-test.mjs 300 300          # 300 people over 5 minutes, server side
+
+The Android emulator run is **Actions > Android > Run workflow**, `test`. Neither Android job ever starts by itself.
 
 ## Map
 | Path | What |

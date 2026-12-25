@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseJoinCode } from '@aura/shared';
 import { success } from '../../lib/haptics';
 import { Button, color, Field, gutter, IconButton, Icon, MainAction, Screen, space, T } from '../../ui';
+import { DemoHint } from '../../demo/DemoHint';
 import { goBack, Header } from '../common/Header';
 
 export function Scan() {
@@ -38,6 +39,7 @@ export function Scan() {
         }
       >
         <Header title="Type the code" />
+        <DemoHint about="event" />
         <Field label="Event code" bad={!!error} value={code} onChangeText={(v) => { setCode(v); setError(null); }} autoCapitalize="characters" autoCorrect={false}
           autoFocus hint="It is under the QR code on the host’s screen. Spaces do not matter." returnKeyType="go" onSubmitEditing={() => code.trim() && open(code)} />
       </Screen>
@@ -50,7 +52,7 @@ export function Scan() {
       <Screen
         footer={
           <MainAction title={refused ? 'Open phone settings' : 'Allow the camera'} onPress={() => void (refused ? Linking.openSettings() : requestPermission())}>
-            <Button title="Type the code instead" kind="secondary" icon="keyboard" onPress={() => setTyping(true)} />
+            <Button title="Type the code" kind="secondary" icon="keyboard" onPress={() => setTyping(true)} />
           </MainAction>
         }
       >
@@ -94,7 +96,10 @@ function Viewfinder({ error, onCode, onType }: { error: string | null; onCode: (
           <T center accessibilityLiveRegion="polite" tone={error || broken ? 'danger' : 'bone'}>
             {broken ? 'The camera could not start. Type the code instead.' : (error ?? 'Point at the code on the host’s screen.')}
           </T>
-          <Button title="Type the code instead" kind="secondary" icon="keyboard" onPress={onType} style={{ alignSelf: 'stretch' }} />
+          <View style={{ alignSelf: 'stretch', gap: space.md }}>
+            <DemoHint about="event" />
+            <Button title="Type the code" kind="secondary" icon="keyboard" onPress={onType} />
+          </View>
         </View>
       </SafeAreaView>
     </View>

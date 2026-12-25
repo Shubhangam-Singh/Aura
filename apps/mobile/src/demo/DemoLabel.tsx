@@ -1,8 +1,16 @@
 import { StyleSheet, View } from 'react-native';
-import { color, font, T } from '../ui';
+import Constants from 'expo-constants';
+import { T } from '../ui/Text';
+import { color, font } from '../ui/theme';
 
-/** On every screen of the separate demo app, in the margin, so it covers nothing and nobody takes it for the real one. */
+export const isDemoApp = Constants.expoConfig?.extra?.demoBuild === true;
+
+/**
+ * On every screen and sheet of the separate demo app, so nobody takes it for the real one. It stands in the margin and
+ * covers nothing. Everywhere else it does not exist.
+ */
 export function DemoLabel() {
+  if (!isDemoApp) return null;
   return (
     <View style={styles.place} pointerEvents="none">
       <View style={styles.tab}>

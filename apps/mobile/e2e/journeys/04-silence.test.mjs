@@ -6,35 +6,50 @@ after(done);
 test('4. pass, expire and block look the same to the sender', { timeout: 90_000 }, journey('silence', async () => {
   const event = await newEvent();
   const sender = await person('Sid', 'man');
-  const names = ['Pia', 'Exa', 'Bea', 'Wai'];
-  const [pia, exa, bea, wai] = await Promise.all(names.map((n) => quickMember(n)));
-  for (const w of [pia, exa, bea, wai]) assert.equal((await join(w, event)).ok, true);
+  // Pia passes, Exa lets it run out, Wai has not answered. Bea blocks, Lia simply leaves.
+  const names = ['Pia', 'Exa', 'Wai', 'Bea', 'Lia'];
+  const people = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await quickMember(n)])));
+  for (const n of names) assert.equal((await join(people[n], event)).ok, true);
   await joinRoom(sender, event);
   const sent = answers(sender, 'get_sent_compliments');
-  for (const n of names) {
-    await compliment(sender, n);
-  }
-  const inbox = async (w) => (await rpc(w, 'get_inbox_compliments'))[0].id;
-  await rpc(pia, 'respond_to_compliment', { p_id: await inbox(pia), p_accept: false });
-  await sql("update public.compliments set expires_at = now() - interval '1 minute' where receiver_id=$1", [exa.id]);
-  await rpc(bea, 'block_user', { p_user_id: sender.id });
+  for (const n of names) await compliment(sender, n);
+  const waiting = async (n) => (await rpc(people[n], 'get_inbox_compliments'))[0].id;
+  await rpc(people.Pia, 'respond_to_compliment', { p_id: await waiting('Pia'), p_accept: false });
+  await sql("update public.compliments set expires_at = now() - interval '1 minute' where receiver_id=$1", [people.Exa.id]);
+  await sql('select private.run_maintenance()');
+  await rpc(people.Bea, 'block_user', { p_user_id: sender.id });
+  await rpc(people.Lia, 'leave_event');
 
+  // The server's answers. The list of sent compliments is the same for all five.
   sent.length = 0;
   await sender.p.reload();
   const rows = await until('the sent list', () => sent.at(-1));
-  const shape = (id) => ({ ...rows.find((r) => r.receiver_id === id), id: '', receiver_id: '', receiver_name: '' });
-  for (const w of [pia, exa, bea]) assert.deepEqual(shape(w.id), shape(wai.id), 'same as someone who has not answered');
-  // On screen: the three who are still in the room show the same mark, and the profile the same words.
-  const words = [];
-  for (const n of ['Pia', 'Exa', 'Wai']) {
-    assert.match(await sender.button(new RegExp(`^${n}, `)).getAttribute('aria-label'), /Compliment sent/);
-    await sender.button(new RegExp(`^${n}, `)).click();
-    await sender.see(/^You said/);
-    words.push((await sender.text()).replaceAll(n, 'X'));
-    await sender.tap('Back');
-    await sender.button('Leave').waitFor();
+  const shape = (n) => ({ ...rows.find((r) => r.receiver_id === people[n].id), id: '', receiver_id: '', receiver_name: '' });
+  for (const n of names) assert.deepEqual(shape(n), shape('Wai'), n);
+  assert.deepEqual(await rpc(sender.who, 'get_matches'), []);
+  assert.deepEqual(await rpc(sender.who, 'get_past_matches'), []);
+  // Trying again gives one answer to those still in the room, and one to those who are not, whether they blocked or left.
+  const again = {};
+  for (const n of names) {
+    const { ok, error } = await rpc(sender.who, 'send_compliment', { p_receiver_id: people[n].id, p_template_id: 2 });
+    again[n] = JSON.stringify({ ok, error });
   }
-  assert.deepEqual(new Set(words).size, 1);
+  assert.deepEqual([again.Pia, again.Exa], [again.Wai, again.Wai]);
+  assert.equal(again.Bea, again.Lia);
+
+  // The screens. Someone who blocked is gone from the room exactly like someone who left.
+  const profile = async (n) => {
+    await sender.open(`/person/${people[n].id}`);
+    await sender.see(/^You said|^No.longer.here/);
+    return (await sender.text()).replaceAll(n, 'X');
+  };
+  const words = {};
+  for (const n of names) words[n] = await profile(n);
+  assert.deepEqual([words.Pia, words.Exa], [words.Wai, words.Wai]);
+  assert.equal(words.Bea, words.Lia);
+  await sender.open('/home');
+  for (const n of ['Pia', 'Exa', 'Wai']) assert.match(await sender.button(new RegExp(`^${n}, `)).getAttribute('aria-label'), /Compliment sent/);
+  for (const n of ['Bea', 'Lia']) assert.equal(await sender.p.getByRole('button', { name: new RegExp(`^${n}, `) }).count(), 0);
   await sender.tab('Inbox');
   await sender.see('Quiet so far');
 }));

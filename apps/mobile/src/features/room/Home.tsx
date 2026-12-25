@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { IDENTITY, type IconName } from '@aura/shared';
 import type { Me } from '../../lib/api';
 import { sentence } from '../../lib/format';
 import { open } from '../../lib/open';
 import { setJoining, useJoining, useMe, useMediaUrls, useSession } from '../../lib/queries';
-import { Aura, Button, color, ErrorState, GridSkeleton, Icon, MainAction, Portrait, radius, Screen, space, T, useTextScale } from '../../ui';
+import { Aura, Button, color, ErrorState, HomeSkeleton, Icon, MainAction, Portrait, radius, Screen, space, T, useTextScale } from '../../ui';
 import { RoomView } from './RoomView';
 
 type Card = {
@@ -40,6 +40,9 @@ export function nextThing(me: Me): Card {
   }
   return { icon: 'approved', tint: color.seaglass, title: 'You are ready', body: 'At the event, scan the code on the host’s screen. Until then, nobody can see you.', action: 'Scan to join', to: '/scan' };
 }
+
+/** A browser has no scanner here (see Scan), so it offers the typed code only. */
+const canScan = Platform.OS !== 'web';
 
 /** A request that got lost on the way can still arrive this much later. */
 const SURE_AFTER_MS = 30_000;
@@ -94,7 +97,7 @@ export function Home() {
   if (session.isPending || !me.data) {
     return (
       <Screen edges={['top']}>
-        <GridSkeleton />
+        <HomeSkeleton />
       </Screen>
     );
   }
@@ -109,9 +112,9 @@ export function Home() {
     <Screen
       edges={['top']}
       footer={
-        <MainAction title={card.action} missing={card.missing} onPress={() => open(card.to as '/scan')}>
-          {card.to === '/scan' ? (
-            <Button title="Type the code instead" kind="secondary" icon="keyboard" onPress={() => open({ pathname: '/scan', params: { mode: 'code' } })} />
+        <MainAction title={card.to === '/scan' && !canScan ? 'Type the event code' : card.action} missing={card.missing} onPress={() => open(card.to as '/scan')}>
+          {card.to === '/scan' && canScan ? (
+            <Button title="Type the code" kind="secondary" icon="keyboard" onPress={() => open({ pathname: '/scan', params: { mode: 'code' } })} />
           ) : null}
         </MainAction>
       }

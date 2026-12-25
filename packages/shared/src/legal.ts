@@ -28,7 +28,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           'Do not copy, record or share other people’s profiles or messages.',
         ],
       },
-      { heading: 'Ending your account', body: ['You can delete your account at any time in Settings.'] },
+      { heading: 'Ending your account', body: ['You can delete your account at any time in the Me tab.'] },
       { heading: 'Contact and appeals', body: [`Email ${contact}.`] },
     ],
   },
@@ -68,7 +68,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: 'Your choices',
         body: [
-          'Download your data or delete your account in Settings, or on our website. Deleting removes your profile, photos, selfies, room history, compliments and messages at once, apart from what is listed above.',
+          'Download your data or delete your account in the Me tab, or on our website. Deleting removes your profile, photos, selfies, room history, compliments and messages at once, apart from what is listed above.',
           `Questions and complaints: ${contact}.`,
         ],
       },

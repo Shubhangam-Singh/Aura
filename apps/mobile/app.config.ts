@@ -31,6 +31,8 @@ const config: ExpoConfig = {
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   android: {
+    // Unsent messages and choices stay on the phone, never in a cloud backup.
+    allowBackup: false,
     package: bundleId,
     adaptiveIcon: demo
       ? { foregroundImage: './assets/adaptive-foreground.png', backgroundColor: '#F4EDE4' }
@@ -49,6 +51,7 @@ const config: ExpoConfig = {
   web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png' },
   plugins: [
     'expo-router',
+    'expo-system-ui',
     'expo-status-bar',
     'expo-image',
     'expo-secure-store',

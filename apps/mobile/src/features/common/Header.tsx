@@ -1,8 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { forgetOpen } from '../../lib/open';
 import { IconButton, space, T } from '../../ui';
 
-export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+export function goBack() {
+  forgetOpen();
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
 
 /** Back sits on the screen edge, so titles line up from screen to screen. */
 export function Header({ title, before, right, onBack = goBack }: {

@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import { join, newEvent, quickMember } from '../../../../supabase/tests-api/helpers.mjs';
-import { assert, done, journey, person, phone, rpc, sql } from './lib.mjs';
+import { assert, currentCode, done, journey, person, phone, rpc, sql, until } from './lib.mjs';
 after(done);
 
 const ROUTES = ['/', '/sign-in', '/onboarding', '/home', '/inbox', '/me', '/scan', '/join', '/join?code=ABCDEFGHJK', '/person/nobody', '/compliment/nobody',
@@ -28,7 +28,7 @@ test('deep links: signed out, waiting, suspended', { timeout: 90_000 }, journey(
   assert.ok(!(await suspended.text()).includes('Inbox'));
 }));
 
-test('deep links in a room, reload everywhere, Back at the end', { timeout: 90_000 }, journey('links in a room', async () => {
+test('deep links in a room', { timeout: 90_000 }, journey('links in a room', async () => {
   const event = await newEvent();
   const h = await person('Rui', 'man');
   await join(h.who, event);
@@ -37,42 +37,117 @@ test('deep links in a room, reload everywhere, Back at the end', { timeout: 90_0
   await h.see('API Fest');
 }));
 
-test('double taps and going back during requests', { timeout: 90_000 }, journey('double taps', async () => {
+/** Slows every request down, does something, goes back at once, and lets it finish. */
+async function backDuring(h, act) {
+  await h.p.route('**/rest/v1/rpc/**', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue().catch(() => undefined); });
+  await act();
+  await h.p.waitForTimeout(150);
+  await h.p.goBack();
+  await h.p.waitForTimeout(1600);
+  await h.p.unrouteAll({ behavior: 'ignoreErrors' });
+}
+const count = async (query, ...params) => (await sql(`select count(*)::int as n from ${query}`, params))[0].n;
+
+test('every main button tapped twice does its work once', { timeout: 90_000 }, journey('double taps', async () => {
   const event = await newEvent();
-  const [h, other] = [await person('Dan', 'man'), await quickMember('Eve')];
-  await join(other, event);
-  await join(h.who, event);
-  await h.p.reload();
+  const [h, eve, fay] = [await person('Dan', 'man'), await quickMember('Eve'), await quickMember('Fay')];
+  await join(eve, event);
+  await join(fay, event);
   const twice = async (name) => { const b = h.button(name); await b.waitFor(); await b.dblclick(); };
+  // Join
+  await twice('Type the event code');
+  await h.type('Event code', await currentCode(event));
+  await twice('Continue');
+  await h.see('Join the room');
+  await h.pick('radio', /^Open/);
+  await h.pick('radio', /^Show my photo/);
+  await twice('Join');
+  await h.button('Leave').waitFor();
+  assert.equal(await count('public.room_sessions where user_id=$1', h.id), 1);
+  // Compliment
   await twice(/^Eve, /);
   await h.tap('Compliment Eve');
   await h.pick('radio', 'That outfit is a whole mood.');
   await twice('Send');
   await h.see(/^You said/);
-  assert.equal((await sql('select count(*)::int as n from public.compliments where sender_id=$1', [h.id]))[0].n, 1);
+  assert.equal(await count('public.compliments where sender_id=$1', h.id), 1);
   await h.tap('Back');
   await h.button('Leave').waitFor(); // one Back is enough: the profile was opened once
-
-  await rpc(other, 'send_compliment', { p_receiver_id: h.id, p_template_id: 2 }).catch(() => undefined);
-  const [m] = await rpc(h.who, 'get_matches');
-  assert.ok(m, 'mutual compliments match');
-  await h.open(`/chat/${m.match_id}`);
+  // Say hi
+  await rpc(fay, 'send_compliment', { p_receiver_id: h.id, p_template_id: 2 });
+  await h.tab('Inbox');
+  await twice('Say hi to Fay');
+  await h.field('Message').waitFor();
+  assert.equal(await count('public.matches where $1 in (user_a, user_b)', h.id), 1);
+  // Message
   await h.type('Message', 'once');
   await twice('Send');
   await h.see('once');
   await h.p.waitForTimeout(500);
-  assert.equal((await sql('select count(*)::int as n from public.messages where match_id=$1', [m.match_id]))[0].n, 1);
-
-  // Back while each request is still on its way.
-  await h.p.route('**/rest/v1/rpc/**', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue().catch(() => undefined); });
+  assert.equal(await count('public.messages where sender_id=$1', h.id), 1);
+  // Report
+  await h.tap('Block, report and more for Fay');
+  await h.tap('Report Fay');
+  await h.pick('radio', 'Something else');
+  await twice('Send report');
+  await h.see('Report received');
+  assert.equal(await count('public.reports where reporter_id=$1', h.id), 1);
+  await twice('Done');
+  // Save, and leave
+  await h.open('/edit');
+  await h.type('Bio', 'twice');
+  await twice('Save changes');
+  await h.see('Nothing to save yet.');
   await h.open('/home');
-  for (const to of ['Inbox', 'Me', 'Room', 'Inbox']) await h.tab(to);
-  await h.p.goBack();
-  await h.p.goBack();
-  await h.p.unrouteAll({ behavior: 'ignoreErrors' });
-  await h.open('/home');
-  await h.tap('Leave');
+  await twice('Leave');
   await h.see('You are ready');
+}));
+
+test('going back while a request is on its way', { timeout: 90_000 }, journey('back during', async () => {
+  const event = await newEvent();
+  const [h, other] = [await person('Gia'), await quickMember('Hal', 'man')];
+  await join(other, event);
+  await h.tap('Type the event code');
+  await h.type('Event code', await currentCode(event));
+  await h.tap('Continue');
+  await h.see('Join the room');
+  await h.pick('radio', /^Open/);
+  await h.pick('radio', /^Show my photo/);
+  await backDuring(h, () => h.tap('Join'));
+  await h.button('Leave').waitFor(); // it went through, and the app knows
+  assert.equal(await count('public.room_sessions where user_id=$1 and left_at is null', h.id), 1);
+
+  await h.button(/^Hal, /).click();
+  await h.tap('Compliment Hal');
+  await h.pick('radio', 'That outfit is a whole mood.');
+  await backDuring(h, () => h.tap('Send'));
+  await h.open('/home');
+  await h.button(/^Hal, .*Compliment sent/).waitFor();
+  assert.equal(await count('public.compliments where sender_id=$1', h.id), 1);
+
+  await h.button(/^Hal, /).click();
+  await h.tap('Block, report and more for Hal');
+  await h.tap('Report Hal');
+  await h.pick('radio', 'Something else');
+  await backDuring(h, () => h.tap('Send report'));
+  assert.equal(await count('public.reports where reporter_id=$1', h.id), 1);
+
+  await h.open('/home');
+  await h.button('Leave').waitFor();
+  await h.tab('Me');
+  await h.tap('Edit profile');
+  await h.type('Bio', 'saved on the way out');
+  await backDuring(h, () => h.tap('Save changes'));
+  await until('the bio', async () => (await sql('select bio from public.profiles where id=$1', [h.id]))[0].bio === 'saved on the way out');
+
+  await h.open('/home');
+  await h.button('Leave').or(h.button('Type the event code')).first().waitFor();
+  await h.tab('Me');
+  await h.tap('Delete account');
+  await backDuring(h, () => h.tap('Delete everything'));
+  await until('the account to be gone', async () => (await count('auth.users where id=$1', h.id)) === 0);
+  await h.open('/');
+  await h.button('Get started').waitFor();
 }));
 
 test('words from everywhere, too long, and only spaces', { timeout: 90_000 }, journey('words', async () => {
@@ -92,8 +167,10 @@ test('words from everywhere, too long, and only spaces', { timeout: 90_000 }, jo
   }
   await h.type('Message', '   \n  ');
   assert.equal(await h.button('Send').getAttribute('aria-disabled'), 'true', 'spaces are not a message');
-  await h.field('Message').pressSequentially('');
-  await h.type('Message', 'y'.repeat(499) + '🎉🎉');
+  await h.type('Message', 'y'.repeat(700));
+  assert.equal((await h.field('Message').inputValue()).length, 500, 'no more than the server takes');
+  await h.see('0 left');
+  await h.type('Message', '');
   const stored = await sql('select body from public.messages where match_id=$1 order by created_at', [match_id]);
   assert.deepEqual(stored.map((r) => r.body), lines, 'stored exactly as written');
   assert.ok(await h.p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'a long word does not widen the page');

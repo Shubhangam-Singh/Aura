@@ -12,3 +12,6 @@ export function open(href: Href) {
   last = { to, at: now };
   router.push(href);
 }
+
+/** Going back ends the tap: the same screen may be opened again at once. */
+export const forgetOpen = () => { last = { to: '', at: -AGAIN_MS }; };

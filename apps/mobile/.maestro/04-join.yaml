@@ -8,7 +8,7 @@ appId: ${APP_ID}
 - tapOn: { text: "While using the app", optional: true }
 - extendedWaitUntil: { visible: "Point at the code.*", timeout: 20000 }
 - takeScreenshot: 11-scan
-- tapOn: "Type the code instead"
+- tapOn: "Type the code"
 - tapOn: "Event code"
 - inputText: ${EVENT_CODE}
 - takeScreenshot: 12-code-keyboard

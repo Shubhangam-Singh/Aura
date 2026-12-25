@@ -127,9 +127,10 @@ try {
     }
   };
   await steps();
-  for (const [name, wanted] of [['crash', /FATAL EXCEPTION|ReactNativeJS.*(Error|Warning)/]]) {
-    const lines = adb('logcat', '-d', '-t', '6000').split('\n').filter((l) => wanted.test(l) && /aura|ReactNativeJS|FATAL/.test(l));
-    if (lines.length) say(`${name} lines in the log:\n${[...new Set(lines.map((l) => l.replace(/^.*?: /, '').slice(0, 200)))].slice(0, 12).join('\n')}`);
+  const bad = adb('logcat', '-d', '-t', '20000').split('\n').filter((l) => /FATAL EXCEPTION|ReactNativeJS: .*(Error|Exception)/.test(l));
+  if (bad.length) {
+    failed++;
+    say(`FAIL crashes or errors in the phone's log:\n${[...new Set(bad.map((l) => l.replace(/^.*?: /, '').slice(0, 200)))].slice(0, 12).join('\n')}`);
   }
 } catch (e) {
   failed++;

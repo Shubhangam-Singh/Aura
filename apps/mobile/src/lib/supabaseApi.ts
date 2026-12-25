@@ -29,7 +29,8 @@ const UPLOAD_TIMEOUT_MS = 90_000;
 /** On crowded event Wi-Fi a request can hang for ever. After this long it counts as no connection. */
 const patient: typeof fetch = (input, init) => {
   const stop = new AbortController();
-  const long = typeof init?.body === 'object' && init.body !== null;
+  // Pictures, and the functions that work on them.
+  const long = (typeof init?.body === 'object' && init.body !== null) || String(input instanceof Request ? input.url : input).includes('/functions/');
   const t = setTimeout(() => stop.abort(), long ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
   init?.signal?.addEventListener('abort', () => stop.abort());
   return fetch(input, { ...init, signal: stop.signal })

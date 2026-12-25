@@ -177,9 +177,11 @@ export function Chat() {
                   <T asWritten tone={line.mine && line.status === 'sent' ? 'ink' : 'bone'}>{line.body}</T>
                 </View>
                 {line.status === 'failed' && line.final ? (
-                  <View style={styles.retry}>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <View style={[styles.retry, { minHeight: 0, marginTop: space.xs }]}>
                     <Icon name="alert" size={16} tint={color.danger} />
                     <T variant="small" tone="danger" style={{ flexShrink: 1 }}>{`Not sent. ${line.error}`}</T>
+                    </View>
                     <TextLink title="Change it" onPress={() => {
                       const both = draft.trim() ? `${line.body}\n${draft}` : line.body;
                       if (both.length > MAX_MESSAGE) return toast('Send or clear what you are writing first');
