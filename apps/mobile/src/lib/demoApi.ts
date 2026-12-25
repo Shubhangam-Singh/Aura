@@ -121,6 +121,10 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       return ok();
     },
     signOut: async () => setUser(null),
+    async signInWithPassword() {
+      return no('invalid_code');
+    },
+    reportCrash: async () => undefined,
 
     me: async () => structuredClone(me),
     async setBirthDate(date) {

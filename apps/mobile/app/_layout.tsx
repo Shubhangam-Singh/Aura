@@ -8,6 +8,7 @@ import { Figtree_400Regular, Figtree_600SemiBold } from '@expo-google-fonts/figt
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { addNetworkStateListener } from 'expo-network';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { CrashBoundary } from '../src/features/common/CrashBoundary';
 import { config } from '../src/lib/config';
 import { ApiProvider, useUserId } from '../src/lib/context';
 import { demoApi } from '../src/lib/demoApi';
@@ -44,7 +45,9 @@ export default function RootLayout() {
       ) : !fontsReady ? null : (
         <QueryClientProvider client={client}>
           <ApiProvider api={api}>
-            <Routes />
+            <CrashBoundary api={api}>
+              <Routes />
+            </CrashBoundary>
           </ApiProvider>
         </QueryClientProvider>
       )}

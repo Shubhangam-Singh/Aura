@@ -4,6 +4,7 @@ import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/lib/demoApi';
 import { nextStep } from '../src/features/onboarding/steps';
 import { addPending, chatLines, dropPending, markFailed } from '../src/features/chat/outbox';
 import { splitRoom } from '../src/features/room/merge';
+import { crashPlace } from '../src/lib/crash';
 import { planMessage } from '../src/features/safety/Safety';
 import { timeLeft } from '../src/lib/format';
 import { parseJoinCode } from '@aura/shared';
@@ -118,5 +119,12 @@ describe('small things', () => {
     expect(await api.sendCompliment('demo-3', 1)).toMatchObject({ error: 'already_sent' });
     await api.block(first!.user_id);
     expect(await api.sendCompliment(first!.user_id, 1)).toMatchObject({ error: 'unavailable' });
+  });
+});
+
+describe('crash reports', () => {
+  it('keep component names only', () => {
+    const stack = '\n    at Card (http://localhost/x.js?user=a@b.com:1:2)\n    in RoomView\n    at div\n';
+    expect(crashPlace(stack)).toBe('Card\nRoomView');
   });
 });

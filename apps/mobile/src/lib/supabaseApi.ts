@@ -1,5 +1,6 @@
 import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
 import { randomUUID } from 'expo-crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { chunked } from './chunkedStorage';
@@ -81,6 +82,12 @@ export function supabaseApi(url: string, key: string): Api {
     },
     async verifyCode(email, token) {
       return authResult((await db.auth.verifyOtp({ email, token, type: 'email' })).error);
+    },
+    async signInWithPassword(email, password) {
+      return authResult((await db.auth.signInWithPassword({ email, password })).error);
+    },
+    async reportCrash(name, place) {
+      await db.rpc('report_crash', { p_platform: Platform.OS, p_version: Constants.expoConfig?.version ?? '', p_name: name, p_place: place });
     },
     async signOut() {
       await db.rpc('remove_push_tokens').then(undefined, () => undefined);

@@ -6,6 +6,7 @@ import { PhotoQueue, SelfieQueue } from './Queues';
 import { Flagged, Reports } from './Reports';
 import { Events } from './Events';
 import { Filter } from './Filter';
+import { Crashes } from './Crashes';
 
 type Counts = { verifications: number; photos: number; reports: number; urgent: number; flagged_messages: number };
 
@@ -20,6 +21,7 @@ export function Dashboard() {
     ['flagged', `Flagged messages (${c?.flagged_messages ?? '…'})`],
     ['events', 'Events'],
     ['filter', 'Word filter'],
+    ['crashes', 'Crashes'],
   ] as const;
   return (
     <>
@@ -35,6 +37,7 @@ export function Dashboard() {
       {tab === 'flagged' && <Flagged onChange={counts.reload} />}
       {tab === 'events' && <Events />}
       {tab === 'filter' && <Filter />}
+      {tab === 'crashes' && <Crashes />}
     </>
   );
 }

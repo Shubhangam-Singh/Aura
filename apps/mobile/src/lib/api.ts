@@ -106,6 +106,10 @@ export interface Api {
   sendCode(email: string): Promise<Result>;
   verifyCode(email: string, code: string): Promise<Result>;
   signOut(): Promise<void>;
+  /** Store reviewers only: addresses ending in @review.invalid. */
+  signInWithPassword(email: string, password: string): Promise<Result>;
+  /** An error class and component names. Never a message or anything about a person. */
+  reportCrash(name: string, place: string): Promise<void>;
 
   me(): Promise<Me>;
   setBirthDate(date: string): Promise<Result>;

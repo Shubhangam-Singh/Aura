@@ -55,7 +55,8 @@ end $$;
 create function tests.login(p_user uuid, p_aal text default 'aal1') returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
-    json_build_object('sub', p_user, 'role', 'authenticated', 'aal', p_aal)::text, true);
+    json_build_object('sub', p_user, 'role', 'authenticated', 'aal', p_aal,
+                      'amr', json_build_array(json_build_object('method', 'otp')))::text, true);
   perform set_config('role', 'authenticated', true);
 end $$;
 

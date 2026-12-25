@@ -38,8 +38,8 @@ select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid 
 
 select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'execute')
-    and p.proname not in ('is_open_match','can_listen') $$,
-  'only the two policy helpers are executable in private');
+    and p.proname not in ('is_open_match','can_listen','email_proven') $$,
+  'only the policy helpers are executable in private');
 
 select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public','private') and p.prosecdef

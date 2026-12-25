@@ -45,11 +45,10 @@ export async function signUpWithCode(email) {
   return { client, id: data.user.id, email, token: data.session.access_token };
 }
 
-/** Fast path for tests that need many people: admin API plus direct SQL. */
+/** Fast path for tests that need many people: admin API plus direct SQL, no emails. */
 export async function quickMember(name, gender = 'woman', domain = 'college.test') {
   const email = uniqueEmail(name, domain);
-  const password = `pw-${randomUUID()}`;
-  const made = await serviceClient.auth.admin.createUser({ email, password, email_confirm: true });
+  const made = await serviceClient.auth.admin.generateLink({ type: 'magiclink', email });
   if (made.error) throw made.error;
   const id = made.data.user.id;
   await sql(`update public.profiles set first_name=$2, vibe_tags='{music,chai,film}', intent='open', status='active',
@@ -59,7 +58,7 @@ export async function quickMember(name, gender = 'woman', domain = 'college.test
   await sql(`insert into public.profile_photos (user_id, storage_path, position, moderation_status)
              values ($1::uuid, $1::uuid::text || '/main.jpg', 1, 'approved')`, [id]);
   const client = newClient();
-  const login = await client.auth.signInWithPassword({ email, password });
+  const login = await client.auth.verifyOtp({ email, token: made.data.properties.email_otp, type: 'email' });
   if (login.error) throw login.error;
   return { client, id, email };
 }

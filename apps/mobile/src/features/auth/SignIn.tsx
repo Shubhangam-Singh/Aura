@@ -14,6 +14,8 @@ export function SignIn() {
   const [code, setCode] = useState('');
   const [wait, setWait] = useState(0);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const reviewer = email.trim().toLowerCase().endsWith('@review.invalid');
   const { busy, error, setError, run } = useAction();
 
   useEffect(() => {
@@ -26,6 +28,7 @@ export function SignIn() {
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) return setFieldError(parsed.error.issues[0]!.message);
     setFieldError(null);
+    if (reviewer) return void (await run(() => api.signInWithPassword(parsed.data, password)));
     const result = await run(() => api.sendCode(parsed.data));
     if (result?.ok) {
       setSentTo(parsed.data);
@@ -57,7 +60,7 @@ export function SignIn() {
             <Button title="Use another email" kind="quiet" onPress={() => { setSentTo(null); setCode(''); setError(null); }} />
           </>
         ) : (
-          <Button title="Send me a code" busy={busy} onPress={() => void send()} />
+          <Button title={reviewer ? 'Sign in' : 'Send me a code'} busy={busy} onPress={() => void send()} />
         )
       }
     >
@@ -74,6 +77,9 @@ export function SignIn() {
           <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
             keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus
             onSubmitEditing={() => void send()} error={fieldError ?? error} />
+          {reviewer ? (
+            <Field label="Review password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
+          ) : null}
         </>
       )}
     </Screen>
