@@ -6,3 +6,4 @@ export * from './copy';
 export * from './aura';
 export * from './code';
 export * from './schemas';
+export * from './legal';

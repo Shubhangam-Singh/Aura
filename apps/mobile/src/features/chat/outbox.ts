@@ -1,0 +1,24 @@
+import type { Message } from '../../lib/api';
+
+export type Pending = { client_id: string; body: string; status: 'sending' | 'failed'; error?: string };
+export type Line = { key: string; body: string; mine: boolean; status: 'sent' | 'sending' | 'failed'; error?: string };
+
+/** A retry keeps its client_id, and the server stores each client_id once, so nothing is duplicated. */
+export const addPending = (box: Pending[], client_id: string, body: string): Pending[] => [
+  ...box.filter((p) => p.client_id !== client_id),
+  { client_id, body, status: 'sending' },
+];
+export const markFailed = (box: Pending[], client_id: string, error: string): Pending[] =>
+  box.map((p) => (p.client_id === client_id ? { ...p, status: 'failed', error } : p));
+export const dropPending = (box: Pending[], client_id: string): Pending[] => box.filter((p) => p.client_id !== client_id);
+
+/** Oldest first. A message the server already has is never shown twice. */
+export function chatLines(messages: Message[], box: Pending[], myId: string): Line[] {
+  const stored = new Set(messages.filter((m) => m.sender_id === myId).map((m) => m.client_id));
+  return [
+    ...messages.map((m): Line => ({ key: m.client_id, body: m.body, mine: m.sender_id === myId, status: 'sent' })),
+    ...box
+      .filter((p) => !stored.has(p.client_id))
+      .map((p): Line => ({ key: p.client_id, body: p.body, mine: true, status: p.status, error: p.error })),
+  ];
+}

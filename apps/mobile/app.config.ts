@@ -1,0 +1,48 @@
+import type { ExpoConfig } from 'expo/config';
+import identity from '../../packages/shared/src/identity.json';
+
+const config: ExpoConfig = {
+  name: identity.name,
+  slug: identity.slug,
+  scheme: identity.scheme,
+  version: '0.1.0',
+  orientation: 'portrait',
+  userInterfaceStyle: 'dark',
+  backgroundColor: '#14110F',
+  ios: {
+    bundleIdentifier: identity.bundleId,
+    supportsTablet: false,
+    infoPlist: { ITSAppUsesNonExemptEncryption: false },
+  },
+  android: {
+    package: identity.bundleId,
+    // No location permission anywhere: see product rule 2.
+    blockedPermissions: [
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.ACCESS_COARSE_LOCATION',
+      'android.permission.RECORD_AUDIO',
+    ],
+  },
+  web: { bundler: 'metro', output: 'single' },
+  plugins: [
+    'expo-router',
+    'expo-status-bar',
+    'expo-image',
+    'expo-secure-store',
+    'expo-sharing',
+    'expo-font',
+    ['expo-splash-screen', { backgroundColor: '#14110F' }],
+    [
+      'expo-camera',
+      {
+        cameraPermission: 'The camera scans event codes and takes your selfie check.',
+        microphonePermission: false,
+        recordAudioAndroid: false,
+      },
+    ],
+    ['expo-image-picker', { photosPermission: 'Choose the photos for your profile.', microphonePermission: false }],
+  ],
+  experiments: { typedRoutes: false },
+};
+
+export default config;

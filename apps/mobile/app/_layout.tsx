@@ -1,0 +1,110 @@
+import { useState } from 'react';
+import { AppState, Platform } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
+import { Figtree_400Regular, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
+import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { addNetworkStateListener } from 'expo-network';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { config } from '../src/lib/config';
+import { ApiProvider, useUserId } from '../src/lib/context';
+import { demoApi } from '../src/lib/demoApi';
+import { newQueryClient, useMe, useUserSignals } from '../src/lib/queries';
+import { supabaseApi } from '../src/lib/supabaseApi';
+import { color, Empty, ErrorState, Loading, Screen } from '../src/ui';
+
+onlineManager.setEventListener((setOnline) => {
+  const sub = addNetworkStateListener((s) => setOnline(s.isConnected !== false));
+  return () => sub.remove();
+});
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (s) => focusManager.setFocused(s === 'active'));
+}
+
+function makeApi() {
+  const c = config();
+  if (c.missing) return null;
+  return c.demo ? demoApi() : supabaseApi(c.url, c.key);
+}
+
+export default function RootLayout() {
+  const [api] = useState(makeApi);
+  const [client] = useState(newQueryClient);
+  const [fontsReady] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_600SemiBold });
+
+  return (
+    <SafeAreaProvider style={{ backgroundColor: color.ink }}>
+      <StatusBar style="light" />
+      {!api ? (
+        <Screen>
+          <Empty title="Setup needed" body="This build has no server address. See README.md." />
+        </Screen>
+      ) : !fontsReady ? null : (
+        <QueryClientProvider client={client}>
+          <ApiProvider api={api}>
+            <Routes />
+          </ApiProvider>
+        </QueryClientProvider>
+      )}
+    </SafeAreaProvider>
+  );
+}
+
+function Routes() {
+  const userId = useUserId();
+  const me = useMe();
+  useUserSignals();
+
+  if (userId === undefined || (userId && me.isPending)) {
+    return (
+      <Screen>
+        <Loading label="Opening" />
+      </Screen>
+    );
+  }
+  if (userId && !me.data) {
+    return (
+      <Screen>
+        <ErrorState what="your account" error={me.error} onRetry={() => void me.refetch()} />
+      </Screen>
+    );
+  }
+
+  const guest = !userId;
+  const data = me.data;
+  const restricted = !!data && !guest && (data.underage || data.state === 'suspended' || data.state === 'banned');
+  const onboarding = !!data && !guest && !restricted && data.state === 'onboarding';
+  const member = !!data && !guest && !restricted && !onboarding;
+
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ink } }}>
+      <Stack.Protected guard={guest}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="sign-in" />
+      </Stack.Protected>
+      <Stack.Protected guard={restricted}>
+        <Stack.Screen name="account" />
+      </Stack.Protected>
+      <Stack.Protected guard={onboarding}>
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      <Stack.Protected guard={member}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="scan" />
+        <Stack.Screen name="join" />
+        <Stack.Screen name="person/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="compliment/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="match/[id]" options={{ animation: 'fade' }} />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="profile/[id]" />
+        <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="safety" />
+        <Stack.Screen name="edit" />
+        <Stack.Screen name="selfie" />
+      </Stack.Protected>
+      <Stack.Screen name="legal/[slug]" />
+    </Stack>
+  );
+}
