@@ -3,7 +3,7 @@ appId: ${APP_ID}
 - tapOn: "Code"
 - inputText: ${CODE}
 - extendedWaitUntil: { visible: "When.were.you.born.*", timeout: 30000 }
-- tapOn: "Day"
+# The first box already has the focus, and each full box moves on to the next.
 - inputText: "05"
 - inputText: "03"
 - inputText: "2003"

@@ -4,7 +4,8 @@ Status: **verified** = a test or browser walkthrough that ran and passed here. *
 never run where it matters (usually a phone or a hosted project). **owner** = needs you.
 
 Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app` = `apps/mobile/__tests__`;
-`shared`, `web` = unit tests; `walk` = `apps/mobile/e2e/web-journey.mjs`; `admin` = `apps/web/e2e/web-admin.mjs`.
+`shared`, `web` = unit tests; `walk` = `apps/mobile/e2e/journeys` (`pnpm e2e`); `admin` = `apps/web/e2e/web-admin.mjs`;
+`states` = `apps/mobile/e2e/capture.mjs`, 97 states with accessibility checks. How the finished look was checked: `docs/POLISH.md`.
 `rooms` etc. under Where are folders in `apps/mobile/src/features`.
 
 ## Product rules (spec 1)
@@ -15,8 +16,8 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | 3 No anonymous contact | `get_inbox_compliments` | db/050, walk | verified |
 | 4 No free text before a match | templates; name lock | db/095 | verified |
 | 5 No comments on bodies | seeded lines; bio filter | db/030, 095 | verified |
-| 6 No scores or decks | random stable order, no counts | db/040, review | verified |
-| 7 Silent rejection | `get_sent_compliments`, quiet under-review | db/050, 070, 095 | verified |
+| 6 No scores or decks | random stable order, no counts, "New" in place of a number | db/040, review | verified |
+| 7 Silent rejection | `get_sent_compliments`, export, signals only to the receiver | db/050, 070, 095, 120, walk 4 and 7 | verified |
 | 8 18+ only | `set_birth_date`, `age_blocks`, +tag hash | db/030, 095 | verified |
 | 9 Block and report in two taps | `SafetyMenu` | app, walk | verified |
 
@@ -36,19 +37,20 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | Compliment, preview, remaining, limit time | `compliments/Compose` | db/050, walk | verified (haptic not verified) |
 | Inbox, Say hi, Pass, auto match | `compliments/Inbox` | db/050, app, walk | verified |
 | Match moment, pinned compliment, 500 chars, plain links | `MatchMoment`, `chat` | walk, db/060 | verified |
-| Optimistic send, retry without duplicates, kept offline | `chat` | app, api/concurrency, walk | verified on web |
-| Safety tip once, menu actions | `chat` | walk | verified (unmatch: db only) |
+| Optimistic send, retry without duplicates, kept offline, older messages | `chat` | app, api/concurrency, walk | verified on web |
+| Safety tip once, menu actions | `chat` | walk | verified |
 | Safety centre, share plan, emergency dialler | `safety` | app, walk | verified (share sheet not verified) |
 | Settings: edit, notifications, defaults, legal, support, export, delete | `settings` | walk, db/070, api/journey | export and delete verified; notifications **not verified** |
-| Loading, empty, error, offline states | `ui/States` | app, walk (offline) | verified for main screens |
+| Loading, empty, error, offline states | `ui/States`, `ui/Skeleton` | app, walk, states | verified, 97 states |
 
 ## Design (spec 5)
 | Requirement | Status |
 |---|---|
 | Tokens, fonts bundled (both OFL), 4-point scale, 48 pt targets | verified in browser |
 | Aura static in grid, animated on profile and match only | verified by reading code |
-| Contrast 4.5:1 | verified (app `contrast`, hand-listed pairs) |
-| Screen reader labels, larger text, reduced motion | **not verified** on a device |
+| Contrast 4.5:1, measured on real screens | verified (states with `AXE=1`, admin; words over photos 9:1 or more) |
+| Text at 200%, names and roles, focus, reduced motion | verified in a browser; TalkBack **not verified** |
+| App icon, splash, notification icon | generated and looked at; on a launcher see `docs/POLISH.md` section 7 |
 
 ## Data, server, safety (spec 6 to 8)
 | Requirement | Test | Status |
@@ -64,7 +66,7 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | Selfie review, `VerificationProvider`, 7 day deletion | db/080, admin | verified |
 | EXIF stripped and checked, private buckets, signed links | shared, api/journey | verified |
 | Android screenshot block | | **not verified** |
-| Reports, urgent hide, three reporters, evidence | db/070, 095, api | verified |
+| Reports, urgent hide, three reporters, evidence, appeals, deleted accounts | db/070, 095, 100, 110, api (two moderators at once) | verified |
 | Text filter Hindi, Hinglish, Tamil | db/060 | starter list; **owner**: native review |
 | Delete account, web deletion page, export | api/journey, admin | verified |
 | Session tokens in secure storage (chunked) | app | logic verified; device not verified |
@@ -78,12 +80,12 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | Allowlist and MFA on every request | db/070, admin | verified |
 | Queues with shortcuts and counts, user view, actions, events | admin | verified |
 | Host screen: rotating QR, count, never an expired code | admin, web | verified (QR not scanned by a phone) |
-| 300 in a room smooth on mid-range Android | | **not verified** (list is virtualised, thumbnails) |
+| 300 in a room smooth on mid-range Android | `perf.mjs` | 56 frames a second in a browser slowed 4 times; phone **not verified** |
 | Join under 3 s on 4G | | **not verified** |
 | 300 joins over 5 minutes | `scripts/load-test.mjs` | verified locally, see below |
 | Cached content when offline | | partly: in memory only (DECISIONS 23) |
 | pgTAP list in spec 11 | db/ | verified |
-| Maestro flows | `apps/mobile/.maestro` | **not run** |
+| Maestro flows on an Android emulator | `.github/workflows/android.yml` | see `docs/POLISH.md` section 7 |
 | Seed: 60 invented people, no real photos | `seed.sql` | verified |
 | Store requirements (13) | docs/STORE.md | Apple checked; Google **not re-checked**; **owner** |
 | Pilot totals (14) | db/080 | verified |
@@ -115,13 +117,13 @@ four minor points. **Three rounds is the limit in AUTOPILOT 4, so these last fix
 were not re-reviewed by a separate agent.** They are in `report_user`, `admin_resolve_report` and
 `admin_user_action`.
 
+**Polish pass** (`docs/POLISH.md`): two fresh agents after each section, up to three rounds. The report functions were attacked
+again three times, which replaced the counting rule and closed the open point above. What was found and fixed is listed there.
+
 ## Open, minor
 - Thumbnail and photo processing time on the hosted function limit is unmeasured.
-- Restricted accounts cannot download their data from the app (email support).
-- The export omits match names and push tokens.
 - Gender totals are hidden if any one group is under 10 (by design, DECISIONS 24).
-- Web admin sign-in has no resend button; the host screen does not keep the display awake.
-- A person with a non-college email learns it only at join.
-- Newest 200 messages only; no older history.
-- Test gaps: no test of the real `supabaseApi` class; contrast pairs are listed by hand.
+- A threat the word filter does not catch can be pushed out of the evidence by 30 later messages (the spec's limit).
+- A report left unread for 180 days loses its evidence; a hidden account must then be restored from the People tab.
 - The maintenance function's dedicated secret is unit tested; only the service-key path ran against the stack.
+- Going back during a photo upload is not tested.

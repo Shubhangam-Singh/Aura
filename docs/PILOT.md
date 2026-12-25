@@ -11,7 +11,8 @@
 - [ ] Word filter reviewed by Hindi and Tamil speakers.
 - [ ] A dry run with 10 friends who know it is a test.
 
-## Phone tests (none has been run on a phone)
+## Phone tests (an emulator is not a phone: these are yours)
+Start with the demo app (`README.md`, "Try it on an Android phone"): it needs nothing but the phone.
 - [ ] Sign up with a real college email; code autofill and paste work.
 - [ ] Photo picker, selfie camera, and approval.
 - [ ] Scan the host screen QR from 3 metres, in the dark.
@@ -22,9 +23,13 @@
 - [ ] Reduced motion on: no spinning auras.
 - [ ] Android screenshot blocked; notification text on lock screen.
 - [ ] Emergency button opens the dialler and does not call.
+- [ ] Haptics on joining, sending and matching feel light.
+- [ ] Swiping a sheet down closes it; Android Back closes sheets first, then goes one step back.
+- [ ] The keyboard never covers the field or its button, on the smallest phone you have.
+- [ ] Replace a photo on an iPhone: the picker opens after the sheet closes.
 
 ## Five questions for friends who try the prototype
-Run it with `EXPO_PUBLIC_DEMO_MODE=1` (code PARTYNGHT7).
+Give them the demo app (`README.md`). The event code is PARTY NGHT7.
 1. What did you think would happen when you tapped Join? Was anything a surprise?
 2. Would you stay Open, switch to Quiet, or use Aura only? Why?
 3. Was there any moment you felt watched, judged or unsafe?
