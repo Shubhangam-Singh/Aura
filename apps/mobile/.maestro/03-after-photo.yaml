@@ -1,0 +1,39 @@
+# The picture was picked by e2e/android.mjs, because the system picker's layout differs between Android versions.
+appId: ${APP_ID}
+---
+- extendedWaitUntil: { visible: ".*Being checked.*", timeout: 60000 }
+- takeScreenshot: 05-photo-added
+# Closed halfway and opened again.
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: "Add.your.photos", timeout: 60000 }
+- waitForAnimationToEnd
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Pick.three.vibes", timeout: 20000 }
+- waitForAnimationToEnd
+- tapOn: "Music"
+- tapOn: "Chai"
+- tapOn: "Dance"
+- takeScreenshot: 06-vibes
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "What.are.you.open.to.*", timeout: 20000 }
+- waitForAnimationToEnd
+- tapOn: "Seeing where it goes"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Selfie.check", timeout: 20000 }
+- tapOn: { text: "Allow the camera", optional: true }
+- tapOn: { text: "While using the app", optional: true }
+- extendedWaitUntil: { visible: "Take selfie", enabled: true, timeout: 40000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 07-selfie-camera
+- tapOn: "Take selfie"
+- extendedWaitUntil: { visible: "Send for checking", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: "Send for checking"
+- extendedWaitUntil: { visible: "Before.you.join.in", timeout: 60000 }
+- waitForAnimationToEnd
+- takeScreenshot: 08-terms
+- tapOn: "I agree"
+- extendedWaitUntil: { visible: "Hi,.Maya", timeout: 30000 }
+- assertVisible: "We are checking.your.photos"
+- takeScreenshot: 09-waiting

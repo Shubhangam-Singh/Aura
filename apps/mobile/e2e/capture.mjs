@@ -1,11 +1,14 @@
 // Pictures of every screen in every state, from the demo. Also reports console problems and content that sticks out sideways.
 // Needs: EXPO_PUBLIC_DEMO_MODE=1 pnpm --filter @aura/mobile exec expo start --web --port 8082
+// Set AXE=1 to also run the accessibility checks on every state, contrast included.
 // Run:   node apps/mobile/e2e/capture.mjs <folder> [390x844,320x640] [part of a name] [text scale, such as 2]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const axe = process.env.AXE ? require.resolve('axe-core/axe.min.js') : null;
 const [out = 'test-results/screens', sizes = '390x844,320x640', only = '', scale = '1'] = process.argv.slice(2);
 const APP = process.env.APP_URL ?? 'http://localhost:8082';
 export const PHOTO = fileURLToPath(new URL('./photo.jpg', import.meta.url));
@@ -162,6 +165,16 @@ async function take(size, [name, link, act], context) {
         return true;
       }).map((e) => e.textContent.slice(0, 40));
     });
+    if (axe) {
+      await page.addScriptTag({ path: axe });
+      const found = await page.evaluate(async () => {
+        // Left out: headings and landmarks of web pages, which an app has no use for; names that add punctuation or a detail
+        // to the visible words; and scrolling with the Tab key, which browsers now do by themselves.
+        const { violations } = await window.axe.run(document, { resultTypes: ['violations'], rules: { 'page-has-heading-one': { enabled: false }, region: { enabled: false }, 'landmark-one-main': { enabled: false }, 'label-content-name-mismatch': { enabled: false }, 'scrollable-region-focusable': { enabled: false } } });
+        return violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 2).map((n) => `${n.html.slice(0, 90)} ${(n.any[0] ?? n.all[0] ?? n.none[0])?.message.slice(0, 120) ?? ''}`).join(' | ')}`);
+      });
+      found.forEach(note);
+    }
     if (wide.length) note(`sticks out sideways: ${wide.slice(0, 3).join(' | ')}`);
   } catch (e) {
     note(`could not finish: ${e.message.split('\n')[0]}`);

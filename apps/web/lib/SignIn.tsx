@@ -6,7 +6,7 @@ import { supabase } from './supabase';
 import { Loading, Problem } from './ui';
 
 /** Email code sign-in, then renders its children with the session. */
-export function SignedIn({ children }: { children: (session: Session) => ReactNode }) {
+export function SignedIn({ children, title }: { children: (session: Session) => ReactNode; /** For pages whose own heading needs a session. */ title?: string }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
@@ -78,7 +78,7 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
     }
   }
 
-  return (
+  const form = (
     <form onSubmit={submit} className="card">
       {!sent ? (
         <label>
@@ -107,6 +107,7 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
       )}
     </form>
   );
+  return title ? <div className="narrow"><h1>{title}</h1>{form}</div> : form;
 }
 
 export const signOut = () => supabase().auth.signOut({ scope: 'local' });

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { FEW_PEOPLE, VIBE_TAGS } from '@aura/shared';
-import type { PhotoMode, RoomSession, Visibility } from '../../lib/api';
+import type { Member, PhotoMode, RoomSession, Visibility } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { clock, timeLeft } from '../../lib/format';
 import { open } from '../../lib/open';
@@ -16,6 +17,16 @@ import { PersonCard } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { splitRoom } from './merge';
 
+/** Redrawn only when something about this person changes, not on every refresh of the room. */
+const Cell = memo(function Cell({ item, url, sent }: { item: Member; url?: string; sent: boolean }) {
+  return (
+    <View style={styles.cell}>
+      <PersonCard name={item.first_name} age={item.age} tags={item.vibe_tags} seed={item.user_id} path={item.thumb_path} url={url} sent={sent}
+        onPress={() => open(`/person/${item.user_id}`)} />
+    </View>
+  );
+});
+
 export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: () => void }) {
   const api = useApi();
   const refresh = useRefresh();
@@ -23,7 +34,8 @@ export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: 
   useNoScreenshots();
   // With large text the two buttons move under the name, so the time left is never cut.
   const textScale = useTextScale();
-  const room = useRoom(session.event_id);
+  const inFront = useIsFocused();
+  const room = useRoom(session.event_id, inFront);
   const sent = useSent();
   const [shown, setShown] = useState<Set<string> | null>(null);
   const [tag, setTag] = useState<string | null>(null);
@@ -52,8 +64,11 @@ export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: 
   if (room.data?.length && !shown) setShown(new Set(room.data.map((m) => m.user_id)));
   const { visible, waiting } = splitRoom(latest, shown);
   const people = tag ? visible.filter((m) => m.vibe_tags.includes(tag)) : visible;
-  const urls = useMediaUrls(latest.map((m) => m.thumb_path));
-  const sentTo = new Set((sent.data ?? []).filter((s) => s.this_event).map((s) => s.receiver_id));
+  const urls = useMediaUrls(latest.map((m) => m.thumb_path), inFront);
+  const sentTo = useMemo(() => new Set((sent.data ?? []).filter((s) => s.this_event).map((s) => s.receiver_id)), [sent.data]);
+  const card = useCallback(({ item }: { item: Member }) => (
+    <Cell item={item} url={item.thumb_path ? urls[item.thumb_path] : undefined} sent={sentTo.has(item.user_id)} />
+  ), [urls, sentTo]);
   const present = VIBE_TAGS.filter((t) => visible.some((m) => m.vibe_tags.includes(t.id)));
   const quiet = session.visibility === 'quiet';
 
@@ -174,12 +189,7 @@ export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: 
         initialNumToRender={6}
         maxToRenderPerBatch={8}
         ListEmptyComponent={nobody}
-        renderItem={({ item }) => (
-          <View style={styles.cell}>
-            <PersonCard name={item.first_name} age={item.age} tags={item.vibe_tags} seed={item.user_id} path={item.thumb_path}
-              url={item.thumb_path ? urls[item.thumb_path] : undefined} sent={sentTo.has(item.user_id)} onPress={() => open(`/person/${item.user_id}`)} />
-          </View>
-        )}
+        renderItem={card}
       />
       {waiting > 0 ? (
         <View style={styles.floating} pointerEvents="box-none">

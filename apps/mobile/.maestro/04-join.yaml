@@ -1,0 +1,26 @@
+appId: ${APP_ID}
+---
+- extendedWaitUntil: { visible: "You.are.ready", timeout: 60000 }
+- takeScreenshot: 10-ready
+# The camera view for scanning, then the typed code.
+- tapOn: "Scan to join"
+- tapOn: { text: "Allow the camera", optional: true }
+- tapOn: { text: "While using the app", optional: true }
+- extendedWaitUntil: { visible: "Point at the code.*", timeout: 20000 }
+- takeScreenshot: 11-scan
+- tapOn: "Type the code"
+- tapOn: "Event code"
+- inputText: ${EVENT_CODE}
+- takeScreenshot: 12-code-keyboard
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Join.the.room", timeout: 20000 }
+- tapOn: "Open\\..*"
+- scrollUntilVisible: { element: "Show my photo\\..*" }
+- tapOn: "Show my photo\\..*"
+- waitForAnimationToEnd
+- takeScreenshot: 13-join
+- tapOn: "Join"
+- extendedWaitUntil: { visible: "Leave", timeout: 30000 }
+- extendedWaitUntil: { visible: "Vik, .*", timeout: 40000 }
+- waitForAnimationToEnd
+- takeScreenshot: 14-room

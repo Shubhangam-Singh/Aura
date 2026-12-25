@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -25,6 +25,7 @@ export function Compose() {
   const urls = useMediaUrls([main?.path]);
   const [category, setCategory] = useState<string | null>(null);
   const [choice, setChoice] = useState<number | null>(null);
+  const unsure = useRef(false);
   const [closed, setClosed] = useState(false);
   const [sentDone, setSentDone] = useState(false);
   const { busy, error, run } = useAction();
@@ -37,7 +38,12 @@ export function Compose() {
 
   const send = () =>
     void run(async () => {
-      const result = await api.sendCompliment(id, choice!);
+      const answer = await api.sendCompliment(id, choice!).catch((e: unknown) => {
+        unsure.current = true;
+        throw e;
+      });
+      // The first try did arrive, only its answer was lost.
+      const result = !answer.ok && answer.error === 'already_sent' && unsure.current ? { ok: true as const, matched: false, match_id: null } : answer;
       void refresh('allowance');
       if (!result.ok) {
         // The same words whatever the reason: left, Quiet, blocked or removed must not be told apart.

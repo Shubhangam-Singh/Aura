@@ -1,0 +1,8 @@
+appId: ${APP_ID}
+---
+- tapOn: "Me"
+- takeScreenshot: 23-me
+- scrollUntilVisible: { element: "Delete account" }
+- tapOn: "Delete account"
+- tapOn: "Delete everything"
+- extendedWaitUntil: { visible: "Get started", timeout: 40000 }

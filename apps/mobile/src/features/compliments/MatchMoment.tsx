@@ -39,7 +39,7 @@ export function MatchMoment() {
   const circle = { width: size, height: size, borderRadius: size / 2 };
 
   return (
-    <Pressable onPress={go} accessibilityRole="button" accessibilityLabel={`${other ? `You matched with ${other.first_name}` : 'You matched'}. Open the chat.`} style={styles.root}>
+    <Pressable onPress={go} accessibilityRole="button" accessibilityLabel={`${other ? `You and ${other.first_name}` : 'It’s mutual'}. You both said yes to a chat. Open it.`} style={styles.root}>
       <View style={{ width: size, height: size, isolation: 'isolate' }}>
         <Animated.View style={[StyleSheet.absoluteFill, mine]}>
           <Aura tags={me.data?.vibe_tags ?? []} seed={me.data?.id ?? 'me'} light style={circle} />

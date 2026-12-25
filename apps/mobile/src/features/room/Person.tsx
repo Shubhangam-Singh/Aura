@@ -13,7 +13,7 @@ export function Person() {
   useNoScreenshots();
   const focused = useIsFocused();
   const session = useSession();
-  const room = useRoom(session.data?.event_id);
+  const room = useRoom(session.data?.event_id, focused);
   const sent = useSent();
   const matches = useMatches();
   const member = room.data?.find((m) => m.user_id === id);
@@ -83,7 +83,7 @@ export function Person() {
 }
 
 const styles = StyleSheet.create({
-  top: { paddingHorizontal: gutter },
+  top: { paddingHorizontal: gutter, paddingTop: space.md },
   picture: { flex: 1, marginHorizontal: gutter, marginBottom: space.sm, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end' },
   words: { padding: space.lg, paddingTop: 72, gap: space.md },
   sent: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg },

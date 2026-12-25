@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+---
+- tapOn: "Block, report and more for Vik"
+- tapOn: "Report Vik"
+- extendedWaitUntil: { visible: "Harassment", timeout: 20000 }
+- tapOn: "Harassment"
+- takeScreenshot: 21-report
+- tapOn: "Send report"
+- extendedWaitUntil: { visible: "Report.received", timeout: 20000 }
+- tapOn: "Done"
+- extendedWaitUntil: { visible: "Leave", timeout: 20000 }
+- assertNotVisible: "Vik, .*"
+- tapOn: "Leave"
+- extendedWaitUntil: { visible: "You.are.ready", timeout: 20000 }
+- takeScreenshot: 22-left

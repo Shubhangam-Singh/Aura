@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { Animated as RNAnimated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DemoLabel } from '../demo/DemoLabel';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { T } from './Text';
@@ -31,7 +32,7 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
 
   if (!visible) return null;
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal accessibilityLabel={title} aria-label={title} transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.shade} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
       <RNAnimated.View accessibilityViewIsModal
@@ -46,6 +47,8 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
         <ScrollView contentContainerStyle={{ gap: space.md }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </RNAnimated.View>
       </View>
+      {/* A sheet is a window of its own on a phone, above the label of the screen. */}
+      <DemoLabel />
     </Modal>
   );
 }

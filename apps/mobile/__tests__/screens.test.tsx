@@ -82,7 +82,7 @@ test('inbox: when only the compliments fail, the chats are still there', async (
 test('home: not in a room offers scan and code entry', async () => {
   await show(<Home />, member());
   expect(await screen.findByRole('button', { name: 'Scan to join' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Type the code instead' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Type the code' })).toBeTruthy();
 });
 
 test('room: a small room says it is filling up, and Leave works at once', async () => {
@@ -281,7 +281,7 @@ test('safety centre: emergency opens the dialler, and nothing is dialled by itse
   await show(<Safety />, member());
   expect(await screen.findByText('You have not blocked anyone.')).toBeTruthy();
   expect(open).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByRole('button', { name: 'Call emergency (112)' }));
+  await fireEvent.press(screen.getByRole('button', { name: /^Call 112, emergency/ }));
   expect(open).toHaveBeenCalledWith('tel:112');
 });
 
@@ -441,7 +441,7 @@ test('sign in: six digits are enough, and a code already sent can still be used'
   await fireEvent.changeText(screen.getByLabelText('Email'), 'a@college.test');
   await fireEvent.press(screen.getByRole('button', { name: 'Send me a code' }));
   await screen.findByText('Check your email');
-  await fireEvent.press(screen.getByRole('link', { name: 'Use another email' }));
+  await fireEvent.press(screen.getByRole('link', { name: 'Change the email address' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'I already have a code' }));
   await fireEvent.changeText(await screen.findByLabelText('Code'), '12345');
   expect(verify).not.toHaveBeenCalled();

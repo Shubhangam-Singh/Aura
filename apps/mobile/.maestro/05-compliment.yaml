@@ -1,0 +1,14 @@
+appId: ${APP_ID}
+---
+- tapOn: "Vik, .*"
+- extendedWaitUntil: { visible: "Compliment Vik", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 15-profile
+- tapOn: "Compliment Vik"
+- extendedWaitUntil: { visible: "That outfit is a whole mood\\.", timeout: 20000 }
+- tapOn: "That outfit is a whole mood\\."
+- takeScreenshot: 16-compliment
+- tapOn: "Send"
+- extendedWaitUntil: { visible: "You said.*", timeout: 20000 }
+- back
+- extendedWaitUntil: { visible: "Vik, .*Compliment sent.*", timeout: 20000 }

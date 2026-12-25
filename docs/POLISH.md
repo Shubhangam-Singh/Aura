@@ -73,3 +73,50 @@ check too (`capture.mjs`, `edit-left`).
 
 Round 3: 2 important, 5 minor, no critical, all fixed: a failed decision no longer moves the moderator's queue on, and while
 Join has no answer Home says that it is checking. Requests now give up after 20 seconds instead of hanging.
+
+## Section 6: end to end, break it, performance, accessibility
+`pnpm e2e 3` runs every journey three times, in a real browser against the real local server. No retries anywhere.
+
+| # | Journey | Status |
+|---|---|---|
+| 1 | New person, closed halfway, approval by itself on screen, join | done |
+| 2 | Two people: compliment, accept, chat both ways, new message arrives by itself | done |
+| 3 | Both at the same moment: one match | done |
+| 4 | Pass, expire, no answer: identical to the sender. Block: identical to someone who left. Sent list, matches, a second try, profile, room and Inbox are compared | done |
+| 5 | Quiet and Aura only: the server's own answers, and guessed photo addresses | done |
+| 6 | Time runs out and the event ends while the room is open; the old code fails; second event | done |
+| 7 | Block and unmatch while the others have the chat open: both read the same words. Report, and a suspension arrives by itself | done |
+| 8 | Selfie rejected and redone, main photo changed in a room | done |
+| 9 | Suspended, banned, restored; same account on two devices | done |
+| 10 | Airplane mode while joining, complimenting, chatting and browsing; an answer that never comes, for Join and for a compliment | done |
+| 11 | Delete from the app and from the web, sign up again after both | done |
+| 12 | Host screen and moderator panel from creating an event to ending it | done (`apps/web/e2e/web-admin.mjs`) |
+
+A journey fails on anything a page prints and on any server error. Break it (`13-break-it.test.mjs`): 22 addresses opened signed
+out, waiting, suspended and in a room; every main button tapped twice (Join, Continue, Compliment, Say hi, Send, Report, Save,
+Leave); going back during Join, Send, Report, Save and Delete; emoji, Hindi, Tamil, markup, 700 letters, only spaces; clocks two
+hours fast and three slow in other time zones; keyboard only. **Not covered:** going back during a photo upload.
+
+Bugs this found and fixed: a quick second tap on another button was swallowed, "Report undefined" from a link without a person,
+a no-break space put into people's own messages, a hanging Join, and an R typed into the reject reason by the shortcut itself.
+
+Performance, 300 people, processor slowed 4 times, demo release build in Chromium (`apps/mobile/e2e/perf.mjs`):
+
+| | Before | After |
+|---|---|---|
+| Frames per second while flinging | 47.5 | 56 |
+| Longest hitch | 167 ms | 117 ms |
+| Memory before and after the scroll | 13.3 to 15.9 MB | 12.9 to 14.8 MB |
+| Cards that exist at once | 36 of 300 | 36 of 300 |
+
+A real phone is **not measured**. Off screen: a room that is not in front asks for nothing (measured by the reviewer: 0 requests in
+22 seconds), a chat follows the same rule, and the turning aura stops (0 changes to the page in 4 seconds).
+
+Accessibility: axe finds nothing on 17 website screens at 1280 px, sign-in and authenticator included, nor in 97 app states at 390
+and 320 px (contrast included). For the app five rules are off, with the reasons in `capture.mjs`: three about headings and
+landmarks of web pages, one about names that add punctuation to the visible words, one about scrolling with Tab.
+Words over pictures measure 9:1 or more. By hand: a sheet keeps the focus, Escape closes it, and focus goes back.
+TalkBack is **not run** (needs a phone).
+
+Review: design found nothing critical or important, 12 minor (11 done). Bug and safety found no app bug that exposes, strands or
+loses anything, but seven claims here that the tests did not prove. The tests now prove them, or the claim is narrower.

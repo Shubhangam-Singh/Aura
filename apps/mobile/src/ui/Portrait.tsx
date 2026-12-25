@@ -36,6 +36,7 @@ export function Portrait({
         <View style={StyleSheet.absoluteFill}><DemoFace n={Number(url.slice(DEMO_FACE.length))} /></View>
       ) : url && path ? (
         <Image
+          accessibilityLabel={`Photo of ${name}`}
           // The cache key is the file, not the signed link, so a new link does not refetch.
           source={{ uri: url, cacheKey: path }}
           style={StyleSheet.absoluteFill}

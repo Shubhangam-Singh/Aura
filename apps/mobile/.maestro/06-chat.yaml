@@ -1,0 +1,22 @@
+# Vik has said hi in the meantime.
+appId: ${APP_ID}
+---
+- tapOn: "Inbox.*"
+- extendedWaitUntil: { visible: "Chat with Vik.*", timeout: 40000 }
+- takeScreenshot: 17-inbox
+- tapOn: "Chat with Vik.*"
+- tapOn: "Message"
+- inputText: "Hello from Maestro"
+- takeScreenshot: 18-chat-keyboard
+- tapOn: "Send"
+- extendedWaitUntil: { visible: ".*Hello from Maestro.*", timeout: 20000 }
+- extendedWaitUntil: { visible: ".*Hello back.*", timeout: 40000 }
+- hideKeyboard
+- takeScreenshot: 19-chat
+# A sheet closes with the phone's Back button, and the chat stays.
+- tapOn: "Block, report and more for Vik"
+- assertVisible: "Block Vik"
+- takeScreenshot: 20-sheet
+- back
+- assertNotVisible: "Block Vik"
+- assertVisible: "Message"

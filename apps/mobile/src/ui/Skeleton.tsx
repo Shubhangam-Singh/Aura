@@ -22,6 +22,9 @@ const Wait = ({ label, children, style }: { label: string; children: React.React
 
 export const GridSkeleton = () => (
   <Wait label="Finding people" style={styles.grid}>
+    <View style={{ flexDirection: 'row', gap: space.sm, marginBottom: space.xs }}>
+      {[92, 74, 80].map((w) => <Bone key={w} style={{ width: w, height: 48, borderRadius: radius.pill }} />)}
+    </View>
     {[0, 1].map((row) => (
       <View key={row} style={styles.pair}>
     {[0, 1].map((i) => (
@@ -35,6 +38,15 @@ export const GridSkeleton = () => (
     ))}
       </View>
     ))}
+  </Wait>
+);
+
+/** Before it is known whether they are in a room: the portrait and card of Home. */
+export const HomeSkeleton = () => (
+  <Wait label="Opening" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl, paddingBottom: 116 }}>
+    <Bone style={{ width: 192, height: 192, borderRadius: 96 }} />
+    <Bone style={{ width: 150, height: 26 }} />
+    <Bone style={{ alignSelf: 'stretch', height: 104, borderRadius: radius.md }} />
   </Wait>
 );
 

@@ -68,7 +68,7 @@ export function Report() {
   const urgent = reason && URGENT.includes(reason) ? (
           <View style={styles.urgent} accessibilityLiveRegion="polite">
             <Icon name="shield" tint={color.seaglass} />
-            <T variant="small" tone="bone" style={{ flex: 1 }}>This goes to the front of the queue. In danger now? Call 112 or find event staff first.</T>
+            <T variant="small" tone="bone" style={{ flex: 1 }}>In danger now? Call 112 or find event staff. We read this one first.</T>
           </View>
         
   ) : null;

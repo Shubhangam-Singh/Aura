@@ -3,6 +3,7 @@ import { emailSchema } from '@aura/shared';
 import { useApi, useEmailDomain } from '../../lib/context';
 import { Button, CodeInput, Field, MainAction, Screen, space, T } from '../../ui';
 import { View } from 'react-native';
+import { DemoHint } from '../../demo/DemoHint';
 import { Header } from '../common/Header';
 import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
@@ -55,9 +56,10 @@ export function SignIn() {
           <T tone="muted">We sent a 6-digit code to</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md }}>
             <T variant="strong" style={{ flexShrink: 1 }}>{sentTo}</T>
-            <TextLink title="Change" label="Use another email" onPress={leave} />
+            <TextLink title="Change" label="Change the email address" onPress={leave} />
           </View>
         </View>
+        <DemoHint about="code" />
         <CodeInput value={code} bad={!!error} onChange={(digits) => {
           setCode(digits);
           setError(null);
@@ -88,6 +90,7 @@ export function SignIn() {
         <T variant="title">What’s your email?</T>
         <T tone="muted">{`Use your college email${domain ? `, ending in @${domain}` : ''}. We’ll send a code, so there’s no password.`}</T>
       </View>
+      <DemoHint about="email" />
       <Field label="Email" hideLabel bad={!!error} value={email} onChangeText={(v) => { setEmail(v); setError(null); }} autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus returnKeyType="send"
         placeholder={domain ? `you@${domain}` : undefined} onSubmitEditing={() => !missing && void send(parsed.data!)} />
