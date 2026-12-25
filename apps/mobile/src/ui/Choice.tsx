@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { IconName } from '@aura/shared';
+import { Icon } from './Icon';
 import { T } from './Text';
 import { color, radius, space, touch } from './theme';
 
@@ -6,6 +8,7 @@ import { color, radius, space, touch } from './theme';
 export function Choice({
   label,
   detail,
+  icon,
   selected,
   multiple,
   disabled,
@@ -13,6 +16,7 @@ export function Choice({
 }: {
   label: string;
   detail?: string;
+  icon?: IconName;
   selected: boolean;
   multiple?: boolean;
   disabled?: boolean;
@@ -22,34 +26,37 @@ export function Choice({
     <Pressable
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
       accessibilityState={{ checked: selected, disabled: !!disabled }}
+      aria-checked={selected} // the browser reads this one
       disabled={disabled}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
       onPress={onPress}
       style={[styles.row, selected && styles.on]}
     >
+      {icon ? <Icon name={icon} tint={selected ? color.marigold : color.muted} /> : null}
       <View style={{ flex: 1 }}>
         <T variant="strong">{label}</T>
         {detail ? <T variant="small">{detail}</T> : null}
       </View>
       <View style={[styles.mark, !multiple && { borderRadius: radius.pill }, selected && styles.markOn]}>
-        {selected ? <T variant="strong" tone="ink">✓</T> : null}
+        {selected ? <Icon name="check" size={18} tint={color.ink} /> : null}
       </View>
     </Pressable>
   );
 }
 
-export function Chip({ label, selected, onPress, dot }: { label: string; selected?: boolean; onPress?: () => void; dot?: string }) {
+export function Chip({ label, selected, onPress, dot, disabled }: { label: string; selected?: boolean; onPress?: () => void; dot?: string; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityState={onPress ? { selected: !!selected } : undefined}
+      accessibilityState={onPress ? { selected: !!selected, disabled: !!disabled } : undefined}
+      aria-pressed={onPress ? !!selected : undefined}
       accessibilityLabel={label}
-      disabled={!onPress}
+      disabled={!onPress || disabled}
       onPress={onPress}
-      style={[styles.chip, onPress && { minHeight: touch }, selected && styles.on]}
+      style={[styles.chip, onPress && { minHeight: touch }, selected && styles.on, disabled && { opacity: 0.45 }]}
     >
-      {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
-      <T variant="small" tone="bone">{selected ? `✓ ${label}` : label}</T>
+      {selected ? <Icon name="check" size={14} tint={dot ?? color.marigold} /> : dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
+      <T variant="small" tone="bone">{label}</T>
     </Pressable>
   );
 }
@@ -72,7 +79,7 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: radius.sm,
     borderWidth: 2,
-    borderColor: color.muted,
+    borderColor: color.edge,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -88,5 +95,5 @@ const styles = StyleSheet.create({
     borderColor: color.line,
     backgroundColor: color.surface,
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot: { width: 14, height: 14, borderRadius: 7, transform: [{ scale: 0.6 }] },
 });

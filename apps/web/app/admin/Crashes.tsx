@@ -1,27 +1,24 @@
 'use client';
 import { rpc } from '../../lib/supabase';
+import { Empty, Loading, Problem } from '../../lib/ui';
 import { useLoad } from '../../lib/useLoad';
 
 type Crash = { created_at: string; platform: string; version: string; name: string; place: string };
 
 export function Crashes() {
   const list = useLoad(() => rpc<Crash[]>('admin_crashes'));
-  if (list.error) return <p role="alert" className="error">{list.error}</p>;
-  if (!list.data) return <p>Loading…</p>;
-  if (!list.data.length) return <p>No crashes reported in the last 30 days.</p>;
+  if (list.error) return <Problem>{list.error}</Problem>;
+  if (!list.data) return <Loading />;
+  if (!list.data.length) return <Empty icon="check" title="No crashes in the last 30 days" />;
   return (
-    <table>
-      <thead><tr><th>When</th><th>Device</th><th>Error</th><th>Where</th></tr></thead>
-      <tbody>
-        {list.data.map((c, i) => (
-          <tr key={i}>
-            <td>{new Date(c.created_at).toLocaleString()}</td>
-            <td>{c.platform} {c.version}</td>
-            <td>{c.name}</td>
-            <td><pre>{c.place}</pre></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      {list.data.map((c, i) => (
+        <div key={i} className="card">
+          <p className="muted small">{new Date(c.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {c.platform} {c.version}</p>
+          <p><strong>{c.name}</strong></p>
+          <pre>{c.place}</pre>
+        </div>
+      ))}
+    </>
   );
 }

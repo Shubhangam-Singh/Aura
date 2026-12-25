@@ -6,6 +6,8 @@ import { IDENTITY, joinLink, spacedCode } from '@aura/shared';
 import { codeExpiresAt } from '../../../lib/logic';
 import { SignedIn } from '../../../lib/SignIn';
 import { rpc } from '../../../lib/supabase';
+import { FeedbackProvider, useFeedback } from '../../../lib/feedback';
+import { Icon, Loading, Problem } from '../../../lib/ui';
 import { useWakeLock } from '../../../lib/useWakeLock';
 
 type Screen = {
@@ -21,7 +23,9 @@ type Screen = {
 export default function HostScreen({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return (
-    <SignedIn>{() => <Code eventId={id} />}</SignedIn>
+    <FeedbackProvider>
+      <SignedIn>{() => <Code eventId={id} />}</SignedIn>
+    </FeedbackProvider>
   );
 }
 
@@ -62,9 +66,9 @@ function Code({ eventId }: { eventId: string }) {
   }, [refresh]);
 
   useWakeLock();
+  const { ask } = useFeedback();
 
   async function newPoster() {
-    if (!window.confirm('Old posters will stop working. Continue?')) return;
     try {
       const res = await rpc<{ code: string }>('host_new_poster_code', { p_event_id: eventId });
       await show(res.code, Number.MAX_SAFE_INTEGER);
@@ -75,42 +79,51 @@ function Code({ eventId }: { eventId: string }) {
 
   if (!screen) {
     return (
-      <div className="host">
-        {error ? <p role="alert" className="error">{error}</p> : <p>Loading…</p>}
-        <Link href="/host">Back</Link>
-      </div>
+      <main className="narrow">
+        {error ? <Problem>{error}</Problem> : <Loading>Getting the code…</Loading>}
+        <p><Link href="/host">Back to your events</Link></p>
+      </main>
     );
   }
   const poster = screen.join_mode === 'poster';
   // Never leave an expired code on screen.
   const live = shown && now < shown.expiresAt;
+  const open = screen.status === 'live';
+  const askPoster = () => ask({ title: 'Make a new poster code?', body: 'Posters you have already printed will stop working.', action: 'Make a new code', run: () => void newPoster() });
 
   return (
-    <div className="host">
-      <h1>{screen.name}</h1>
-      <p className="muted">{screen.venue_label}</p>
-      {error && <p role="alert" className="error">Connection lost. {error}</p>}
-      {screen.status !== 'live' && !(poster && live) ? (
-        <h2>{screen.status === 'ended' ? 'This event has ended.' : 'This event is not live yet.'}</h2>
+    <main className="host" style={{ maxWidth: 'none' }}>
+      {!open && !(poster && live) ? (
+        <div className="waiting"><Icon name="clock" size={56} tint="var(--marigold)" /><h2>{screen.status === 'ended' ? 'This event has ended' : 'This event is not live yet'}</h2></div>
       ) : live ? (
-        <>
-          <div className="qr">
-            <img src={shown.image} alt="QR code to join the event" />
-          </div>
-          <p className="code">{spacedCode(shown.code)}</p>
-          <p>Scan in the {IDENTITY.name} app, or type the code.</p>
-        </>
+        <div className="qr"><img src={shown.image} alt="QR code to join the event" /></div>
       ) : poster ? (
-        <p>Make a poster code to print. It is shown only once.</p>
+        <div className="waiting"><Icon name="scan" size={56} tint="var(--marigold)" /><h2>No poster code on screen</h2><p className="muted">A code is shown only once, so print it right away.</p></div>
       ) : (
-        <h2 role="alert">Waiting for a new code…</h2>
+        <div className="waiting" role="alert"><Icon name="refresh" size={56} tint="var(--marigold)" /><h2>Waiting for a new code…</h2></div>
       )}
-      <p>{screen.count} in the room</p>
-      <div className="row noprint">
-        {poster && <button onClick={() => void newPoster()}>New poster code</button>}
-        {poster && live && <button className="secondary" onClick={() => window.print()}>Print</button>}
-        <Link href="/host">Back</Link>
+      <div className="side">
+        <div>
+          <h1>{screen.name}</h1>
+          <p className="how muted">{screen.venue_label}</p>
+        </div>
+        {live && (open || poster) && (
+          <>
+            <p className="how">Scan in the {IDENTITY.name} app, or type:</p>
+            <p className="code">{spacedCode(shown.code)}</p>
+          </>
+        )}
+        <p className={`count noprint ${error ? 'muted' : ''}`}>{screen.count} in the room{error ? ', last we knew' : ''}</p>
+        <p className={`state noprint ${error ? 'error' : 'ok'}`} role={error ? 'alert' : undefined}>
+          <Icon name={error ? 'offline' : 'check'} size={26} />
+          {error ? 'Connection lost. Trying again…' : 'Connected'}
+        </p>
+        <div className="row noprint">
+          {poster && <button className="small" onClick={askPoster}>New poster code</button>}
+          {poster && live && <button className="secondary small" onClick={() => window.print()}>Print</button>}
+          <Link className="button secondary small" href="/host">Your events</Link>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

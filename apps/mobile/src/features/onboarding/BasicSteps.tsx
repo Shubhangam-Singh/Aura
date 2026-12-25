@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
-import { router } from 'expo-router';
+import { useWindowDimensions, View } from 'react-native';
+import { open } from '../../lib/open';
 import { ageOn, LEGAL_DOCS, nameSchema, parseBirthDate, TERMS_VERSION } from '@aura/shared';
 import type { Result } from '../../lib/api';
 import { useApi } from '../../lib/context';
-import { Aura, Button, color, Field, Icon, MainAction, radius, Sheet, space, T } from '../../ui';
+import { Aura, AuraFade, Button, Field, MainAction, Sheet, space, T } from '../../ui';
 import type { InputRef } from '../../ui/Field';
+import { Bullets } from '../common/Bullets';
 import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
 import { GenderPicker, IntentPicker, TagPicker } from './pickers';
@@ -35,10 +36,7 @@ export function BirthDateStep({ me, draft, edit, saved }: StepProps) {
   if (me.has_birth_date) {
     return (
       <StepScreen title="When were you born?" action={<MainAction title="Continue" onPress={() => void saved()} />}>
-        <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg }}>
-          <Icon name="lock" tint={color.muted} />
-          <T style={{ flex: 1 }}>{`You are ${me.age}. This is saved and cannot be changed here.`}</T>
-        </View>
+        <Field label="Age" hideLabel value={`${me.age} years old`} editable={false} hint="This is saved and cannot be changed here. If it is wrong, write to support." />
       </StepScreen>
     );
   }
@@ -96,7 +94,7 @@ export function NameStep({ me, draft, edit, saved }: StepProps) {
         <MainAction title="Continue" missing={parsed.success ? null : 'Enter your first name.'} error={error} busy={busy}
           onPress={() => (locked ? void saved() : save(() => api.updateProfile({ first_name: parsed.data! })))} />
       }>
-      <Field label="First name" value={locked ? (me.first_name ?? '') : draft.name} editable={!locked} autoFocus={!draft.name}
+      <Field label="First name" hideLabel value={locked ? (me.first_name ?? '') : draft.name} editable={!locked} autoFocus={!draft.name}
         onChangeText={(name) => { setError(null); edit({ name }); }} autoComplete="given-name" maxLength={30} returnKeyType="done"
         hint={locked ? 'Locked, because it was sent with your selfie.' : undefined}
         onSubmitEditing={() => parsed.success && !locked && save(() => api.updateProfile({ first_name: parsed.data }))} />
@@ -127,13 +125,14 @@ export function TagsStep({ me, draft, edit, saved }: StepProps) {
         <MainAction title="Continue" missing={left > 0 ? `${draft.tags.length} of 3 picked. Pick ${left} more.` : null} error={error} busy={busy}
           onPress={() => save(() => api.updateProfile({ vibe_tags: draft.tags }))} />
       }>
-      <Aura tags={draft.tags} seed={me.id} style={{ width: 144, height: 144, borderRadius: 72, alignSelf: 'center' }} />
+      <AuraFade tags={draft.tags} seed={me.id} style={{ width: 144, height: 144, borderRadius: 72, alignSelf: 'center' }} />
       <TagPicker tags={draft.tags} onChange={(tags) => edit({ tags })} />
     </StepScreen>
   );
 }
 
 export function IntentStep({ me, draft, edit, saved }: StepProps) {
+  const size = useWindowDimensions().height < 700 ? 104 : 160;
   const api = useApi();
   const { busy, error, save } = useSave(saved);
   return (
@@ -143,7 +142,7 @@ export function IntentStep({ me, draft, edit, saved }: StepProps) {
           onPress={() => save(() => api.updateProfile({ intent: draft.intent! }))} />
       }>
       <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Aura tags={draft.tags} seed={me.id} style={{ width: 160, height: 160, borderRadius: 80 }} />
+        <Aura tags={draft.tags} seed={me.id} style={{ width: size, height: size, borderRadius: size / 2 }} />
       </View>
       <IntentPicker intent={draft.intent} onChange={(intent) => edit({ intent })} />
     </StepScreen>
@@ -164,20 +163,15 @@ export function TermsStep({ saved }: StepProps) {
           })}>
           <T variant="small" center>You also accept the documents below.</T>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.lg, marginTop: -space.sm }}>
-            <TextLink title="Terms" onPress={() => router.push('/legal/terms')} />
-            <TextLink title="Privacy Policy" onPress={() => router.push('/legal/privacy')} />
+            <TextLink title="Terms" onPress={() => open('/legal/terms')} />
+            <TextLink title="Privacy Policy" onPress={() => open('/legal/privacy')} />
           </View>
         </MainAction>
       }>
       {guidelines.sections.map((s) => (
         <View key={s.heading} style={{ gap: space.xs }}>
           <T variant="strong">{s.heading}</T>
-          {s.body.map((line) => s.body.length === 1 ? <T key={line} tone="muted">{line}</T> : (
-            <View key={line} style={{ flexDirection: 'row', gap: space.sm }}>
-              <T tone="muted" aria-hidden>•</T>
-              <T tone="muted" style={{ flex: 1 }}>{line}</T>
-            </View>
-          ))}
+          <Bullets lines={s.body} tone="muted" />
         </View>
       ))}
     </StepScreen>

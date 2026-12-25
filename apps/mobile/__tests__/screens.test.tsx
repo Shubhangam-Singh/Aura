@@ -5,15 +5,18 @@ import type { ReactElement } from 'react';
 import { BackHandler, Linking, Platform } from 'react-native';
 import { Safety } from '../src/features/safety/Safety';
 import { Onboarding } from '../src/features/onboarding/Onboarding';
+import { Edit } from '../src/features/settings/Edit';
+import { Me } from '../src/features/settings/Me';
 import { Account } from '../src/features/settings/Account';
 import { MESSAGE_PAGE, OfflineError, type Api } from '../src/lib/api';
 import { ApiProvider } from '../src/lib/context';
-import { demoApi, DEMO_CODE, readyMe } from '../src/lib/demoApi';
+import { demoApi, DEMO_CODE, readyMe } from '../src/demo/demoApi';
 import { newQueryClient } from '../src/lib/queries';
 import { SignIn } from '../src/features/auth/SignIn';
 import { Inbox } from '../src/features/compliments/Inbox';
 import { Chat } from '../src/features/chat/Chat';
 import { Home } from '../src/features/room/Home';
+import { Compose } from '../src/features/compliments/Compose';
 import { Join } from '../src/features/room/Join';
 import { Person } from '../src/features/room/Person';
 
@@ -22,6 +25,7 @@ const params = useLocalSearchParams as jest.Mock;
 let emailDomain = '';
 const clients: QueryClient[] = [];
 afterEach(() => {
+  onlineManager.setOnline(true);
   clients.splice(0).forEach((c) => c.clear());
   params.mockReturnValue({});
   jest.clearAllMocks();
@@ -54,8 +58,8 @@ test('sign in validates the email before sending anything', async () => {
 
 test('inbox: empty states', async () => {
   await show(<Inbox />, member());
-  expect(await screen.findByText('No compliments waiting.')).toBeTruthy();
-  expect(screen.getByText('No chats yet')).toBeTruthy();
+  expect(await screen.findByText('Quiet so far')).toBeTruthy();
+  expect(screen.getByText(/Compliments you receive land here/)).toBeTruthy();
 });
 
 test('inbox: offline says so and offers a retry', async () => {
@@ -63,14 +67,22 @@ test('inbox: offline says so and offers a retry', async () => {
     throw new OfflineError();
   };
   await show(<Inbox />, member({ inboxCompliments: offline, matches: offline }));
-  expect(await screen.findAllByText('No connection')).toHaveLength(2);
-  expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
+  expect(await screen.findByText('No connection')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
+test('inbox: when only the compliments fail, the chats are still there', async () => {
+  const api = member();
+  await matched(api);
+  await show(<Inbox />, { ...api, inboxCompliments: async () => { throw new OfflineError(); } });
+  expect(await screen.findByRole('button', { name: /Could not load your compliments/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Chat with/ })).toBeTruthy();
 });
 
 test('home: not in a room offers scan and code entry', async () => {
   await show(<Home />, member());
   expect(await screen.findByRole('button', { name: 'Scan to join' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Enter code instead' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Type the code instead' })).toBeTruthy();
 });
 
 test('room: a small room says it is filling up, and Leave works at once', async () => {
@@ -92,7 +104,7 @@ test('join: nothing is preselected the first time', async () => {
   expect(join.props.accessibilityState).toMatchObject({ disabled: true });
   for (const radio of screen.getAllByRole('radio')) expect(radio.props.accessibilityState).toMatchObject({ checked: false });
   await fireEvent.press(screen.getByRole('radio', { name: /^Quiet/ }));
-  await fireEvent.press(screen.getByRole('radio', { name: 'Show my photo' }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Show my photo/ }));
   expect(screen.getByText(/Only people you compliment can see you, until/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Join' }));
   await waitFor(() => expect(joinEvent).toHaveBeenCalledWith('t', 'quiet', 'photo'));
@@ -101,7 +113,8 @@ test('join: nothing is preselected the first time', async () => {
 test('join: a bad code explains itself', async () => {
   params.mockReturnValue({ code: 'ABCDEFGHJK' });
   await show(<Join />, member());
-  expect(await screen.findByText('That code did not work. Scan the screen again.')).toBeTruthy();
+  expect(await screen.findByText('That code did not work')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Scan again' })).toBeTruthy();
 });
 
 test('a person who left shows a clear message', async () => {
@@ -109,7 +122,7 @@ test('a person who left shows a clear message', async () => {
   const api = member();
   await api.joinEvent('t', 'open', 'photo');
   await show(<Person />, api);
-  expect(await screen.findByText('This person is no longer in the room.')).toBeTruthy();
+  expect(await screen.findByText('This person is not in the room any more.')).toBeTruthy();
 });
 
 test('block is two taps from a profile', async () => {
@@ -154,7 +167,7 @@ test('chat: a failed message can be retried with the same id', async () => {
 test('chat: an ended chat says so', async () => {
   params.mockReturnValue({ id: 'gone' });
   await show(<Chat />, member());
-  expect(await screen.findByText('This chat has ended.')).toBeTruthy();
+  expect(await screen.findByText('This chat has ended')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
   expect(router.back).toHaveBeenCalled();
 });
@@ -188,7 +201,7 @@ test('choosing Quiet and then Aura only stays Quiet', async () => {
     return real(v, p);
   };
   await show(<Home />, api);
-  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open · Change' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open. Change how you appear.' }));
   await fireEvent.press(screen.getByRole('radio', { name: /^Quiet/ }));
   await waitFor(() => expect(screen.getByRole('radio', { name: /^Aura only/ }).props.accessibilityState.disabled).toBe(false));
   await fireEvent.press(screen.getByRole('radio', { name: /^Aura only/ }));
@@ -205,7 +218,7 @@ test('with the phone offline a screen says so instead of spinning', async () => 
   client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });
   clients.push(client);
   await show(<Inbox />, member({ inboxCompliments: offline, matches: offline }), client);
-  expect(await screen.findAllByText('No connection')).toHaveLength(2);
+  expect(await screen.findByText('No connection')).toBeTruthy();
   onlineManager.setOnline(true);
 });
 
@@ -258,7 +271,8 @@ test('room: no promise of a notification that cannot be sent', async () => {
   await api.joinEvent('t', 'open', 'photo');
   await show(<Home />, api);
   await fireEvent.press(await screen.findByRole('button', { name: 'Tell me when more join' }));
-  expect(await screen.findByText(/Notifications are not available here/)).toBeTruthy();
+  expect(await screen.findByText('New people appear here by themselves.')).toBeTruthy();
+  expect(screen.queryByText(/let you know/)).toBeNull();
   expect(watch).not.toHaveBeenCalled();
 });
 
@@ -285,10 +299,10 @@ test('a switch to Quiet that fails does not claim to be Quiet', async () => {
     throw new OfflineError();
   };
   await show(<Home />, api);
-  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open · Change' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open. Change how you appear.' }));
   await fireEvent.press(screen.getByRole('radio', { name: /^Quiet/ }));
   await waitFor(() => expect(screen.getByRole('radio', { name: /^Open/ }).props.accessibilityState.checked).toBe(true));
-  expect(screen.getByRole('button', { name: 'You are Open · Change' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'You are Open. Change how you appear.' })).toBeTruthy();
 });
 
 test('chat: opening a chat marks it read once, not on every redraw', async () => {
@@ -457,4 +471,110 @@ test('a suspended person can still download their data', async () => {
   await show(<Account />, api);
   await fireEvent.press(await screen.findByRole('button', { name: 'Download my data' }));
   await waitFor(() => expect(exportData).toHaveBeenCalled());
+});
+
+test('edit: leaving with unsaved changes asks first, whichever way they leave', async () => {
+  const leave = (global as unknown as { mockLeave: { try: () => void; dispatch: jest.Mock } }).mockLeave;
+  const api = member();
+  const update = jest.spyOn(api, 'updateProfile');
+  await show(<Edit />, api);
+  expect((await screen.findByLabelText('First name')).props.editable).toBe(false);
+  expect(screen.getByText('Nothing to save yet.')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Bio'), 'New words');
+  await act(async () => leave.try());
+  expect(leave.dispatch).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  await act(async () => leave.try());
+  await fireEvent.press(screen.getByRole('button', { name: 'Leave without saving' }));
+  expect(leave.dispatch).toHaveBeenCalledWith('GO_BACK');
+  leave.dispatch.mockClear();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ bio: 'New words' })));
+  await screen.findByText('Nothing to save yet.');
+  await act(async () => leave.try());
+  expect(leave.dispatch).toHaveBeenCalled();
+});
+
+test('join: when only the answer is lost, the app still knows they are in the room', async () => {
+  params.mockReturnValue({ code: DEMO_CODE });
+  const api = member();
+  const real = api.joinEvent.bind(api);
+  api.joinEvent = async (...a) => { await real(...a); throw new OfflineError(); };
+  await show(<Join />, api);
+  await fireEvent.press(await screen.findByRole('radio', { name: /^Open/ }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Show my photo/ }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Join' }));
+  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/home'));
+});
+
+test('join: with no answer at all, Home does not claim that nobody can see them', async () => {
+  params.mockReturnValue({ code: DEMO_CODE });
+  const api = member();
+  const real = api.joinEvent.bind(api);
+  const session = api.mySession.bind(api);
+  let offline = false;
+  api.joinEvent = async (...a) => { await real(...a); offline = true; throw new OfflineError(); };
+  api.mySession = async () => { if (offline) throw new OfflineError(); return session(); };
+  // Home stays underneath, as it does in the app.
+  await show(<><Home /><Join /></>, api);
+  expect(await screen.findByText('You are ready')).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('radio', { name: /^Open/ }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Show my photo/ }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Join' }));
+  expect(await screen.findByText('Checking if you are in the room')).toBeTruthy();
+  expect(screen.getByText(/people there can already see you/)).toBeTruthy();
+  expect(screen.queryByText(/nobody can see you/)).toBeNull();
+});
+
+test('home: a room that ended by itself says so, leaving on purpose does not', async () => {
+  const api = member();
+  await api.joinEvent('t', 'open', 'photo');
+  const client = await show(<Home />, api);
+  await screen.findByRole('button', { name: 'Leave' });
+  await act(async () => { client.setQueryData(['session'], null); });
+  expect(await screen.findByText('Your time in Demo Fest is up')).toBeTruthy();
+  expect(screen.getByText(/no longer visible to anyone/)).toBeTruthy();
+  await act(async () => { client.setQueryData(['session'], await api.mySession()); });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Leave' }));
+  expect(await screen.findByText('You are ready')).toBeTruthy();
+});
+
+test('compliment: a refusal offers the way back, in words that give no reason', async () => {
+  params.mockReturnValue({ id: 'demo-1' });
+  const api = member({ sendCompliment: async () => ({ ok: false, error: 'unavailable' }) });
+  await api.joinEvent('t', 'open', 'photo');
+  await show(<Compose />, api);
+  await fireEvent.press(await screen.findByRole('radio', { name: 'That outfit is a whole mood.' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('You cannot send Kabir a compliment right now.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to the room' }));
+  expect(router.dismissTo).toHaveBeenCalledWith('/home');
+});
+
+test('chat: words that are not allowed go back into the box, and are not offered again', async () => {
+  const api = member();
+  params.mockReturnValue({ id: await matched(api) });
+  api.sendMessage = async () => ({ ok: false, error: 'not_allowed' });
+  await show(<Chat />, api);
+  await fireEvent.changeText(await screen.findByLabelText('Message'), 'bad words');
+  await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.queryByText(/Tap to try again/)).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Message'), 'already writing');
+  await fireEvent.press(await screen.findByRole('link', { name: 'Change it' }));
+  expect(screen.getByLabelText('Message').props.value).toBe('bad words\nalready writing');
+  expect(screen.queryByText(/Not sent/)).toBeNull();
+});
+
+test('me: one notification switch that shows what is really so', async () => {
+  await show(<Me />, member());
+  const button = await screen.findByRole('switch', { name: /Notifications/ });
+  expect(button.props.accessibilityState).toMatchObject({ checked: false, disabled: true });
+  expect(screen.getByText('Not available in this version of the app.')).toBeTruthy();
+});
+
+test('a profile opened without a connection does not claim the person left', async () => {
+  params.mockReturnValue({ id: 'demo-1' });
+  await show(<Person />, member({ mySession: async () => { throw new OfflineError(); } }));
+  expect(await screen.findByText('No connection')).toBeTruthy();
+  expect(screen.queryByText('No longer here')).toBeNull();
 });

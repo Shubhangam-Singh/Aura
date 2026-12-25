@@ -1,6 +1,15 @@
+import { chatRows } from '../src/features/chat/rows';
+import type { Line } from '../src/features/chat/outbox';
+import { nextThing } from '../src/features/room/Home';
+import { SCENARIOS, troubled } from '../src/demo/scenarios';
+import { OfflineError } from '../src/lib/api';
+import { router } from 'expo-router';
+import { open } from '../src/lib/open';
+import { dayName } from '../src/lib/format';
+import { tidy } from '../src/ui/Text';
 import { readConfig } from '../src/lib/config';
 import { chunked, type KeyValue } from '../src/lib/chunkedStorage';
-import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/lib/demoApi';
+import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/demo/demoApi';
 import { nextStep, stepAfter, stepBefore, stepShown } from '../src/features/onboarding/steps';
 import { coverSide, MATCH_OVERLAP, matchCircle } from '../src/ui/geometry';
 import { addPending, chatLines, markFailed, markSent, restoreOutbox, settle } from '../src/features/chat/outbox';
@@ -197,5 +206,75 @@ describe('going back in onboarding', () => {
     expect(stepShown('intent', 'terms')).toBe('intent');
     expect(stepShown('intent', null)).toBe('intent');
     expect(stepAfter('name')).toBe('preferences');
+  });
+});
+
+describe('last words', () => {
+  it('keeps two short ones together and leaves long ones free to wrap', () => {
+    expect(tidy('Compliment someone, with one kind line.')).toBe('Compliment someone, with one kind\u00A0line.');
+    expect(tidy('Two words')).toBe('Two words');
+    expect(tidy('Write to someone@averylongcollege.example today')).toBe('Write to someone@averylongcollege.example today');
+  });
+});
+
+describe('chat groups', () => {
+  const now = new Date(2026, 0, 2, 15, 0);
+  const line = (key: string, mine: boolean, minutesAgo: number): Line => ({ key, body: key, mine, status: 'sent', at: new Date(now.getTime() - minutesAgo * 60_000).toISOString() });
+  it('puts a day above, the time under the last of a group only, and splits after five minutes', () => {
+    const rows = chatRows([line('a', true, 60 * 24), line('b', false, 30), line('c', false, 28), line('d', false, 10), line('e', true, 9)], now);
+    expect(rows.map((r) => ('day' in r ? r.day : `${r.line.key}${r.first ? '^' : ''}${r.time ? '$' : ''}`))).toEqual(['Yesterday', 'a^$', 'Today', 'b^', 'c$', 'd^$', 'e^$']);
+  });
+  it('a message still being sent has no time, and belongs to today', () => {
+    const rows = chatRows([{ key: 'x', body: 'x', mine: true, status: 'sending' }], now);
+    expect(rows).toMatchObject([{ day: 'Today' }, { time: null }]);
+  });
+  it('names days by the calendar where the phone is', () => {
+    const at = (d: number, h: number) => new Date(2026, 0, d, h).toISOString();
+    const late = new Date(2026, 0, 10, 0, 30);
+    expect([at(10, 0), at(9, 23), at(2, 12)].map((x) => dayName(x, late))).toEqual(['Today', 'Yesterday', '2 Jan'].map((x, i) => (i === 2 ? new Date(at(2, 12)).toLocaleDateString([], { day: 'numeric', month: 'short' }) : x)));
+  });
+});
+
+describe('what home says next', () => {
+  const me = readyMe();
+  const photo = me.photos[0]!;
+  it.each([
+    ['approved', me, 'You are ready', '/scan'],
+    ['waiting', { ...me, verification_status: 'pending' as const }, 'We are checking your photos', undefined],
+    ['photo refused', { ...me, photos: [{ ...photo, status: 'rejected' as const }] }, 'Your main photo needs replacing', '/edit'],
+    ['selfie refused', { ...me, verification_status: 'rejected' as const, verification_note: 'Too dark ' }, 'Let’s try that selfie again', '/selfie'],
+    ['selfie needed', { ...me, verification_status: 'none' as const }, 'One selfie to go', '/selfie'],
+  ])('%s', (_name, person, title, to) => {
+    const card = nextThing(person);
+    expect(card.title).toBe(title);
+    expect(card.to).toBe(to);
+    // Either there is something to do, or it says what is being waited for.
+    expect(!!card.to || !!card.missing).toBe(true);
+  });
+});
+
+describe('the demo', () => {
+  it('opens every state it promises, with nothing from a real server', async () => {
+    for (const name of Object.keys(SCENARIOS)) {
+      const api = demoApi(SCENARIOS[name]);
+      if (await api.userId()) await api.me();
+      expect(JSON.stringify(await api.roomMembers('demo-event'))).not.toMatch(/https?:/);
+    }
+  });
+  it('can pretend to be offline, slow to answer, or refused', async () => {
+    const api = demoApi(SCENARIOS.room);
+    await expect(troubled(api, 'offline', null).matches()).rejects.toBeInstanceOf(OfflineError);
+    expect(await troubled(api, null, 'room_full').joinEvent('t', 'open', 'photo')).toEqual({ ok: false, error: 'room_full' });
+    expect(await troubled(api, null, 'verifyCode:wrong_email_code').sendCode('a@b.co')).toMatchObject({ ok: true });
+    await api.signOut();
+  });
+});
+
+describe('opening a screen', () => {
+  it('ignores the second half of a double tap, never a tap on something else', () => {
+    open('/person/1');
+    open('/person/1');
+    open('/compliment/1');
+    expect((router.push as jest.Mock).mock.calls.map(([to]) => to)).toEqual(['/person/1', '/compliment/1']);
   });
 });

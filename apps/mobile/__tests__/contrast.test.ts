@@ -20,3 +20,6 @@ it.each([color.bone, color.muted, color.danger, color.seaglass, color.marigold])
 it('button and bubble text is readable on marigold', () => {
   expect(ratio(color.ink, color.marigold)).toBeGreaterThanOrEqual(4.5);
 });
+it('the edge of anything you can use stands out from what is behind it', () => {
+  for (const bg of backgrounds) expect(ratio(color.edge, bg)).toBeGreaterThanOrEqual(3);
+});

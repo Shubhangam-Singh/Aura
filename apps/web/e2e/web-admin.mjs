@@ -50,14 +50,23 @@ const problems = [];
 let shots = 0;
 const shot = async (page, name) => {
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}/${String(++shots).padStart(2, '0')}-${name}.png` });
+  const base = `${OUT}/${String(++shots).padStart(2, '0')}-${name}`;
+  await page.screenshot({ path: `${base}.png`, fullPage: true });
+  // The same screen on a phone, checked for anything that sticks out sideways.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(200);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (wide > 1) problems.push(`${name}: ${wide}px too wide on a phone`);
+  await page.screenshot({ path: `${base}-phone.png`, fullPage: true });
+  await page.setViewportSize(size);
 };
 async function tab() {
-  const context = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
   page.on('pageerror', (e) => problems.push(e.message));
-  page.on('dialog', (d) => void d.accept());
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(m.text()) && problems.push(m.text()));
   return page;
 }
 
@@ -73,7 +82,7 @@ try {
   const admin = await tab();
   await admin.goto(`${WEB}/admin`);
   await webSignIn(admin, modEmail);
-  await admin.getByText('This account is not an admin.').waitFor();
+  await admin.getByText(/This account is not a moderator/).waitFor();
   await sql('insert into private.admins (user_id) values ($1)', [mod.id]);
   await admin.reload();
 
@@ -82,25 +91,40 @@ try {
   await admin.getByLabel('Authenticator code').fill(totp(secret));
   await admin.getByRole('button', { name: 'Continue' }).click();
 
+  await admin.getByText('No open reports').waitFor();
+  await shot(admin, 'reports-empty');
+  await admin.getByRole('tab', { name: /Selfie checks/ }).click();
   await admin.getByText(/1 of 2 waiting/).waitFor();
   await admin.getByAltText('Selfie', { exact: true }).waitFor();
   await admin.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
   await shot(admin, 'selfie-queue');
   await admin.keyboard.press('r');
   await admin.getByText('Write a reason first.').waitFor();
-  await admin.locator('h1').click();
-  const ready = () => admin.locator('button:not([disabled])', { hasText: 'Approve (A)' }).waitFor();
+  assert.equal(await admin.locator('#reason').inputValue(), '', 'the shortcut is not typed into the reason');
+  await admin.getByRole('heading', { name: 'Moderation' }).click();
+  const ready = () => admin.locator('button:not([disabled])', { hasText: 'Approve' }).waitFor();
   await ready();
+  // A decision that fails keeps the same person on screen, so trying again cannot approve somebody else.
+  await admin.route('**/rpc/admin_review_verification', (r) => r.abort(), { times: 1 });
+  const name = await admin.locator('.card h2').first().innerText();
   await admin.keyboard.press('a');
+  await admin.getByText(/That did not work/).waitFor();
+  assert.equal(await admin.locator('.card h2').first().innerText(), name);
+  // A key held down decides about one person only.
+  await admin.keyboard.down('a');
+  for (let i = 0; i < 8; i++) { await admin.waitForTimeout(100); await admin.keyboard.down('a'); }
+  await admin.keyboard.up('a');
   await admin.getByText(/1 of 1 waiting/).waitFor();
   await ready();
   await admin.keyboard.press('a');
-  await admin.getByText('Nothing waiting.').waitFor();
+  await admin.getByText('Nothing waiting').waitFor();
+  await admin.getByText(/: approved/).waitFor();
 
   await admin.getByRole('tab', { name: 'Events' }).click();
   await admin.getByRole('button', { name: 'New event' }).click();
   const eventName = `Web Night ${Date.now() % 100000}`;
-  await admin.getByLabel('Name').fill(eventName);
+  await admin.getByLabel('Name', { exact: true }).fill(eventName);
+  await shot(admin, 'event-form');
   await admin.getByLabel('Venue').fill('Open air theatre');
   const local = (ms) => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   await admin.getByLabel('Starts').fill(local(Date.now() - 600000));
@@ -108,10 +132,13 @@ try {
   assert.equal(await admin.getByLabel('Only this email domain').inputValue(), 'college.test', 'pilot domain prefilled');
   await admin.getByRole('button', { name: 'Save' }).click();
   const card = admin.locator('.card', { hasText: eventName });
+  await card.locator('summary').click();
   await card.waitFor();
   await card.getByLabel('Add a host by email').fill(asha.email);
   await card.getByRole('button', { name: 'Add host' }).click();
-  await card.getByText(`Hosts: ${asha.email}`).waitFor();
+  await card.getByRole('button', { name: `Remove host ${asha.email}` }).waitFor();
+  await card.getByRole('button', { name: 'Totals' }).click();
+  await card.getByText('People who joined').waitFor();
   await shot(admin, 'events');
   const [{ id: eventId }] = await sql('select id from public.events where name=$1', [eventName]);
 
@@ -140,21 +167,27 @@ try {
   assert.equal(preview2.ok, true);
   assert.equal((await rpc(asha, 'report_user', { p_reported_id: vik.id, p_reason: 'threats', p_details: 'Said something scary', p_block: false })).ok, true);
   await admin.getByRole('tab', { name: /Reports/ }).click();
-  await admin.getByRole('cell', { name: 'URGENT' }).waitFor();
+  await admin.getByText('URGENT').waitFor();
   await shot(admin, 'report-queue');
-  await admin.getByRole('button', { name: 'Review' }).click();
+  await admin.getByRole('button', { name: /^Review: Threats/ }).click();
   await admin.getByText('“Said something scary”').waitFor();
+  await admin.getByRole('button', { name: 'Suspend' }).click();
+  await admin.getByText('Write a reason first.').waitFor();
   await admin.getByLabel('Reason (needed for every action)').fill('Threat confirmed');
   await admin.getByRole('button', { name: 'Suspend' }).click();
+  await shot(admin, 'confirm-suspend');
+  assert.equal(await admin.evaluate(() => document.activeElement?.textContent), 'Cancel', 'the safe answer has the focus');
+  await admin.getByRole('dialog').getByRole('button', { name: 'Suspend' }).click();
+  await admin.getByText('Suspended: Vik').waitFor();
   await admin.getByRole('heading', { name: 'Vik · suspended' }).waitFor();
   await shot(admin, 'report-detail');
   await admin.getByLabel('What you decided').fill('Suspended');
   await admin.getByRole('button', { name: 'Mark reviewed' }).click();
-  await admin.getByText('No open reports.').waitFor();
+  await admin.getByText('No open reports').waitFor();
 
   // The suspended account can be found again.
   await admin.getByRole('tab', { name: 'People' }).click();
-  await admin.getByText(/Vik · suspended/).waitFor();
+  await admin.getByText(/Vik · suspended/).first().waitFor();
   await shot(admin, 'people');
 
   // Deleting an account from the web.
@@ -170,9 +203,16 @@ try {
   await bye.goto(`${WEB}/legal/privacy`);
   await bye.getByText(/DRAFT: needs review by a lawyer/).waitFor();
   await shot(bye, 'privacy');
+  await bye.goto(WEB);
+  await shot(bye, 'landing');
+  await bye.goto(`${WEB}/nothing-here`);
+  await shot(bye, 'not-found');
   console.log('ADMIN JOURNEY PASSED', shots, 'screenshots');
 } finally {
-  if (problems.length) console.log('PAGE PROBLEMS:\n' + [...new Set(problems)].join('\n'));
+  if (problems.length) {
+    console.log('PAGE PROBLEMS:\n' + [...new Set(problems)].join('\n'));
+    process.exitCode = 1;
+  }
   for (const [i, c] of browser.contexts().entries()) await c.pages()[0]?.screenshot({ path: `${OUT}/zz-last-${i}.png` }).catch(() => {});
   await browser.close();
   await db.end();

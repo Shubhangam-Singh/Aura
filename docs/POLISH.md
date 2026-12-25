@@ -30,3 +30,46 @@ Round 2 (bug and safety): 7 important, 11 minor, no critical. All 18 fixed; the 
 
 Round 3 (bug and safety): no critical, nothing that blocks a merge, one borderline and five minor. All fixed except one that
 needs a report left unread for 180 days (its evidence is then gone, and a hidden account must be restored from the People tab).
+
+## Section 3: visual foundation
+| Item | Status | Where |
+|---|---|---|
+| Icons (Lucide, ISC, generated once for app and web) | done | `scripts/make-icons.mjs`, `packages/shared/src/icons.ts` |
+| App identity: icon, adaptive, single colour, splash, notification, favicon | done | `scripts/make-app-icons.mjs`; looked at 48 px, round and single colour |
+| Header, rows, sections, toast, skeletons, field, send bar, sheet | done | `apps/mobile/src/ui` |
+| Rhythm: main button lowest on every screen, fade above it, no stranded last word | done | `MainAction`, `Screen`, `tidy` |
+| Motion 150 to 250 ms, haptics on join, send and match, reduced motion | done | `theme.ts`, `haptics.ts`; haptics **not run** on a phone |
+| Demo people drawn in code, every state opens from a link | done | `apps/mobile/src/demo` |
+
+## Sections 4 and 5: every screen, every state
+Looked at by hand at 390x844, 320x640, 430x932 and with text at 200% (390x844 and 320x640), 97 states each:
+`node apps/mobile/e2e/capture.mjs <folder> 390x844,320x640 "" 1`. It also fails on console problems and sideways overflow.
+
+| Screen | Status | States seen |
+|---|---|---|
+| Welcome, email, code | done | empty, wrong address, wrong code |
+| Birth date, name, preferences, photos, vibes, intent, selfie, terms | done | first use, locked, two photos, rejected selfie, picture taken, sent, menu |
+| Home | done | approved, waiting, photo refused, selfie refused, selfie needed, loading, offline |
+| Scan, join | done | wrong code, bad link, room full, Open, Quiet, Aura only. The camera view itself is **not run** (needs a phone) |
+| Room | done | many (300), few, one, empty, Quiet, long names, loading, time up, visibility sheet |
+| Profile | done | photo, aura only, long name, sent, matched, gone, offline, menu |
+| Compliment | done | chosen, limit reached, refused, sent |
+| Inbox | done | many, one, long names, empty, loading, offline, server error |
+| Match | done | filmed frame by frame |
+| Chat | done | grouped, top, typing, failed, ended, blocked, loading, menu |
+| Me, edit, safety centre, report | done | unsaved changes, delete, empty, offline, urgent, received |
+| Suspended, banned, under 18, legal, missing page | done | |
+| Website, host screen, moderator panel | done | 1280 px and phone, `apps/web/e2e/web-admin.mjs` |
+
+### Sections 3 to 5 review, round 1
+Two fresh agents. Bug and safety: 5 important, 9 minor. Design: 7 important, about 20 minor. No critical. All important ones are fixed
+with tests, among them: a held key approved several people, the confirm dialog had the dangerous button focused, a lost answer
+to Join left someone visible while the app said otherwise, and a room that ended by itself gave no explanation.
+Left as they are: hosts stay visible on event cards (few events in a pilot), and one line of vibes leaves a strip on some cards.
+
+Round 2: bug and safety 3 important, 7 minor; design 2 important, 9 minor. No critical. All important ones fixed. The worst was a
+fix from round 1 that never worked ("Leave without saving"): its unit test replaced the broken part, so there is now a browser
+check too (`capture.mjs`, `edit-left`).
+
+Round 3: 2 important, 5 minor, no critical, all fixed: a failed decision no longer moves the moderator's queue on, and while
+Join has no answer Home says that it is checking. Requests now give up after 20 seconds instead of hanging.

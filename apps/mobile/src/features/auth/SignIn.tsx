@@ -53,7 +53,7 @@ export function SignIn() {
         <View style={{ gap: space.xs }}>
           <T variant="title">Check your email</T>
           <T tone="muted">We sent a 6-digit code to</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md }}>
             <T variant="strong" style={{ flexShrink: 1 }}>{sentTo}</T>
             <TextLink title="Change" label="Use another email" onPress={leave} />
           </View>
@@ -88,7 +88,7 @@ export function SignIn() {
         <T variant="title">What’s your email?</T>
         <T tone="muted">{`Use your college email${domain ? `, ending in @${domain}` : ''}. We’ll send a code, so there’s no password.`}</T>
       </View>
-      <Field label="Email" value={email} onChangeText={(v) => { setEmail(v); setError(null); }} autoCapitalize="none" autoCorrect={false}
+      <Field label="Email" hideLabel bad={!!error} value={email} onChangeText={(v) => { setEmail(v); setError(null); }} autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus returnKeyType="send"
         placeholder={domain ? `you@${domain}` : undefined} onSubmitEditing={() => !missing && void send(parsed.data!)} />
       {reviewer ? (

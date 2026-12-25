@@ -1,29 +1,54 @@
-import { View } from 'react-native';
-import { router } from 'expo-router';
-import { IDENTITY, LEGAL_PAGES } from '@aura/shared';
-import { Aura, Button, Screen, space, T } from '../../ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { open } from '../../lib/open';
+import { IDENTITY, LEGAL_PAGES, type IconName } from '@aura/shared';
+import { Aura, color, Icon, MainAction, radius, Screen, space, T } from '../../ui';
+
+const HOW: { icon: IconName; title: string; body: string }[] = [
+  { icon: 'scan', title: 'Scan', body: 'the code at the event, and you are in the room.' },
+  { icon: 'aura', title: 'Compliment', body: 'someone, with one kind line.' },
+  { icon: 'inbox', title: 'Chat', body: 'if they say hi back.' },
+];
+const SHORT: Record<string, string> = { terms: 'Terms', privacy: 'Privacy', guidelines: 'Guidelines' };
 
 export function Welcome() {
   return (
     <Screen
       footer={
-        <>
-          <Button title="Get started" onPress={() => router.push('/sign-in')} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-            {LEGAL_PAGES.slice(0, 3).map((p) => (
-              <Button key={p.slug} title={p.title} kind="quiet" style={{ paddingHorizontal: space.md }}
-                onPress={() => router.push(`/legal/${p.slug}`)} />
+        <MainAction title="Get started" onPress={() => open('/sign-in')}>
+          <View style={styles.links}>
+            {LEGAL_PAGES.filter((p) => SHORT[p.slug]).map((p) => (
+              <Pressable key={p.slug} accessibilityRole="link" accessibilityLabel={p.title} onPress={() => open(`/legal/${p.slug}`)} style={styles.link}>
+                <T variant="small" style={{ textDecorationLine: 'underline' }}>{SHORT[p.slug]}</T>
+              </Pressable>
             ))}
           </View>
-        </>
+        </MainAction>
       }
     >
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.xl }}>
-        <Aura tags={['music', 'chai', 'sporty']} seed="welcome" style={{ width: 220, height: 220, borderRadius: 110 }} />
-        <T variant="title" center>{IDENTITY.name}</T>
-        <T center>See who is at tonight’s event and open to meeting, and send one kind compliment.</T>
-        <T variant="small" center>For people aged 18 and over.</T>
+      <View style={styles.top}>
+        <Aura tags={['music', 'dance', 'sporty']} seed="welcome" style={{ width: 132, height: 132, borderRadius: 66 }} />
+        <View style={{ gap: space.xs }}>
+          <T variant="title" center>{IDENTITY.name}</T>
+          <T center tone="muted">Meet someone at tonight’s event.</T>
+        </View>
       </View>
+      <View style={{ gap: space.lg }}>
+        {HOW.map((h) => (
+          <View key={h.title} style={styles.step}>
+            <View style={styles.icon}><Icon name={h.icon} tint={color.marigold} /></View>
+            <T style={{ flex: 1 }}><T variant="strong">{h.title}</T> {h.body}</T>
+          </View>
+        ))}
+      </View>
+      <T variant="small" center>You are only visible in a room you join, and only until it ends. For adults, 18 and over.</T>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  top: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, paddingVertical: space.sm },
+  step: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  icon: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md },
+  link: { minHeight: 48, minWidth: 48, paddingHorizontal: space.sm, justifyContent: 'center' },
+});

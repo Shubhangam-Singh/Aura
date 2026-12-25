@@ -1,6 +1,10 @@
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
+import { DemoFace } from '../demo/DemoFace';
 import { Aura } from './Aura';
+
+/** Only the demo hands out links like this: drawn people instead of photos. */
+export const DEMO_FACE = 'demo-face:';
 
 /** Photo over aura. With no photo (Aura only, or not loaded yet) the aura stands in. */
 export function Portrait({
@@ -28,7 +32,9 @@ export function Portrait({
       accessibilityLabel={path ? `Photo of ${name}` : `${name}'s aura`}
     >
       <Aura tags={tags} seed={seed} animated={animated} style={StyleSheet.absoluteFill} />
-      {url && path ? (
+      {path && url?.startsWith(DEMO_FACE) ? (
+        <View style={StyleSheet.absoluteFill}><DemoFace n={Number(url.slice(DEMO_FACE.length))} /></View>
+      ) : url && path ? (
         <Image
           // The cache key is the file, not the signed link, so a new link does not refetch.
           source={{ uri: url, cacheKey: path }}

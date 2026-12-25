@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import { POSES } from '@aura/shared';
 import type { Me } from '../../lib/api';
 import { useApi } from '../../lib/context';
+import { sentence } from '../../lib/format';
 import { prepareImage } from '../../lib/files';
 import { Aura, color, Empty, Icon, Loading, MainAction, radius, Sheet, space, T } from '../../ui';
 import { TextLink } from '../common/TextLink';
@@ -96,7 +97,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
           <Icon name="alert" tint={color.danger} />
           <View style={{ flex: 1 }}>
             <T variant="strong">Your last selfie was not approved</T>
-            {me.verification_note ? <T tone="muted">{me.verification_note}</T> : null}
+            {me.verification_note ? <T tone="muted">{sentence(me.verification_note)}</T> : null}
           </View>
         </View>
       ) : null}
@@ -137,7 +138,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
 
 const styles = StyleSheet.create({
   // Takes whatever height is left, so the pose, the whole frame and the button fit one small screen.
-  frame: { flex: 1, minHeight: 200, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.surface },
+  frame: { flex: 1, minHeight: 140, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.surface },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.lg },
   note: { flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg },
 });

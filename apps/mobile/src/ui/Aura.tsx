@@ -11,11 +11,14 @@ export function Aura({
   tags,
   seed,
   animated,
+  light,
   style,
 }: {
   tags: readonly string[];
   seed: string;
   animated?: boolean;
+  /** Only the colours, on nothing, for blending two together. */
+  light?: boolean;
   style?: ViewStyle;
 }) {
   const reduce = useReducedMotion();
@@ -41,7 +44,7 @@ export function Aura({
           </RadialGradient>
         ))}
       </Defs>
-      <Rect width="100" height="100" fill={color.surface} />
+      {light ? null : <Rect width="100" height="100" fill={color.surface} />}
       {auraBlobs(tags, seed).map((b, i) => (
         <Circle key={i} cx={b.x * 100} cy={b.y * 100} r={b.r * 80} fill={`url(#${uid}-${i})`} />
       ))}

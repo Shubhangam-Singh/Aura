@@ -3,20 +3,22 @@ import { useState } from 'react';
 import { IDENTITY } from '@aura/shared';
 import { SignedIn, signOut } from '../../lib/SignIn';
 import { supabase } from '../../lib/supabase';
+import { Brand, Icon, Problem } from '../../lib/ui';
 
 export default function DeleteAccount() {
   const [done, setDone] = useState(false);
   return (
-    <main>
+    <main className="narrow">
+      <Brand />
       <h1>Delete your account</h1>
-      <p>This removes your profile, photos, selfies, room history, compliments, chats and messages at once. It cannot be undone.
-        Report evidence may be kept for a limited time, as the Privacy Policy explains.</p>
+      <p>Your profile, photos, selfies, room history, compliments, chats and messages are removed at once. This cannot be undone.</p>
+      <p className="muted small">If you were reported, a copy of that report may be kept for a limited time. The Privacy Policy explains how.</p>
       {done ? (
-        <p className="ok" role="status">Your account and data have been deleted.</p>
+        <div className="notice ok" role="status"><Icon name="check" /><p>Your account and data have been deleted.</p></div>
       ) : (
         <SignedIn>{(session) => <Confirm email={session.user.email ?? ''} onDone={() => setDone(true)} />}</SignedIn>
       )}
-      <p className="muted">Cannot sign in? Write to {IDENTITY.supportEmail}.</p>
+      <p className="muted small">Cannot sign in? Write to <a href={`mailto:${IDENTITY.supportEmail}`}>{IDENTITY.supportEmail}</a>.</p>
     </main>
   );
 }
@@ -30,20 +32,20 @@ function Confirm({ email, onDone }: { email: string; onDone: () => void }) {
     setError('');
     const { data, error: failed } = await supabase().functions.invoke('delete-account', { body: {} });
     setBusy(false);
-    if (failed || !data?.ok) return setError('Could not delete the account. Try again, or email support.');
+    if (failed || !data?.ok) return setError('Your account was not deleted. Check your connection and try again, or email support.');
     await signOut();
     onDone();
   }
   return (
-    <div className="card narrow">
-      <p>Signed in as {email}.</p>
+    <div className="card">
+      <p>Signed in as <strong>{email}</strong>.</p>
       <label>
         Type DELETE to confirm
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="characters" autoComplete="off" />
       </label>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <Problem>{error}</Problem>}
       <div className="row">
-        <button className="danger" disabled={typed !== 'DELETE' || busy} onClick={() => void remove()}>Delete my account</button>
+        <button className="danger" disabled={typed.trim().toUpperCase() !== 'DELETE' || busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Delete my account'}</button>
         <button className="secondary" onClick={() => void signOut()}>Sign out</button>
       </div>
     </div>

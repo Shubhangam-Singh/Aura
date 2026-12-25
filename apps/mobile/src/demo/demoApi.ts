@@ -1,8 +1,8 @@
 // Made-up data with no server, for showing the app around and for screen tests.
 // Development builds only (see config.ts). Everyone here is invented.
 import { TERMS_VERSION, VIBE_TAGS } from '@aura/shared';
-import { MESSAGE_PAGE } from './api';
-import type { Api, Match, Me, Member, Message, Result, RoomSession, Template } from './api';
+import { MESSAGE_PAGE } from '../lib/api';
+import type { Api, Match, Me, Member, Message, Result, RoomSession, Template } from '../lib/api';
 
 export const DEMO_CODE = 'PARTYNGHT7';
 
@@ -16,13 +16,19 @@ const LINES: [string, string][] = [
   ['Hello', 'Chai after this set?'],
 ];
 
+const LONG_NAMES = ['Venkatanarasimharajuvaripeta', 'Anne-Marie Christabel Jo', 'Sri Lakshmi Priyadarshini', 'मेघनाप्रियदर्शिनी'];
+const REPLIES = ['Hey! Glad you said hi.', 'I am near the food stalls. You?', 'This next set is supposed to be good.', 'Ha, same here.'];
+
+/** About two thirds show a drawn portrait; the rest are there as Aura only. */
+const face = (i: number) => (i % 3 === 2 ? null : `demo/${i}`);
+
 const person = (name: string, i: number): Member => ({
   user_id: `demo-${i}`,
   first_name: name,
   age: 19 + (i % 5),
   vibe_tags: [0, 1, 2].map((k) => VIBE_TAGS[(i * 5 + k * 4) % VIBE_TAGS.length]!.id),
-  photo_path: null,
-  thumb_path: null,
+  photo_path: face(i),
+  thumb_path: face(i),
 });
 
 const ok = async <T extends object = object>(extra?: T) => ({ ok: true, ...(extra ?? {}) }) as Result<T>;
@@ -52,7 +58,7 @@ export function readyMe(): Me {
   return {
     ...emptyMe(),
     state: 'active',
-    first_name: 'You',
+    first_name: 'Asha',
     vibe_tags: ['music', 'chai', 'film'],
     intent: 'open',
     has_birth_date: true,
@@ -61,16 +67,39 @@ export function readyMe(): Me {
     show_me: ['man', 'woman', 'nonbinary'],
     terms_version: TERMS_VERSION,
     verification_status: 'approved',
-    photos: [{ id: 'p1', path: 'demo/me.jpg', position: 1, status: 'approved' }],
+    photos: [{ id: 'p1', path: 'demo/me', position: 1, status: 'approved' }],
   };
 }
 
-export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number } = {}): Api {
+export type DemoOptions = {
+  signedIn?: boolean;
+  me?: Me;
+  people?: number;
+  longNames?: boolean;
+  /** Start inside the room, with this many minutes left. */
+  inRoom?: number;
+  visibility?: RoomSession['visibility'];
+  /** Waiting compliments, chats, and compliments already sent this hour. */
+  compliments?: number;
+  chats?: number;
+  sent?: number;
+  /** Messages already in each chat. */
+  messages?: number;
+  history?: boolean;
+  /** People answer by themselves after a moment, so the demo feels like a real night. */
+  alive?: boolean;
+  /** Someone ends every chat after this many milliseconds. */
+  endChatsAfter?: number;
+  /** Everyone leaves the room after this many milliseconds. */
+  emptyAfter?: number;
+};
+
+export function demoApi(options: DemoOptions = {}): Api {
   let userId: string | null = options.signedIn ? 'me' : null;
   let me = options.me ?? emptyMe();
   let session: RoomSession | null = null;
   const members = Array.from({ length: options.people ?? NAMES.length }, (_, i) =>
-    person(NAMES[i % NAMES.length]!, i),
+    person((options.longNames ? LONG_NAMES : NAMES)[i % (options.longNames ? LONG_NAMES : NAMES).length]!, i),
   );
   const templates: Template[] = LINES.map(([category, text], i) => ({ id: i + 1, category, text }));
   const sent = new Map<string, { id: string; name: string; text: string; match: string | null }>();
@@ -94,7 +123,7 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       first_name: who.first_name,
       age: who.age,
       vibe_tags: who.vibe_tags,
-      photo_path: null,
+      photo_path: who.photo_path,
       compliment_text: text,
       compliment_from_me: fromMe,
       last_body: null,
@@ -109,6 +138,39 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
     const at = matches.findIndex((m) => m.other_id === userIdToDrop);
     if (at >= 0) matches.splice(at, 1);
   };
+
+  const later = (ms: number, work: () => void) => void (options.alive && setTimeout(() => { work(); changed(); }, ms));
+  const say = (matchId: string, sender: string, body: string, at = new Date()) =>
+    messages.get(matchId)?.push({ id: `${matchId}-${messages.get(matchId)!.length}`, client_id: `${matchId}-${messages.get(matchId)!.length}`, sender_id: sender, body, created_at: at.toISOString() });
+  const enter = (minutes: number, visibility: RoomSession['visibility'], photo_mode: RoomSession['photo_mode']) => {
+    session = {
+      event_id: 'demo-event', name: options.longNames ? 'Riviera Closing Night with the Whole Campus' : 'Demo Fest', venue_label: 'Main lawn',
+      expires_at: new Date(Date.now() + minutes * 60_000).toISOString(), visibility, photo_mode,
+    };
+  };
+
+  if (options.inRoom) enter(options.inRoom, options.visibility ?? 'open', 'photo');
+  for (let i = 0; i < (options.compliments ?? 0); i++) inbox.push({ id: `c-${i}`, from: members[i % members.length]!, text: LINES[(i + 2) % LINES.length]![1] });
+  for (let i = 0; i < (options.sent ?? 0); i++) {
+    const to = members[members.length - 1 - i]!;
+    sent.set(to.user_id, { id: `s-${to.user_id}`, name: to.first_name, text: LINES[i % LINES.length]![1], match: null });
+  }
+  for (let i = 0; i < (options.chats ?? 0); i++) {
+    const who = members[(i + 1) % members.length]!;
+    const id = match(who, LINES[i % LINES.length]![1], i % 2 === 0);
+    const count = options.messages ?? 0;
+    for (let k = 0; k < count; k++) {
+      // Spread over yesterday and today, so day headings and groups can be seen.
+      const at = new Date(Date.now() - (count - k) * (k < count / 2 ? 9 : 2) * 60_000 - (k < count / 2 ? 86400e3 : 0));
+      say(id, k % 5 < 2 ? 'me' : who.user_id, k % 7 === 3 ? 'I was at the front for the whole of the second set, right by the speakers. My ears are still ringing!' : REPLIES[k % REPLIES.length]!, at);
+    }
+    const m = matches.find((x) => x.match_id === id)!;
+    const last = messages.get(id)!.at(-1);
+    if (last) Object.assign(m, { last_body: last.body, last_at: last.created_at, last_from_me: last.sender_id === 'me', unread: last.sender_id !== 'me' && i < 2 });
+  }
+  if (options.history) blocked.set('demo-90', 'Someone else');
+  if (options.endChatsAfter) setTimeout(() => { matches.length = 0; changed(); }, options.endChatsAfter);
+  if (options.emptyAfter) setTimeout(() => { members.length = 0; }, options.emptyAfter);
 
   return {
     userId: async () => userId,
@@ -176,7 +238,7 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       me = { ...me, verification_status: 'approved' };
       return ok();
     },
-    mediaUrls: async (paths) => Object.fromEntries(paths.map((p) => [p, p])),
+    mediaUrls: async (paths) => Object.fromEntries(paths.map((p) => [p, p.startsWith('demo/') ? `demo-face:${p === 'demo/me' ? 6 : p.slice(5)}` : p])),
 
     async previewEvent(code) {
       if (code !== DEMO_CODE) return no('invalid_code');
@@ -189,14 +251,7 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       });
     },
     async joinEvent(_ticket, visibility, photo_mode) {
-      session = {
-        event_id: 'demo-event',
-        name: 'Demo Fest',
-        venue_label: 'Main lawn',
-        expires_at: new Date(Date.now() + 3 * 3600e3).toISOString(),
-        visibility,
-        photo_mode,
-      };
+      enter(180, visibility, photo_mode);
       if (!inbox.length && !matches.length) inbox = [{ id: 'c-in', from: members[0]!, text: LINES[2]![1] }];
       return ok();
     },
@@ -209,12 +264,15 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       session = { ...session, visibility, photo_mode };
       return ok();
     },
-    mySession: async () => session,
+    mySession: async () => {
+      if (session && Date.parse(session.expires_at) <= Date.now()) session = null;
+      return session;
+    },
     roomMembers: async () => (session ? members.filter((m) => !blocked.has(m.user_id)) : []),
     watchRoom: () => ok(),
 
     templates: async () => templates,
-    allowance: async () => ({ hour_left: Math.max(0, 5 - sent.size), event_left: Math.max(0, 15 - sent.size), next_at: null }),
+    allowance: async () => ({ hour_left: Math.max(0, 5 - sent.size), event_left: Math.max(0, 15 - sent.size), next_at: sent.size >= 5 ? new Date(Date.now() + 23 * 60_000).toISOString() : null }),
     async sendCompliment(receiverId, templateId) {
       const who = members.find((m) => m.user_id === receiverId);
       const text = templates.find((t) => t.id === templateId)?.text;
@@ -225,6 +283,13 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       const matchId = mutual ? match(who, mutual.text, false) : null;
       if (mutual) inbox = inbox.filter((c) => c !== mutual);
       sent.set(receiverId, { id: `s-${receiverId}`, name: who.first_name, text, match: matchId });
+      if (!matchId && Number(receiverId.slice(5)) % 2 === 1) {
+        later(6000, () => {
+          const id = match(who, text, true);
+          sent.get(receiverId)!.match = id;
+          matches[0]!.unread = true;
+        });
+      }
       changed();
       return ok({ matched: !!matchId, match_id: matchId });
     },
@@ -235,7 +300,7 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
         first_name: c.from.first_name,
         age: c.from.age,
         vibe_tags: c.from.vibe_tags,
-        photo_path: null,
+        photo_path: c.from.photo_path,
         text: c.text,
       })),
     async respond(id, accept) {
@@ -268,7 +333,7 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
         vibe_tags: m.vibe_tags,
         bio: 'Here for the music and the food stalls.',
         intent: 'open',
-        photo_paths: [],
+        photo_paths: m.photo_path ? [m.photo_path, `${m.photo_path}0`] : [],
       };
     },
     messages: async (matchId, before) =>
@@ -281,10 +346,19 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       const m = matches.find((x) => x.match_id === matchId)!;
       m.last_body = body.trim();
       m.last_from_me = true;
+      later(2500, () => {
+        const reply = REPLIES[list.length % REPLIES.length]!;
+        say(matchId, m.other_id, reply);
+        Object.assign(m, { last_body: reply, last_from_me: false, last_at: new Date().toISOString(), unread: true });
+      });
       changed();
       return ok();
     },
-    markRead: () => ok(),
+    async markRead(matchId) {
+      const m = matches.find((x) => x.match_id === matchId);
+      if (m) m.unread = false;
+      return ok();
+    },
     async unmatch(matchId) {
       const m = matches.find((x) => x.match_id === matchId);
       if (m) endMatch(m.other_id);
@@ -303,12 +377,18 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       return ok();
     },
     blocked: async () => [...blocked].map(([user_id, first_name]) => ({ user_id, first_name })),
-    pastMatches: async () => [],
+    pastMatches: async () => (options.history ? [{ match_id: 'old', other_id: 'demo-91', first_name: 'Rahul' }] : []),
     async report(input) {
       if (input.block) await this.block(input.userId);
       return ok();
     },
-    myReports: async () => [],
+    myReports: async () =>
+      options.history
+        ? [
+            { id: 'r1', reason: 'harassment', status: 'received', created_at: new Date().toISOString() },
+            { id: 'r2', reason: 'spam_scam', status: 'reviewed', created_at: new Date(Date.now() - 3 * 86400e3).toISOString() },
+          ]
+        : [],
 
     exportData: async () => ({ profile: me }),
     async deleteAccount() {
@@ -319,6 +399,7 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
     },
     registerPushToken: () => ok(),
     removePushTokens: () => ok(),
+    hasPushToken: async () => false,
     subscribe(_topic, onChange) {
       topics.add(onChange);
       return () => topics.delete(onChange);

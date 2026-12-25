@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { rpc } from '../../lib/supabase';
+import { Empty, Loading, Problem } from '../../lib/ui';
 import { useLoad } from '../../lib/useLoad';
 import { UserPanel } from './UserPanel';
 
@@ -14,21 +15,26 @@ export function People() {
   const list = useLoad(() => rpc<Found[]>('admin_find_users', { p_email: query }), query);
   return (
     <>
-      <form className="card row" onSubmit={(e) => { e.preventDefault(); setOpen(null); setQuery(email); }}>
-        <label style={{ flex: 1 }}>Find by email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <button>Search</button>
+      <form className="card" onSubmit={(e) => { e.preventDefault(); setOpen(null); setQuery(email.trim()); }}>
+        <label>Find by email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <div className="row">
+          <button>Search</button>
+          {query && <button type="button" className="secondary" onClick={() => { setEmail(''); setQuery(''); setOpen(null); }}>Show everyone hidden</button>}
+        </div>
       </form>
-      <p className="muted">{query ? `Results for ${query}` : 'Under review, suspended and banned accounts'}</p>
-      {list.error && <p role="alert" className="error">{list.error}</p>}
-      {!list.data && !list.error && <p>Loading…</p>}
-      {list.data?.length === 0 && <p>Nobody found.</p>}
+      <h2>{query ? `Results for ${query}` : 'Under review, suspended and banned'}</h2>
+      {list.error && <Problem>{list.error}</Problem>}
+      {!list.data && !list.error && <Loading />}
+      {list.data?.length === 0 && <Empty icon="me" title={query ? 'Nobody has that email' : 'Nobody is hidden'} />}
       {list.data?.map((u) => (
-        <div key={u.id} className="card row">
-          <span style={{ flex: 1 }}>{u.first_name ?? 'No name'} · {u.status.replace('_', ' ')} · {u.open_reports} open reports</span>
-          <button className="secondary" onClick={() => setOpen(u.id)}>Open</button>
+        <div key={u.id}>
+          <div className="item">
+            <p><strong>{u.first_name ?? 'No name'}</strong> · {u.status.replace('_', ' ')} · {u.open_reports} open {u.open_reports === 1 ? 'report' : 'reports'} <span className="muted small">#{u.id.slice(0, 4)}</span></p>
+            <button className="secondary" aria-expanded={open === u.id} onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'Close' : 'Open'}</button>
+          </div>
+          {open === u.id && <UserPanel userId={u.id} />}
         </div>
       ))}
-      {open && <UserPanel key={open} userId={open} />}
     </>
   );
 }

@@ -8,6 +8,7 @@ import { Figtree_400Regular, Figtree_600SemiBold } from '@expo-google-fonts/figt
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { addNetworkStateListener } from 'expo-network';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CrashBoundary } from '../src/features/common/CrashBoundary';
 import Constants from 'expo-constants';
@@ -16,7 +17,7 @@ import { ApiProvider, useApi, useUserId } from '../src/lib/context';
 import { forgetPrivateDrafts } from '../src/lib/prefs';
 import { newQueryClient, useMe, useUserSignals } from '../src/lib/queries';
 import { startApp } from '../src/lib/startApp';
-import { color, Empty, ErrorState, Loading, Screen } from '../src/ui';
+import { color, Empty, ErrorState, Loading, motion, Screen, ToastProvider } from '../src/ui';
 
 onlineManager.setEventListener((setOnline) => {
   const sub = addNetworkStateListener((s) => setOnline(s.isConnected !== false));
@@ -51,7 +52,9 @@ export default function RootLayout() {
             }}
           >
             <CrashBoundary api={app.api}>
-              <Routes />
+              <ToastProvider>
+                <Routes />
+              </ToastProvider>
             </CrashBoundary>
           </ApiProvider>
         </QueryClientProvider>
@@ -64,6 +67,7 @@ function Routes() {
   const userId = useUserId();
   const me = useMe();
   useUserSignals();
+  const reduce = useReducedMotion();
   const api = useApi();
   // The account was deleted somewhere else: leave this phone's session.
   const gone = me.data?.state === 'gone';
@@ -103,20 +107,27 @@ function Routes() {
   const restricted = !!data && !guest && (data.underage || data.state === 'suspended' || data.state === 'banned');
   const onboarding = !!data && !guest && !restricted && data.state === 'onboarding';
   const member = !!data && !guest && !restricted && !onboarding;
+  // Any link leads somewhere sensible, whoever opens it.
+  const start = guest ? 'index' : restricted ? 'account' : onboarding ? 'onboarding' : '(tabs)';
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ink } }}>
-      <Stack.Protected guard={guest}>
+    <Stack screenOptions={{
+      headerShown: false,
+      contentStyle: { backgroundColor: color.ink },
+      animation: reduce ? 'none' : 'default',
+      animationDuration: motion.normal,
+    }}>
+      <Stack.Protected guard={guest} redirectTo={start}>
         <Stack.Screen name="index" />
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
-      <Stack.Protected guard={restricted}>
+      <Stack.Protected guard={restricted} redirectTo={start}>
         <Stack.Screen name="account" />
       </Stack.Protected>
-      <Stack.Protected guard={onboarding}>
+      <Stack.Protected guard={onboarding} redirectTo={start}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={member}>
+      <Stack.Protected guard={member} redirectTo={start}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="scan" />
         <Stack.Screen name="join" />
