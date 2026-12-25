@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactElement } from 'react';
+import { Linking } from 'react-native';
+import { Safety } from '../src/features/safety/Safety';
 import { OfflineError, type Api } from '../src/lib/api';
 import { ApiProvider } from '../src/lib/context';
 import { demoApi, DEMO_CODE, readyMe } from '../src/lib/demoApi';
@@ -250,4 +252,13 @@ test('room: no promise of a notification that cannot be sent', async () => {
   await fireEvent.press(await screen.findByRole('button', { name: 'Tell me when more join' }));
   expect(await screen.findByText(/Notifications are not available here/)).toBeTruthy();
   expect(watch).not.toHaveBeenCalled();
+});
+
+test('safety centre: emergency opens the dialler, and nothing is dialled by itself', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await show(<Safety />, member());
+  expect(await screen.findByText('You have not blocked anyone.')).toBeTruthy();
+  expect(open).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Call emergency (112)' }));
+  expect(open).toHaveBeenCalledWith('tel:112');
 });
