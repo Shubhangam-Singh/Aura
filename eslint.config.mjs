@@ -17,5 +17,5 @@ export default tseslint.config(
     },
   },
   { files: ['**/*.{mjs,js,cjs}'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
-  { files: ['**/*.{cjs,config.js}'], languageOptions: { sourceType: 'commonjs' }, rules: { '@typescript-eslint/no-require-imports': 'off' } },
+  { files: ['**/*.{cjs,config.js}', '**/jest.setup.js'], languageOptions: { sourceType: 'commonjs' }, rules: { '@typescript-eslint/no-require-imports': 'off' } },
 );
