@@ -100,6 +100,7 @@ try {
   await shot(admin, 'selfie-queue');
   await admin.keyboard.press('r');
   await admin.getByText('Write a reason first.').waitFor();
+  assert.equal(await admin.locator('#reason').inputValue(), '', 'the shortcut is not typed into the reason');
   await admin.getByRole('heading', { name: 'Moderation' }).click();
   const ready = () => admin.locator('button:not([disabled])', { hasText: 'Approve' }).waitFor();
   await ready();

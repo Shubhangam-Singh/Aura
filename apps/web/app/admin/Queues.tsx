@@ -20,7 +20,7 @@ export function SelfieQueue({ onChange }: { onChange: () => void }) {
         rpc('admin_review_verification', { p_id: v.id, p_approve: approve, p_reason: reason, p_photo_ids: v.photo_ids })}
       render={(v, url, loaded) => (
         <>
-          <h2>{v.first_name}</h2>
+          <h2 style={{ marginTop: 16 }}>{v.first_name}</h2>
           <p>Asked to: <strong>{POSES[v.pose_code] ?? v.pose_code}</strong></p>
           <div className="photos">
             <figure><img src={url[v.selfie_path]} alt="Selfie" onLoad={() => loaded(v.selfie_path)} /><figcaption>Selfie</figcaption></figure>
@@ -44,7 +44,7 @@ export function PhotoQueue({ onChange }: { onChange: () => void }) {
       review={(p, approve, reason) => rpc('admin_review_photo', { p_id: p.id, p_approve: approve, p_reason: reason })}
       render={(p, url, loaded) => (
         <>
-          <h2>{p.first_name}, photo {p.photo_position}</h2>
+          <h2 style={{ marginTop: 16 }}>{p.first_name}, photo {p.photo_position}</h2>
           <div className="photos"><figure><img src={url[p.path]} alt="Photo to review" onLoad={() => loaded(p.path)} /></figure></div>
         </>
       )}
@@ -107,6 +107,8 @@ function Queue<T extends { id: string; first_name: string; created_at: string }>
     const press = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       const what = shortcut(e.key, typing, e.ctrlKey || e.metaKey || e.altKey);
+      // The key must not also be typed into the reason field that a reject moves to.
+      if (what) e.preventDefault();
       if (what === 'approve') void decide(true);
       if (what === 'reject') void decide(false);
       if (what === 'next') setIndex((i) => clampIndex(i + 1, list.length));
@@ -124,7 +126,7 @@ function Queue<T extends { id: string; first_name: string; created_at: string }>
     <div className="card">
       <div className="between">
         <p className="muted small" style={{ margin: 0 }}>{at + 1} of {list.length} waiting · asked {waited(item.created_at)}{waited(item.created_at) === 'just now' ? '' : ' ago'}</p>
-        <p className="keys" style={{ margin: 0 }}><kbd>A</kbd> approve <kbd>R</kbd> reject <kbd>J</kbd> next <kbd>K</kbd> previous</p>
+        <p className="keys" style={{ margin: 0 }}><kbd>A</kbd> approve · <kbd>R</kbd> reject · <kbd>J</kbd> next · <kbd>K</kbd> previous</p>
       </div>
       {urls.error && <Problem>{urls.error}</Problem>}
       {render(item, urls.data?.key === key ? urls.data.map : {}, (path) => setLoaded((s) => new Set(s).add(`${key}:${path}`)))}
