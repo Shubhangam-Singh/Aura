@@ -1,0 +1,32 @@
+{
+  "name": "aura",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm -r test",
+    "db:start": "bash scripts/supabase.sh start",
+    "db:stop": "bash scripts/supabase.sh stop",
+    "db:reset": "bash scripts/supabase.sh db reset",
+    "db:test": "bash scripts/supabase.sh test db",
+    "api:test": "node --test --test-concurrency=1 supabase/tests-api/*.test.mjs",
+    "secrets:scan": "bash scripts/scan-secrets.sh",
+    "prepare": "git config core.hooksPath .githooks || true"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "pg": "^8.23.1",
+    "supabase": "^3.8.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "ws": "^8.23.4"
+  }
+}
