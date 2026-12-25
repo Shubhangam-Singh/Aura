@@ -1,8 +1,9 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { auraBlobs } from '@aura/shared';
+import { coverSide } from './geometry';
 import { color } from './theme';
 
 /** A person's colour field. Static by default; `animated` only on an open profile and the match moment. */
@@ -20,10 +21,14 @@ export function Aura({
   const reduce = useReducedMotion();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const turn = useSharedValue(0);
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  const moving = !!animated && !reduce;
   useEffect(() => {
-    if (animated && !reduce) turn.value = withRepeat(withTiming(1, { duration: 14000, easing: Easing.linear }), -1);
-  }, [animated, reduce, turn]);
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 360}deg` }, { scale: 1.45 }] }));
+    if (!moving) return;
+    turn.value = withRepeat(withTiming(1, { duration: 14000, easing: Easing.linear }), -1);
+    return () => cancelAnimation(turn);
+  }, [moving, turn]);
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 360}deg` }] }));
 
   const art = (
     <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
@@ -43,9 +48,18 @@ export function Aura({
     </Svg>
   );
 
+  const side = box ? coverSide(box.width, box.height) : 0;
   return (
-    <View style={[styles.box, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {animated && !reduce ? <Animated.View style={[StyleSheet.absoluteFill, spin]}>{art}</Animated.View> : art}
+    <View style={[styles.box, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      onLayout={moving ? (e) => setBox(e.nativeEvent.layout) : undefined}>
+      {moving && box ? (
+        // A square as wide as the diagonal covers every corner at every angle.
+        <Animated.View style={[{ position: 'absolute', width: side, height: side, left: (box.width - side) / 2, top: (box.height - side) / 2 }, spin]}>
+          {art}
+        </Animated.View>
+      ) : (
+        art
+      )}
     </View>
   );
 }

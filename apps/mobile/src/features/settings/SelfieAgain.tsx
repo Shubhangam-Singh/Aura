@@ -1,5 +1,5 @@
 import { useMe } from '../../lib/queries';
-import { Button, Loading, Screen } from '../../ui';
+import { Loading, Screen } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { SelfieStep } from '../onboarding/SelfieStep';
 
@@ -8,12 +8,9 @@ export function SelfieAgain() {
   if (!me.data) {
     return (
       <Screen>
-        <Loading label="Loading" />
+        <Loading label="Opening the camera" />
       </Screen>
     );
   }
-  return (
-    <SelfieStep me={me.data} progress={<Header title="New selfie" />} signOut={<Button title="Not now" kind="quiet" onPress={goBack} />}
-      done={() => void me.refetch().then(goBack)} />
-  );
+  return <SelfieStep me={me.data} nav={<Header title="New selfie" />} saved={() => me.refetch().then(goBack)} />;
 }

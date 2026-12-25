@@ -13,6 +13,13 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [broken, setBroken] = useState('');
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
   useEffect(() => {
     try {
@@ -27,23 +34,31 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
   if (session === undefined) return <p>Loading…</p>;
   if (session) return <>{children(session)}</>;
 
+  async function sendCode(address: string) {
+    // shouldCreateUser false: these pages never make new accounts.
+    const res = await supabase().auth.signInWithOtp({ email: address, options: { shouldCreateUser: false } });
+    if (res.error && res.error.status !== 422 && res.error.status !== 400) {
+      return setError(res.error.status === 429 ? 'Too many codes asked for. Wait a minute and try again.' : 'The code could not be sent. Check the connection and try again.');
+    }
+    setSent(true);
+    setWait(30);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setError('');
     setBusy(true);
     try {
       if (!sent) {
         const parsed = emailSchema.safeParse(email);
-        if (!parsed.success) return setError(parsed.error.issues[0]!.message);
-        // shouldCreateUser false: these pages never make new accounts.
-        const res = await supabase().auth.signInWithOtp({ email: parsed.data, options: { shouldCreateUser: false } });
-        if (res.error && res.error.status !== 422 && res.error.status !== 400) return setError('Could not send the code. Try again.');
+        if (!parsed.success) return setError('Enter a whole email address.');
         setEmail(parsed.data);
-        setSent(true);
+        await sendCode(parsed.data);
       } else {
         if (!otpSchema.safeParse(code).success) return setError('Enter the 6 digit code.');
         const res = await supabase().auth.verifyOtp({ email, token: code, type: 'email' });
-        if (res.error) return setError('That code did not work.');
+        if (res.error) return setError('That code did not work. Check it, or send a new one.');
       }
     } finally {
       setBusy(false);
@@ -69,7 +84,15 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
         </>
       )}
       {error && <p role="alert" className="error">{error}</p>}
-      <button disabled={busy}>{sent ? 'Sign in' : 'Send me a code'}</button>
+      <button disabled={busy}>{busy ? 'One moment…' : sent ? 'Sign in' : 'Send me a code'}</button>
+      {sent && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <button type="button" className="secondary" disabled={wait > 0 || busy} onClick={() => { setError(''); setCode(''); void sendCode(email); }}>
+            {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+          </button>
+          <button type="button" className="secondary" onClick={() => { setSent(false); setCode(''); setError(''); }}>Use another email</button>
+        </div>
+      )}
     </form>
   );
 }

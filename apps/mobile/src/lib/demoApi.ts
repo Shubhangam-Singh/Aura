@@ -1,6 +1,7 @@
 // Made-up data with no server, for showing the app around and for screen tests.
 // Development builds only (see config.ts). Everyone here is invented.
 import { TERMS_VERSION, VIBE_TAGS } from '@aura/shared';
+import { MESSAGE_PAGE } from './api';
 import type { Api, Match, Me, Member, Message, Result, RoomSession, Template } from './api';
 
 export const DEMO_CODE = 'PARTYNGHT7';
@@ -270,7 +271,8 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
         photo_paths: [],
       };
     },
-    messages: async (matchId) => [...(messages.get(matchId) ?? [])],
+    messages: async (matchId, before) =>
+      (messages.get(matchId) ?? []).filter((m) => !before || m.created_at < before).slice(-MESSAGE_PAGE),
     async sendMessage(matchId, clientId, body) {
       const list = messages.get(matchId);
       if (!list) return no('unavailable');

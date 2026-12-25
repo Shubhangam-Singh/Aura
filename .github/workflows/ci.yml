@@ -30,6 +30,7 @@ jobs:
         run: pnpm --filter @aura/web build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+          ALLOW_PLACEHOLDER_IDENTITY: 1
       - name: Android bundle compiles
         run: pnpm --filter @aura/mobile exec expo export --platform android --output-dir /tmp/android-bundle
         env:

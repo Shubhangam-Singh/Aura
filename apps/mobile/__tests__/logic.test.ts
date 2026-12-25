@@ -1,7 +1,8 @@
 import { readConfig } from '../src/lib/config';
 import { chunked, type KeyValue } from '../src/lib/chunkedStorage';
 import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/lib/demoApi';
-import { nextStep } from '../src/features/onboarding/steps';
+import { nextStep, stepAfter, stepBefore, stepShown } from '../src/features/onboarding/steps';
+import { coverSide, MATCH_OVERLAP, matchCircle } from '../src/ui/geometry';
 import { addPending, chatLines, markFailed, markSent, restoreOutbox, settle } from '../src/features/chat/outbox';
 import { authResult } from '../src/lib/authResult';
 import { tabBarSize } from '../src/ui/tabBar';
@@ -78,15 +79,25 @@ describe('room grid', () => {
 
 describe('configuration safety', () => {
   const env = { EXPO_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x' };
-  it('refuses demo mode in production', () => {
-    expect(() => readConfig({ EXPO_PUBLIC_DEMO_MODE: '1' }, false)).toThrow('Demo mode');
-    expect(readConfig({ EXPO_PUBLIC_DEMO_MODE: '1' }, true).demo).toBe(true);
+  const identity = { bundleId: 'in.college.app', supportEmail: 'help@college.in' };
+  it('refuses demo mode in a normal release', () => {
+    expect(() => readConfig({ EXPO_PUBLIC_DEMO_MODE: '1' }, { dev: false, identity })).toThrow('Demo mode');
+    expect(readConfig({ EXPO_PUBLIC_DEMO_MODE: '1' }, { dev: true }).demo).toBe(true);
+  });
+  it('the separate demo app never carries a server address or key', () => {
+    expect(readConfig({}, { dev: false, demoBuild: true })).toMatchObject({ demo: true, url: '', key: '' });
+    expect(() => readConfig(env, { dev: false, demoBuild: true })).toThrow('must not contain');
   });
   it('refuses a secret key and plain http', () => {
-    expect(() => readConfig({ ...env, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_abc' }, true)).toThrow('secret');
-    expect(() => readConfig({ ...env, EXPO_PUBLIC_SUPABASE_URL: 'http://x' }, false)).toThrow('https');
-    expect(readConfig(env, false).missing).toBe(false);
-    expect(readConfig({}, true).missing).toBe(true);
+    expect(() => readConfig({ ...env, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_abc' }, { dev: true })).toThrow('secret');
+    expect(() => readConfig({ ...env, EXPO_PUBLIC_SUPABASE_URL: 'http://x' }, { dev: false, identity })).toThrow('https');
+    expect(readConfig(env, { dev: false, identity }).missing).toBe(false);
+    expect(readConfig({}, { dev: true }).missing).toBe(true);
+  });
+  it('a release refuses placeholder identity values', () => {
+    expect(() => readConfig(env, { dev: false, identity: { ...identity, supportEmail: 'support@example.invalid' } })).toThrow('supportEmail');
+    expect(() => readConfig(env, { dev: false, identity: { ...identity, bundleId: 'com.example.aura' } })).toThrow('bundleId');
+    expect(readConfig(env, { dev: true, identity: { bundleId: 'com.example.aura', supportEmail: 'x@y.invalid' } }).missing).toBe(false);
   });
 });
 
@@ -153,5 +164,38 @@ describe('sign-in errors', () => {
 describe('tab bar', () => {
   it('keeps its height above the phone’s own bar', () => {
     for (const inset of [0, 34, 48]) expect(tabBarSize(inset).height - tabBarSize(inset).paddingBottom).toBe(64);
+  });
+});
+
+describe('shapes', () => {
+  it('the turning aura covers every corner at every angle and shape', () => {
+    for (const [w, h] of [[300, 400], [320, 640], [400, 300], [200, 200], [90, 400]] as const) {
+      const half = coverSide(w, h) / 2;
+      for (let degrees = 0; degrees < 360; degrees += 5) {
+        const a = (degrees * Math.PI) / 180;
+        for (const [x, y] of [[w / 2, h / 2], [-w / 2, h / 2]] as const) {
+          // The corner seen from the turned square: inside means covered.
+          expect(Math.abs(x * Math.cos(a) + y * Math.sin(a))).toBeLessThanOrEqual(half);
+          expect(Math.abs(-x * Math.sin(a) + y * Math.cos(a))).toBeLessThanOrEqual(half);
+        }
+      }
+    }
+  });
+  it('the match circles keep a margin on every phone', () => {
+    for (const width of [280, 320, 390, 430, 800]) {
+      const together = matchCircle(width) * (2 - MATCH_OVERLAP);
+      expect((width - together) / 2).toBeGreaterThanOrEqual(31);
+    }
+  });
+});
+
+describe('going back in onboarding', () => {
+  it('shows an earlier step, never one that is still ahead', () => {
+    expect(stepBefore('birth_date')).toBeNull();
+    expect(stepBefore('terms')).toBe('selfie');
+    expect(stepShown('intent', 'name')).toBe('name');
+    expect(stepShown('intent', 'terms')).toBe('intent');
+    expect(stepShown('intent', null)).toBe('intent');
+    expect(stepAfter('name')).toBe('preferences');
   });
 });

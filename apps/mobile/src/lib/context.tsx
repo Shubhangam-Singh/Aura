@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Api } from './api';
 
-const ApiContext = createContext<{ api: Api; userId: string | null | undefined } | null>(null);
+const ApiContext = createContext<{ api: Api; userId: string | null | undefined; emailDomain: string } | null>(null);
 
-export function ApiProvider({ api, children, onUserChange }: {
+export function ApiProvider({ api, children, onUserChange, emailDomain = '' }: {
   api: Api;
+  /** The college domain that may join events, if one is set. */
+  emailDomain?: string;
   children: ReactNode;
   /** Called before a different person (or nobody) is shown anything. */
   onUserChange?: () => void;
@@ -29,7 +31,7 @@ export function ApiProvider({ api, children, onUserChange }: {
       off();
     };
   }, [api]);
-  return <ApiContext.Provider value={{ api, userId }}>{children}</ApiContext.Provider>;
+  return <ApiContext.Provider value={{ api, userId, emailDomain }}>{children}</ApiContext.Provider>;
 }
 
 function useContextValue() {
@@ -39,3 +41,4 @@ function useContextValue() {
 }
 export const useApi = () => useContextValue().api;
 export const useUserId = () => useContextValue().userId;
+export const useEmailDomain = () => useContextValue().emailDomain;

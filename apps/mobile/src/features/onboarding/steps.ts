@@ -16,3 +16,11 @@ export function nextStep(me: Me, photosConfirmed: boolean): Step {
   if (me.verification_status === 'none' || me.verification_status === 'rejected') return 'selfie';
   return 'terms';
 }
+
+export const stepBefore = (step: Step): Step | null => STEPS[STEPS.indexOf(step) - 1] ?? null;
+export const stepAfter = (step: Step): Step | null => STEPS[STEPS.indexOf(step) + 1] ?? null;
+
+/** Someone can look back at an earlier step, but never ahead of what the server has. */
+export function stepShown(furthest: Step, lookingAt: Step | null): Step {
+  return lookingAt && STEPS.indexOf(lookingAt) < STEPS.indexOf(furthest) ? lookingAt : furthest;
+}

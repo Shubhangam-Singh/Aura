@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "blocks": {
                   Row: {
-                    "blocked_id": string,"blocker_id": string,"created_at": string
+                    "blocked_id": string,"blocker_id": string,"created_at": string,"met": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "blocked_id": string,"blocker_id": string,"created_at"?: string
+                    "blocked_id": string,"blocker_id": string,"created_at"?: string,"met"?: boolean
                   }
                   Update: {
-                    "blocked_id"?: string,"blocker_id"?: string,"created_at"?: string
+                    "blocked_id"?: string,"blocker_id"?: string,"created_at"?: string,"met"?: boolean
                   }
                   Relationships: [
                     {
@@ -85,14 +85,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "allowed_email_domain": string | null,"capacity": number,"created_at": string,"ends_at": string,"id": string,"join_mode": string,"max_session_minutes": number,"name": string,"purged_at": string | null,"short_code": string,"starts_at": string,"status": string,"venue_label": string
+                    "allowed_email_domain": string | null,"capacity": number,"created_at": string,"ends_at": string,"id": string,"is_demo": boolean,"join_mode": string,"max_session_minutes": number,"name": string,"purged_at": string | null,"short_code": string,"starts_at": string,"status": string,"venue_label": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "allowed_email_domain"?: string | null,"capacity"?: number,"created_at"?: string,"ends_at": string,"id"?: string,"join_mode"?: string,"max_session_minutes"?: number,"name": string,"purged_at"?: string | null,"short_code": string,"starts_at": string,"status"?: string,"venue_label": string
+                    "allowed_email_domain"?: string | null,"capacity"?: number,"created_at"?: string,"ends_at": string,"id"?: string,"is_demo"?: boolean,"join_mode"?: string,"max_session_minutes"?: number,"name": string,"purged_at"?: string | null,"short_code": string,"starts_at": string,"status"?: string,"venue_label": string
                   }
                   Update: {
-                    "allowed_email_domain"?: string | null,"capacity"?: number,"created_at"?: string,"ends_at"?: string,"id"?: string,"join_mode"?: string,"max_session_minutes"?: number,"name"?: string,"purged_at"?: string | null,"short_code"?: string,"starts_at"?: string,"status"?: string,"venue_label"?: string
+                    "allowed_email_domain"?: string | null,"capacity"?: number,"created_at"?: string,"ends_at"?: string,"id"?: string,"is_demo"?: boolean,"join_mode"?: string,"max_session_minutes"?: number,"name"?: string,"purged_at"?: string | null,"short_code"?: string,"starts_at"?: string,"status"?: string,"venue_label"?: string
                   }
                   Relationships: [
                     
@@ -163,14 +163,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string,"client_id": string,"created_at": string,"flagged": boolean,"id": string,"match_id": string,"sender_id": string
+                    "body": string,"client_id": string,"created_at": string,"flagged": boolean,"held": boolean,"id": string,"match_id": string,"sender_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"client_id": string,"created_at"?: string,"flagged"?: boolean,"id"?: string,"match_id": string,"sender_id": string
+                    "body": string,"client_id": string,"created_at"?: string,"flagged"?: boolean,"held"?: boolean,"id"?: string,"match_id": string,"sender_id": string
                   }
                   Update: {
-                    "body"?: string,"client_id"?: string,"created_at"?: string,"flagged"?: boolean,"id"?: string,"match_id"?: string,"sender_id"?: string
+                    "body"?: string,"client_id"?: string,"created_at"?: string,"flagged"?: boolean,"held"?: boolean,"id"?: string,"match_id"?: string,"sender_id"?: string
                   }
                   Relationships: [
                     {
@@ -189,14 +189,14 @@ isOneToOne: false
                   ]
                 },"profile_photos": {
                   Row: {
-                    "created_at": string,"id": string,"moderation_status": string,"position": number,"storage_path": string,"user_id": string
+                    "created_at": string,"id": string,"moderation_status": string,"position": number,"storage_path": string,"thumb_path": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"moderation_status"?: string,"position": number,"storage_path": string,"user_id": string
+                    "created_at"?: string,"id"?: string,"moderation_status"?: string,"position": number,"storage_path": string,"thumb_path"?: string | null,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"moderation_status"?: string,"position"?: number,"storage_path"?: string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"moderation_status"?: string,"position"?: number,"storage_path"?: string,"thumb_path"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -263,14 +263,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "context_id": string | null,"context_type": string,"created_at": string,"details": string,"id": string,"priority": string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at": string | null,"status": string
+                    "context_id": string | null,"context_type": string,"counts": boolean,"created_at": string,"details": string,"id": string,"priority": string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at": string | null,"status": string,"unfounded": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "context_id"?: string | null,"context_type": string,"created_at"?: string,"details"?: string,"id"?: string,"priority"?: string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at"?: string | null,"status"?: string
+                    "context_id"?: string | null,"context_type": string,"counts"?: boolean,"created_at"?: string,"details"?: string,"id"?: string,"priority"?: string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at"?: string | null,"status"?: string,"unfounded"?: boolean
                   }
                   Update: {
-                    "context_id"?: string | null,"context_type"?: string,"created_at"?: string,"details"?: string,"id"?: string,"priority"?: string,"reason"?: string,"reported_id"?: string,"reporter_id"?: string,"reviewed_at"?: string | null,"status"?: string
+                    "context_id"?: string | null,"context_type"?: string,"counts"?: boolean,"created_at"?: string,"details"?: string,"id"?: string,"priority"?: string,"reason"?: string,"reported_id"?: string,"reporter_id"?: string,"reviewed_at"?: string | null,"status"?: string,"unfounded"?: boolean
                   }
                   Relationships: [
                     
@@ -342,11 +342,21 @@ isOneToOne: false
 "admin_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_crashes":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"name": string,"place": string,"platform": string,"version": string
+            }[]
+                           },
 "admin_end_event":
 { Args: { "p_event_id": string }; Returns: Json
                            },
 "admin_event_metrics":
 { Args: { "p_event_id": string }; Returns: Json
+                           },
+"admin_find_users":
+{ Args: { "p_email"?: string }; Returns: {
+              "first_name": string,"id": string,"open_reports": number,"status": string
+            }[]
                            },
 "admin_flagged_messages":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -369,6 +379,9 @@ isOneToOne: false
               "first_name": string,"id": string,"path": string,"photo_position": number,"user_id": string
             }[]
                            },
+"admin_remove_host":
+{ Args: { "p_email": string,"p_event_id": string }; Returns: Json
+                           },
 "admin_remove_photo":
 { Args: { "p_photo_id": string,"p_reason": string }; Returns: Json
                            },
@@ -377,11 +390,11 @@ isOneToOne: false
                            },
 "admin_report_queue":
 { Args: Record<PropertyKey, never>; Returns: {
-              "context_type": string,"created_at": string,"id": string,"open_reporters": number,"priority": string,"reason": string,"reported_id": string,"reported_name": string
+              "context_type": string,"created_at": string,"id": string,"open_reporters": number,"priority": string,"reason": string,"reported_id": string,"reported_name": string,"reported_status": string
             }[]
                            },
 "admin_resolve_report":
-{ Args: { "p_id": string,"p_reason": string }; Returns: Json
+{ Args: { "p_id": string,"p_reason": string,"p_unfounded"?: boolean }; Returns: Json
                            },
 "admin_reveal_private":
 { Args: { "p_reason": string,"p_report_id": string,"p_user_id": string }; Returns: Json
@@ -390,7 +403,7 @@ isOneToOne: false
 { Args: { "p_approve": boolean,"p_id": string,"p_reason"?: string }; Returns: Json
                            },
 "admin_review_verification":
-{ Args: { "p_approve": boolean,"p_id": string,"p_reason"?: string }; Returns: Json
+{ Args: { "p_approve": boolean,"p_id": string,"p_photo_ids"?: (string)[],"p_reason"?: string }; Returns: Json
                            },
 "admin_save_event":
 { Args: { "p_allowed_email_domain": string,"p_capacity": number,"p_ends_at": string,"p_id": string,"p_join_mode": string,"p_max_session_minutes": number,"p_name": string,"p_starts_at": string,"p_status": string,"p_venue_label": string }; Returns: Json
@@ -400,7 +413,7 @@ isOneToOne: false
                            },
 "admin_verification_queue":
 { Args: Record<PropertyKey, never>; Returns: {
-              "created_at": string,"first_name": string,"id": string,"photo_paths": (string)[],"pose_code": string,"selfie_path": string,"user_id": string
+              "created_at": string,"first_name": string,"id": string,"photo_ids": (string)[],"photo_paths": (string)[],"pose_code": string,"selfie_path": string,"user_id": string
             }[]
                            },
 "authorize_media":
@@ -462,12 +475,12 @@ isOneToOne: false
                            },
 "get_room_members":
 { Args: { "p_event_id": string }; Returns: {
-              "age": number,"first_name": string,"photo_path": string,"user_id": string,"vibe_tags": (string)[]
+              "age": number,"first_name": string,"photo_path": string,"thumb_path": string,"user_id": string,"vibe_tags": (string)[]
             }[]
                            },
 "get_sent_compliments":
 { Args: Record<PropertyKey, never>; Returns: {
-              "id": string,"match_id": string,"receiver_id": string,"receiver_name": string,"state": string,"text": string
+              "id": string,"match_id": string,"receiver_id": string,"receiver_name": string,"state": string,"text": string,"this_event": boolean
             }[]
                            },
 "host_get_code":
@@ -499,6 +512,9 @@ isOneToOne: false
 "remove_push_tokens":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"report_crash":
+{ Args: { "p_name": string,"p_place": string,"p_platform": string,"p_version": string }; Returns: Json
+                           },
 "report_user":
 { Args: { "p_block"?: boolean,"p_context_id"?: string,"p_context_type"?: string,"p_details"?: string,"p_reason": string,"p_reported_id": string }; Returns: Json
                            },
@@ -512,7 +528,12 @@ isOneToOne: false
 { Args: { "p_body": string,"p_client_id": string,"p_match_id": string }; Returns: Json
                            },
 "service_add_photo":
-{ Args: { "p_path": string,"p_position": number,"p_user": string }; Returns: Json
+{ Args: { "p_path": string,"p_position": number,"p_thumb"?: string,"p_user": string }; Returns: Json
+                           },
+"service_orphan_logins":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string
+            }[]
                            },
 "service_storage_deleted":
 { Args: { "p_ids": (number)[] }; Returns: undefined

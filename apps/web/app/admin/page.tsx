@@ -7,8 +7,17 @@ export default function Admin() {
   return (
     <main>
       <h1>Moderation</h1>
-      <SignedIn>{() => <MfaGate><Dashboard /></MfaGate>}</SignedIn>
-      <p><button className="secondary" onClick={() => void signOut()}>Sign out</button></p>
+      <SignedIn>
+        {(session) => (
+          <>
+            <p className="row muted">
+              Signed in as {session.user.email}
+              <button className="secondary" onClick={() => void signOut()}>Sign out</button>
+            </p>
+            <MfaGate><Dashboard /></MfaGate>
+          </>
+        )}
+      </SignedIn>
     </main>
   );
 }

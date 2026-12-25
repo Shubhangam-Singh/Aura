@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { parseJoinCode } from '@aura/shared';
@@ -8,7 +8,9 @@ import { Header } from '../common/Header';
 
 export function Scan() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
-  const [typing, setTyping] = useState(mode === 'code');
+  // In a browser the QR reader would be downloaded from someone else's server, so there it is code entry only.
+  const canScan = Platform.OS !== 'web';
+  const [typing, setTyping] = useState(mode === 'code' || !canScan);
   const [permission, requestPermission] = useCameraPermissions();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function Scan() {
         typing ? (
           <>
             <Button title="Continue" disabled={!code.trim()} onPress={() => open(code)} />
-            <Button title="Scan instead" kind="quiet" onPress={() => { setTyping(false); setError(null); }} />
+            {canScan ? <Button title="Scan instead" kind="quiet" onPress={() => { setTyping(false); setError(null); }} /> : null}
           </>
         ) : (
           <>

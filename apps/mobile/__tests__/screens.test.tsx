@@ -4,6 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactElement } from 'react';
 import { Linking } from 'react-native';
 import { Safety } from '../src/features/safety/Safety';
+import { Onboarding } from '../src/features/onboarding/Onboarding';
+import { Account } from '../src/features/settings/Account';
 import { OfflineError, type Api } from '../src/lib/api';
 import { ApiProvider } from '../src/lib/context';
 import { demoApi, DEMO_CODE, readyMe } from '../src/lib/demoApi';
@@ -17,6 +19,7 @@ import { Person } from '../src/features/room/Person';
 
 
 const params = useLocalSearchParams as jest.Mock;
+let emailDomain = '';
 const clients: QueryClient[] = [];
 afterEach(() => {
   clients.splice(0).forEach((c) => c.clear());
@@ -28,7 +31,7 @@ async function show(ui: ReactElement, api: Api, client = new QueryClient({ defau
   clients.push(client);
   await render(
     <QueryClientProvider client={client}>
-      <ApiProvider api={api} onUserChange={() => client.clear()}>{ui}</ApiProvider>
+      <ApiProvider api={api} emailDomain={emailDomain} onUserChange={() => client.clear()}>{ui}</ApiProvider>
     </QueryClientProvider>,
   );
   return client;
@@ -38,10 +41,15 @@ const member = (patch: Partial<Api> = {}, people = 12): Api => ({ ...demoApi({ s
 test('sign in validates the email before sending anything', async () => {
   const sendCode = jest.fn(async () => ({ ok: true as const }));
   await show(<SignIn />, { ...demoApi(), sendCode });
+  const button = () => screen.getByRole('button', { name: 'Send me a code' });
+  expect(screen.getByText('Enter your email.')).toBeTruthy();
+  expect(button().props.accessibilityState.disabled).toBe(true);
   await fireEvent.changeText(screen.getByLabelText('Email'), 'nope');
-  await fireEvent.press(screen.getByRole('button', { name: 'Send me a code' }));
-  expect(screen.getByText('Enter a valid email address.')).toBeTruthy();
+  expect(screen.getByText('Enter a whole email address.')).toBeTruthy();
+  await fireEvent.press(button());
   expect(sendCode).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'a@college.test');
+  expect(button().props.accessibilityState.disabled).toBe(false);
 });
 
 test('inbox: empty states', async () => {
@@ -294,4 +302,49 @@ test('chat: opening a chat marks it read once, not on every redraw', async () =>
   await fireEvent.changeText(screen.getByLabelText('Message'), 'typing more');
   await new Promise((r) => setTimeout(r, 100));
   expect(read.mock.calls.length).toBeLessThanOrEqual(2);
+});
+
+test('sign in says early that events are only for the college', async () => {
+  emailDomain = 'college.test';
+  const sendCode = jest.fn(async () => ({ ok: true as const }));
+  await show(<SignIn />, { ...demoApi(), sendCode });
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'me@gmail.com');
+  expect(screen.getByText('Events are only open to @college.test addresses.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Send me a code' }));
+  expect(sendCode).not.toHaveBeenCalled();
+  emailDomain = '';
+});
+
+test('onboarding: Back keeps what was entered, and the birth date is locked', async () => {
+  const api = demoApi({ signedIn: true });
+  await show(<Onboarding />, api);
+  await screen.findByText('When were you born?');
+  expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Day'), '5');
+  await fireEvent.changeText(screen.getByLabelText('Month'), '3');
+  await fireEvent.changeText(screen.getByLabelText('Year'), '2003');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await fireEvent.press(screen.getByRole('button', { name: /^Yes, I am/ }));
+  await fireEvent.changeText(await screen.findByLabelText('First name'), 'Asha');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Woman' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect((await screen.findByLabelText('First name')).props.value).toBe('Asha');
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(await screen.findByText(/cannot be changed here/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+  // The half finished step still has its choice.
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Woman' }).props.accessibilityState.checked).toBe(true));
+  await fireEvent.press(screen.getByRole('button', { name: 'More' }));
+  expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+});
+
+test('a suspended person can still download their data', async () => {
+  const api = demoApi({ signedIn: true, me: { ...readyMe(), state: 'suspended' } });
+  const exportData = jest.spyOn(api, 'exportData');
+  await show(<Account />, api);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Download my data' }));
+  await waitFor(() => expect(exportData).toHaveBeenCalled());
 });

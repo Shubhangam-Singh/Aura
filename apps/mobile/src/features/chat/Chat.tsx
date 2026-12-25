@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { errorMessage, MAX_MESSAGE } from '@aura/shared';
 import { OfflineError } from '../../lib/api';
 import { useApi, useUserId } from '../../lib/context';
 import { chatTipSeen, dismissChatTip, loadOutbox, saveOutbox } from '../../lib/prefs';
-import { useMatches, useRefresh } from '../../lib/queries';
+import { useMatches, useMessages, useRefresh } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
 import { Button, color, Confirm, Empty, ErrorState, Field, Loading, radius, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
@@ -23,7 +22,7 @@ export function Chat() {
   useNoScreenshots();
   const matches = useMatches();
   const match = matches.data?.find((m) => m.match_id === id);
-  const messages = useQuery({ queryKey: ['messages', id], queryFn: () => api.messages(id), refetchInterval: 15_000 });
+  const messages = useMessages(id);
   const [box, setBox] = useState<Pending[]>([]);
   const [draft, setDraft] = useState('');
   const [tip, setTip] = useState(false);
@@ -40,7 +39,7 @@ export function Chat() {
   useEffect(() => {
     if (restored) void saveOutbox(myId, id, box);
   }, [restored, box, myId, id]);
-  const loaded = messages.data;
+  const loaded = messages.messages;
   useEffect(() => {
     if (loaded) setBox((b) => settle(b, loaded, myId));
   }, [loaded, myId]);
@@ -49,7 +48,7 @@ export function Chat() {
   useEffect(() => api.subscribe(`match:${id}`, () => void refetch()), [api, id, refetch]);
   useEffect(() => void chatTipSeen().then((seen) => setTip(!seen)), []);
   // Keyed on the newest message: the count stops changing once the list is full.
-  const newest = messages.data?.at(-1)?.id;
+  const newest = messages.messages?.at(-1)?.id;
   useEffect(() => {
     void api.markRead(id).then(() => refresh('matches'), () => undefined);
   }, [api, id, newest, refresh]);
@@ -94,7 +93,7 @@ export function Chat() {
     );
   }
 
-  const lines = chatLines(messages.data ?? [], box, myId).reverse();
+  const lines = chatLines(messages.messages ?? [], box, myId).reverse();
   return (
     <Screen
       scroll={false}
@@ -136,6 +135,9 @@ export function Chat() {
         data={lines}
         keyExtractor={(l) => l.key}
         contentContainerStyle={{ padding: space.lg, gap: space.sm, flexGrow: 1 }}
+        // The list is upside down, so its end is the top: the oldest message loaded.
+        onEndReached={() => messages.hasNextPage && !messages.isFetchingNextPage && void messages.fetchNextPage()}
+        ListFooterComponent={messages.isFetchingNextPage ? <T variant="small" center>Loading older messages…</T> : undefined}
         ListEmptyComponent={
           messages.isError ? (
             <ErrorState what="your messages" error={messages.error} onRetry={() => void messages.refetch()} />

@@ -1,5 +1,6 @@
-import { useCallback, useEffect } from 'react';
-import { keepPreviousData, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo } from 'react';
+import { keepPreviousData, QueryClient, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { MESSAGE_PAGE } from './api';
 import { ROOM_REFRESH_MS } from '@aura/shared';
 import { useApi, useUserId } from './context';
 
@@ -93,4 +94,19 @@ export function useUserSignals() {
       for (const key of ['inbox', 'matches', 'sent', 'me', 'messages']) void client.invalidateQueries({ queryKey: [key] });
     });
   }, [api, userId, client]);
+}
+
+/** Newest page first from the server; `data` is one list, oldest first. */
+export function useMessages(matchId: string) {
+  const api = useApi();
+  const query = useInfiniteQuery({
+    queryKey: ['messages', matchId],
+    queryFn: ({ pageParam }) => api.messages(matchId, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => (page.length === MESSAGE_PAGE ? page[0]!.created_at : undefined),
+    refetchInterval: 15_000,
+  });
+  const pages = query.data?.pages;
+  const messages = useMemo(() => (pages ? [...pages].reverse().flat() : undefined), [pages]);
+  return { ...query, messages };
 }

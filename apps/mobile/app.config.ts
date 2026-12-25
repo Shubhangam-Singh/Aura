@@ -1,5 +1,11 @@
 import type { ExpoConfig } from 'expo/config';
 import identity from '../../packages/shared/src/identity.json';
+import { identityProblems } from '../../packages/shared/src/identityCheck';
+
+const problems = identityProblems(identity);
+if (process.env.EAS_BUILD_PROFILE === 'production' && problems.length) {
+  throw new Error(`Fill in packages/shared/src/identity.json before a store build: ${problems.join(', ')}.`);
+}
 
 const config: ExpoConfig = {
   name: identity.name,

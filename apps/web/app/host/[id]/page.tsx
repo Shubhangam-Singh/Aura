@@ -6,6 +6,7 @@ import { IDENTITY, joinLink, spacedCode } from '@aura/shared';
 import { codeExpiresAt } from '../../../lib/logic';
 import { SignedIn } from '../../../lib/SignIn';
 import { rpc } from '../../../lib/supabase';
+import { useWakeLock } from '../../../lib/useWakeLock';
 
 type Screen = {
   name: string;
@@ -59,6 +60,8 @@ function Code({ eventId }: { eventId: string }) {
       clearInterval(clock);
     };
   }, [refresh]);
+
+  useWakeLock();
 
   async function newPoster() {
     if (!window.confirm('Old posters will stop working. Continue?')) return;

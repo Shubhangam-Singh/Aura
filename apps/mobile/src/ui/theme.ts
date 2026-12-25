@@ -23,7 +23,7 @@ export const font = {
 } as const;
 
 export const type = {
-  title: { fontFamily: font.display, fontSize: 30, lineHeight: 36, color: color.bone },
+  title: { fontFamily: font.display, fontSize: 28, lineHeight: 34, color: color.bone },
   heading: { fontFamily: font.display, fontSize: 20, lineHeight: 26, color: color.bone },
   body: { fontFamily: font.body, fontSize: 16, lineHeight: 23, color: color.bone },
   strong: { fontFamily: font.strong, fontSize: 16, lineHeight: 22, color: color.bone },

@@ -1,5 +1,5 @@
 # Needs a second person already Open in the room who has complimented this account.
-appId: in.aura.app
+appId: com.example.aura
 ---
 - launchApp
 - tapOn: "Enter code instead"

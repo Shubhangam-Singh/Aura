@@ -7,3 +7,5 @@ export * from './aura';
 export * from './code';
 export * from './schemas';
 export * from './legal';
+export * from './icons';
+export * from './identityCheck';

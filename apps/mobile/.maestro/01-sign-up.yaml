@@ -1,4 +1,4 @@
-appId: in.aura.app
+appId: com.example.aura
 ---
 - launchApp:
     clearState: true

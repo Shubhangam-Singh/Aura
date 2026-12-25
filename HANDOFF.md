@@ -4,11 +4,12 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: fix/confirmed-bugs   Phase: FINAL_POLISH section 2   Pull request: none yet
 
 ## Next step
-Work through `docs/POLISH.md` in order. Section 2 bugs 3 to 13 are next (`apps/mobile/src`).
+Fix what the section 2 reviewers find, merge, then section 3 (visual foundation) on `polish/foundation`.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
-- Done: baseline, bugs 1 and 2 (new migration `20261225210000_polish_fixes.sql`).
+- Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
+- `apps/mobile/e2e/*.mjs` walkthroughs still follow the old screens. They are replaced in section 6.
 
 ## Checks
 | Check | Result | When |
