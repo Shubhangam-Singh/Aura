@@ -312,6 +312,9 @@ test('sign in says early that events are only for the college', async () => {
   expect(screen.getByText('Events are only open to @college.test addresses.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Send me a code' }));
   expect(sendCode).not.toHaveBeenCalled();
+  // A moderator, or someone who wants their data, still gets in.
+  await fireEvent.press(screen.getByRole('button', { name: 'I already have an account' }));
+  expect(sendCode).toHaveBeenCalledWith('me@gmail.com');
   emailDomain = '';
 });
 

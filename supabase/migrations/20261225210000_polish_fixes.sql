@@ -39,44 +39,71 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- Which reports may hide an account
+--
+-- The rule: each person can help to hide someone once. After a moderator has decided about that account, their next
+-- reports still go to the queue, but hide nobody by themselves.
 -- ---------------------------------------------------------------------------
--- hid:   this report is one of those that hid the account. A restore judges these, and only these.
--- waiting: made by someone who was hidden at the time. It takes effect if that person is restored.
--- spent: a moderator has since decided about the account, so it no longer counts towards the next hide.
+-- hid:        this report is one of those that hid the account.
+-- waiting:    made by someone who was hidden at the time. It takes effect if that person is restored.
+-- spent:      a moderator has decided about the account since. Reporting again makes it count afresh, except:
+-- used_alone: an urgent report that was decided about. This person's urgent reports no longer hide on their own.
+-- used_voice: one of the reports that hid the account. This person is no longer one of the three.
+-- An ordinary report never uses up the right to be heard at once in an emergency.
 alter table public.reports add column hid boolean not null default false,
                            add column waiting boolean not null default false,
-                           add column spent boolean not null default false;
+                           add column spent boolean not null default false,
+                           add column used_alone boolean not null default false,
+                           add column used_voice boolean not null default false;
+update public.reports r set hid = true from public.profiles p
+ where p.id = r.reported_id and p.status = 'under_review' and r.status = 'received' and r.counts;
+
 -- One way codes of both addresses, kept exactly as long as the evidence, so that deleting an account
 -- neither escapes a moderator nor traps someone who was hidden by mistake.
 alter table private.report_evidence add column reported_hash text, add column reporter_hash text;
+create index on private.report_evidence (reported_hash);
 update private.report_evidence e
    set reported_hash = (select private.email_hash(u.email) from auth.users u where u.id = r.reported_id),
        reporter_hash = (select private.email_hash(u.email) from auth.users u where u.id = r.reporter_id)
   from public.reports r where r.id = e.report_id;
+-- Which account a flag was decided about, so undoing that decision undoes only that one.
+alter table private.email_flags add column about uuid;
 
 -- One urgent report hides an account at once; ordinary ones need three different people.
 create function private.hide_if_reported(p_target uuid) returns void
 language plpgsql set search_path = '' as $$
 declare v_ids uuid[];
 begin
-  with valid as (
-    select r.id, r.reporter_id, r.priority from public.reports r
-     where r.reported_id = p_target and r.status = 'received' and r.counts and not r.unfounded and not r.spent
-       -- Someone hidden or removed since then cannot hide others.
+  with every as (
+    -- The same person with a new account is the same person.
+    select r.*, coalesce(e.reporter_hash, r.reporter_id::text) as who
+      from public.reports r left join private.report_evidence e on e.report_id = r.id
+     where r.reported_id = p_target
+  ), pasts as (
+    select r.id, bool_or(x.used_alone) as used_alone, bool_or(x.used_voice) as used_voice, bool_or(x.unfounded) as unfounded
+      from every r join every x on x.who = r.who or x.reporter_id = r.reporter_id group by r.id
+  ), valid as (
+    select r.id, r.who,
+           r.priority = 'urgent' and not past.used_alone as alone, not past.used_voice as voice
+      from every r join pasts past using (id)
+     where r.status = 'received' and r.counts and not r.spent and not r.hid
+       and not past.unfounded
+       -- Someone hidden or removed since then cannot hide others, with or without their old account.
        and not exists (select 1 from public.profiles p where p.id = r.reporter_id
                         and p.status in ('under_review', 'suspended', 'banned'))
+       and (exists (select 1 from public.profiles p where p.id = r.reporter_id)
+            or not exists (select 1 from private.email_flags f where f.email_hash = r.who and f.flag <> 'underage'))
   )
-  select coalesce(array_agg(id) filter (where priority = 'urgent'),
-                  case when count(distinct reporter_id) >= 3 then array_agg(id) end)
+  select coalesce(array_agg(id) filter (where alone),
+                  case when count(distinct who) filter (where voice) >= 3 then array_agg(id) filter (where voice) end)
     into v_ids from valid;
   if v_ids is null then return; end if;
 
   update public.profiles set status = 'under_review' where id = p_target and status = 'active';
-  -- Recorded now, so it holds however the account is later removed. A restore clears it.
+  -- Recorded now, so it holds however the account is later removed. A decision clears it.
   if found then
     update public.reports set hid = true where id = any (v_ids);
-    insert into private.email_flags (email_hash, flag)
-    select private.email_hash(email), 'under_review' from auth.users where id = p_target
+    insert into private.email_flags (email_hash, flag, about)
+    select private.email_hash(email), 'under_review', id from auth.users where id = p_target
     on conflict (email_hash) do nothing;
   end if;
 end $$;
@@ -113,15 +140,9 @@ begin
   perform private.user_lock('reported:' || p_reported_id::text);
 
   v_met := private.have_met(v_uid, p_reported_id);
-  -- A report is always recorded for a moderator. It cannot hide anyone by itself if the reporter is
-  -- not in good standing, or a moderator has already found their report about this person unfounded.
+  -- A report is always recorded for a moderator. It cannot hide anyone if the reporter is not in good standing.
   -- Being blocked by the reported person changes nothing: an abuser must not be able to buy that.
-  v_counts := (select status from public.profiles where id = v_uid) = 'active'
-    and not exists (select 1 from public.reports r
-                     where r.reported_id = p_reported_id and r.unfounded
-                       -- The same person with a new account has not become a new voice.
-                       and (r.reporter_id = v_uid or exists (select 1 from private.report_evidence e
-                             where e.report_id = r.id and e.reporter_hash = v_hash)));
+  v_counts := (select status from public.profiles where id = v_uid) = 'active';
   v_waiting := (select status from public.profiles where id = v_uid) = 'under_review';
   -- The block never depends on whether the report is accepted.
   if p_block then perform public.block_user(p_reported_id); end if;
@@ -208,16 +229,19 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Moderators
 -- ---------------------------------------------------------------------------
+-- Decisions are taken one at a time, so two moderators can neither contradict nor block each other.
 create or replace function public.admin_resolve_report(p_id uuid, p_reason text, p_unfounded boolean default false) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_admin uuid := private.require_admin();
   v_target uuid;
+  v_hash text;
 begin
   if coalesce(btrim(p_reason), '') = '' then return private.err('reason_required'); end if;
-  select reported_id into v_target from public.reports where id = p_id;
+  perform private.user_lock('moderation');
+  select r.reported_id, e.reported_hash into v_target, v_hash
+    from public.reports r left join private.report_evidence e on e.report_id = r.id where r.id = p_id;
   if v_target is null then return private.err('already_reviewed'); end if;
-  -- Two moderators closing the last two reports at once must not both think another one is left.
   perform private.user_lock('reported:' || v_target::text);
   -- Closing the last report must not leave the account hidden with nothing left to review.
   if exists (select 1 from public.reports r join public.profiles p on p.id = r.reported_id
@@ -229,15 +253,26 @@ begin
   update public.reports set status = 'reviewed', reviewed_at = now(), unfounded = unfounded or coalesce(p_unfounded, false)
    where id = p_id and status = 'received';
   if not found then return private.err('already_reviewed'); end if;
-  -- Someone hidden by mistake who then deleted their account may sign up again.
-  if p_unfounded and not exists (select 1 from public.profiles where id = v_target)
-     and not exists (select 1 from public.reports where reported_id = v_target and hid and not unfounded) then
-    delete from private.email_flags f using private.report_evidence e
-     where e.report_id = p_id and f.email_hash = e.reported_hash and f.flag = 'under_review';
+  if not exists (select 1 from public.profiles where id = v_target) then
+    perform private.release_address(v_hash);
   end if;
   perform private.log_action(v_admin, v_target,
     case when p_unfounded then 'report_unfounded' else 'report_reviewed' end, p_reason);
   return private.ok();
+end $$;
+
+-- An address stays under review only while some report about it is still open. When the last one about a deleted
+-- account is closed, nobody signing up with it again may stay hidden with nothing left for anyone to look at.
+create function private.release_address(p_hash text) returns void
+language plpgsql set search_path = '' as $$
+begin
+  if p_hash is null or exists (select 1 from public.reports r join private.report_evidence e on e.report_id = r.id
+                                where e.reported_hash = p_hash and r.status = 'received') then
+    return;
+  end if;
+  delete from private.email_flags where email_hash = p_hash and flag = 'under_review';
+  update public.profiles p set status = 'active' from auth.users u
+   where u.id = p.id and p.status = 'under_review' and private.email_hash(u.email) = p_hash;
 end $$;
 
 create or replace function public.admin_user_action(p_user_id uuid, p_action text, p_reason text) returns jsonb
@@ -252,51 +287,57 @@ declare
 begin
   if p_action is null or p_action not in ('suspend', 'ban', 'restore') then return private.err('invalid'); end if;
   if coalesce(btrim(p_reason), '') = '' then return private.err('reason_required'); end if;
+  perform private.user_lock('moderation');
   perform private.user_lock('reported:' || p_user_id::text);
 
   select status into v_was from public.profiles where id = p_user_id;
   if v_was is not null then
     select private.email_hash(email) into v_hash from auth.users where id = p_user_id;
   else
-    -- They deleted the account. The decision follows the address, and any account it has now.
+    -- They deleted the account. The decision follows the address, and the account it has now.
     select e.reported_hash into v_hash from public.reports r join private.report_evidence e on e.report_id = r.id
      where r.reported_id = p_user_id and e.reported_hash is not null order by r.created_at desc limit 1;
     if v_hash is null then return private.err('unavailable'); end if;
     select coalesce(array_agg(p.id), '{}') into v_accounts
-      from auth.users u join public.profiles p on p.id = u.id where private.email_hash(u.email) = v_hash;
+      from auth.users u join public.profiles p on p.id = u.id
+     where private.email_hash(u.email) = v_hash
+       and case when p_action = 'restore' then
+             -- Only what this older account caused is undone, never a decision about the new one.
+             (p.status = 'under_review' and not exists (select 1 from public.reports r
+                                                         where r.reported_id = p.id and r.status = 'received'))
+             or (p.status in ('suspended', 'banned')
+                 and exists (select 1 from private.email_flags f where f.email_hash = v_hash and f.about = p_user_id))
+           else p.status <> 'banned' end;
   end if;
 
   if p_action = 'restore' then
-    -- Restoring a hidden account says the reports that hid it did not hold up, and delivers what was held.
-    -- Other reports stay in the queue, unjudged. Lifting a suspension or ban judges nothing.
-    if coalesce(v_was, 'under_review') = 'under_review' then
-      update public.reports set unfounded = true where reported_id = p_user_id and hid and not spent;
-      update public.messages set held = false where sender_id = any (v_accounts) and held;
-    end if;
     update public.profiles p set status = case
         when exists (select 1 from public.profile_private x where x.user_id = p.id and x.terms_accepted_at is not null)
           then 'active' else 'onboarding' end
      where p.id = any (v_accounts) returning status into v_status;
-    delete from private.email_flags where email_hash = v_hash and flag <> 'underage';
+    -- What was held while they were hidden is delivered. Lifting a suspension or ban delivers nothing.
+    if coalesce(v_was, 'under_review') = 'under_review' then
+      update public.messages set held = false where sender_id = any (v_accounts) and held;
+    end if;
+    delete from private.email_flags where email_hash = v_hash and flag <> 'underage'
+       and (v_was is not null or about = p_user_id or flag = 'under_review');
   else
     v_status := case p_action when 'suspend' then 'suspended' else 'banned' end;
     update public.profiles set status = v_status where id = any (v_accounts);
     update public.room_sessions set left_at = least(now(), expires_at) where user_id = any (v_accounts) and left_at is null;
-    insert into private.email_flags (email_hash, flag) values (v_hash, v_status)
-    on conflict (email_hash) do update set flag = excluded.flag;
+    insert into private.email_flags as f (email_hash, flag, about) values (v_hash, v_status, p_user_id)
+    on conflict (email_hash) do update set flag = excluded.flag, about = excluded.about
+      where v_was is not null or f.flag <> 'banned';
   end if;
-  -- Whatever was decided, it was decided about the reports so far.
-  update public.reports set spent = true where reported_id = p_user_id;
+  update public.reports
+     set spent = true, used_alone = used_alone or priority = 'urgent', used_voice = used_voice or hid
+   where reported_id = p_user_id;
 
-  if p_action = 'restore' and v_was = 'under_review' then
+  if p_action = 'restore' and v_was is not null then
     -- What they reported while hidden was only queued, or an abuser could silence them by reporting first.
-    for v_other in
-      update public.reports r set counts = true, waiting = false
-       where reporter_id = p_user_id and status = 'received' and waiting and not spent
-         and not exists (select 1 from public.reports x
-                          where x.reporter_id = r.reporter_id and x.reported_id = r.reported_id and x.unfounded)
-      returning reported_id
-    loop
+    update public.reports set counts = true, waiting = false where reporter_id = p_user_id and waiting;
+    for v_other in select distinct reported_id from public.reports
+                    where reporter_id = p_user_id and status = 'received' and not spent order by 1 loop
       perform private.hide_if_reported(v_other);
     end loop;
   end if;
@@ -306,6 +347,34 @@ begin
     perform private.signal('user:' || v_other::text);
   end loop;
   return private.ok(jsonb_build_object('status', coalesce(v_status, 'deleted')));
+end $$;
+
+-- For a deleted account: which account the address has now, so nobody decides without knowing.
+create or replace function public.admin_get_user(p_user_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.require_admin();
+  if not exists (select 1 from public.profiles where id = p_user_id) then
+    return jsonb_build_object('deleted', true,
+      'now', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'first_name', p.first_name, 'status', p.status)), '[]'::jsonb)
+                from auth.users u join public.profiles p on p.id = u.id
+               where private.email_hash(u.email) in (
+                 select e.reported_hash from public.reports r join private.report_evidence e on e.report_id = r.id
+                  where r.reported_id = p_user_id)));
+  end if;
+  return (select jsonb_build_object(
+      'id', p.id, 'first_name', p.first_name, 'bio', p.bio, 'status', p.status,
+      'verification_status', p.verification_status,
+      'photos', (select coalesce(jsonb_agg(jsonb_build_object('id', ph.id, 'path', ph.storage_path,
+                   'status', ph.moderation_status) order by ph.position), '[]'::jsonb)
+                   from public.profile_photos ph where ph.user_id = p.id),
+      'actions', (select coalesce(jsonb_agg(jsonb_build_object('action', a.action, 'reason', a.reason,
+                   'at', a.created_at) order by a.created_at desc), '[]'::jsonb)
+                   from private.moderation_actions a where a.target_id = p.id),
+      'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'reason', r.reason,
+                   'status', r.status, 'at', r.created_at) order by r.created_at desc), '[]'::jsonb)
+                   from public.reports r where r.reported_id = p.id))
+    from public.profiles p where p.id = p_user_id);
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -334,11 +403,56 @@ language sql stable security definer set search_path = '' as $$
    order by c.created_at desc
 $$;
 
-select cron.schedule('aura-old-compliments', '17 * * * *', $job$
+select cron.schedule('aura-old-compliments', '17 * * * *', $job$ select private.forget_old() $job$);
+create function private.forget_old() returns void
+language sql set search_path = '' as $$
   delete from public.compliments c using public.matches m
    where c.event_id is null and m.user_a = least(c.sender_id, c.receiver_id) and m.user_b = greatest(c.sender_id, c.receiver_id)
-     and m.ended_at < now() - interval '30 days'
-$job$);
+     and m.ended_at < now() - interval '30 days';
+  -- A review that outlived its evidence has nothing left to decide on.
+  delete from private.email_flags f
+   where f.flag = 'under_review'
+     and not exists (select 1 from private.report_evidence e where e.reported_hash = f.email_hash)
+     and not exists (select 1 from auth.users u join public.profiles p on p.id = u.id where private.email_hash(u.email) = f.email_hash);
+$$;
+
+-- ---------------------------------------------------------------------------
+-- A removed person's chat ends like any other: it can be reported for 30 days, and is then forgotten.
+-- ---------------------------------------------------------------------------
+alter table public.profiles add column removed_at timestamptz;
+update public.profiles set removed_at = now() where status in ('suspended', 'banned');
+create function private.remember_removal() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.status not in ('suspended', 'banned') then new.removed_at := null;
+  elsif old.status not in ('suspended', 'banned') then new.removed_at := now();
+  end if;
+  return new;
+end $$;
+create trigger aura_remember_removal before update of status on public.profiles
+  for each row execute function private.remember_removal();
+
+create or replace function public.get_past_matches()
+returns table (match_id uuid, other_id uuid, first_name text)
+language sql stable security definer set search_path = '' as $$
+  select m.id, p.id, p.first_name
+    from public.matches m
+    join public.profiles p on p.id = case when m.user_a = private.uid() then m.user_b else m.user_a end
+   where private.uid() in (m.user_a, m.user_b)
+     and least(m.ended_at, p.removed_at) > now() - interval '30 days'
+   order by least(m.ended_at, p.removed_at) desc
+$$;
+
+-- The sender could listen to the chat's channel, where a held message was the only one without a signal.
+-- Now only the receiver's own channel is told, and a sender sees the same for both.
+create or replace function private.signal(p_topic text) returns void
+language plpgsql set search_path = '' as $$
+begin
+  if p_topic like 'match:%' then return; end if;
+  perform realtime.send('{}'::jsonb, 'changed', p_topic, true);
+exception when others then
+  raise warning 'realtime signal failed';
+end $$;
 
 -- The download holds everything that is the person's own.
 create or replace function public.export_my_data() returns jsonb
@@ -391,5 +505,6 @@ $$;
 
 -- Functions made here follow the same rule as the rest: nothing is callable unless it is on the list.
 revoke execute on all functions in schema private from public, anon;
-revoke execute on function private.hide_if_reported(uuid), private.open_match_between(uuid, uuid), private.remember_open()
+revoke execute on function private.hide_if_reported(uuid), private.open_match_between(uuid, uuid), private.remember_open(),
+  private.release_address(text), private.forget_old(), private.remember_removal()
   from authenticated, service_role;

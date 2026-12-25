@@ -4,7 +4,7 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: fix/confirmed-bugs   Phase: FINAL_POLISH section 2   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/2
 
 ## Next step
-Section 2 review round 1 is fixed (see docs/POLISH.md). Merge when round 2 is clean and CI is green, then section 3 (visual foundation) on `polish/foundation`.
+Section 2 review rounds 1 and 2 are fixed (docs/POLISH.md). Merge when round 3 is clean and CI is green, then section 3 (visual foundation) on `polish/foundation`.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.

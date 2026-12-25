@@ -24,3 +24,6 @@ Baseline on `5b1e26a`, clean database: 298 database, 10 API, 72 unit tests pass.
 Two fresh agents. Bug and safety: 24 findings. Fixed here: 1 to 8, 10 to 23. 9 is limited by the spec (30 messages): flagged ones are now kept first.
 24 (no message when older chat messages fail to load) is fixed with the new chat screen in section 4.
 Design: 17 findings. Fixed here: 1, 2, 7, 8, 9, 12, 13, 14, 15. The shared parts (3, 4, 5, 6, 10, 11, 16, 17) are fixed in section 3.
+
+Round 2 (bug and safety): 7 important, 11 minor, no critical. All 18 fixed; the reporting rule was replaced by a simpler one
+(`docs/DECISIONS.md`). Tests: db/110 (50 checks), app sign-in.

@@ -56,7 +56,12 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
     setError(null);
     try {
       const photo = await camera.current?.takePictureAsync({ quality: 0.8, exif: false });
-      if (photo) setShot(photo);
+      if (photo) {
+        // "Send" appears where "Take selfie" was: a second tap must not send a picture nobody has seen.
+        setTaking(true);
+        setShot(photo);
+        await new Promise((r) => setTimeout(r, 500));
+      }
     } catch {
       setError('The camera did not take the picture. Try again.');
     }
@@ -65,7 +70,8 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
   const send = () =>
     void run(async () => {
       const result = await api.submitSelfie(await prepareImage(shot!.uri, shot!.width, shot!.height), request!.id);
-      if (result.ok) await saved();
+      // It may have arrived although the last answer was lost: the server knows, so ask it.
+      if (result.ok || result.error === 'unavailable') await saved();
       return result;
     });
 
@@ -78,7 +84,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
       <MainAction title="Allow the camera" onPress={() => void requestPermission()} />
     )
   ) : shot ? (
-    <MainAction title="Send for checking" busy={busy} error={error} onPress={send} />
+    <MainAction title="Send for checking" busy={busy || taking} error={error} onPress={send} />
   ) : (
     <MainAction title="Take selfie" busy={taking} error={error} missing={ready ? null : 'Starting the camera…'} onPress={() => void take()} />
   );
