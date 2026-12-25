@@ -5,7 +5,9 @@ import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { db, fn, join, rpc, signUpWithCode, sql, totp, uniqueEmail, uploadRaw, MAIL } from '../../../supabase/tests-api/helpers.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const axe = require.resolve('axe-core/axe.min.js');
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const OUT = process.argv[2] ?? 'test-results/admin';
 mkdirSync(OUT, { recursive: true });
@@ -52,6 +54,9 @@ const shot = async (page, name) => {
   await page.waitForTimeout(400);
   const base = `${OUT}/${String(++shots).padStart(2, '0')}-${name}`;
   await page.screenshot({ path: `${base}.png`, fullPage: true });
+  await page.addScriptTag({ path: axe });
+  const found = await page.evaluate(async () => (await window.axe.run()).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 2).map((n) => n.html.slice(0, 120)).join(' | ')}`));
+  for (const f of found) problems.push(`${name}: ${f}`);
   // The same screen on a phone, checked for anything that sticks out sideways.
   const size = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });

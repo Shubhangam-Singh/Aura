@@ -73,3 +73,42 @@ check too (`capture.mjs`, `edit-left`).
 
 Round 3: 2 important, 5 minor, no critical, all fixed: a failed decision no longer moves the moderator's queue on, and while
 Join has no answer Home says that it is checking. Requests now give up after 20 seconds instead of hanging.
+
+## Section 6: end to end, break it, performance, accessibility
+`pnpm e2e 3` runs every journey three times, in a real browser against the real local server. No retries anywhere.
+
+| # | Journey | Status |
+|---|---|---|
+| 1 | New person, closed halfway, approval, join | done, 3 of 3 |
+| 2 | Two people: compliment, accept, chat both ways | done, 3 of 3 |
+| 3 | Both at the same moment: one match | done, 3 of 3 |
+| 4 | Pass, expire, block: identical to the sender, on screen and in the API | done, 3 of 3 |
+| 5 | Quiet and Aura only: what the server really sends | done, 3 of 3 |
+| 6 | Session expiry, event end, second event | done, 3 of 3 |
+| 7 | Block, unmatch, report, moderator action while online | done, 3 of 3 |
+| 8 | Selfie rejected and redone, main photo changed in a room | done, 3 of 3 |
+| 9 | Suspended, banned, restored; same account on two devices | done, 3 of 3 |
+| 10 | Airplane mode while joining, complimenting, chatting; an answer that never comes | done, 3 of 3 |
+| 11 | Delete from the app and from the web, sign up again | done, 3 of 3 |
+| 12 | Host screen and moderator panel through one event | done, 3 of 3 (`apps/web/e2e/web-admin.mjs`) |
+
+Break it (`13-break-it.test.mjs`): 22 addresses opened signed out, waiting, suspended and in a room; double taps; going back
+during slow requests; emoji, Hindi, Tamil, markup, very long words, only spaces; clocks two hours fast and three slow in other
+time zones; keyboard only. Bugs this found and fixed: a quick second tap on another button was swallowed, "Report undefined"
+from a link without a person, a no-break space put into people's own messages, and a hanging Join.
+
+Performance, 300 people, processor slowed 4 times, demo release build in Chromium (`apps/mobile/e2e/perf.mjs`):
+
+| | Before | After |
+|---|---|---|
+| Frames per second while flinging | 47.5 | 56 |
+| Longest hitch | 167 ms | 117 ms |
+| Memory before and after the scroll | 13.3 to 15.9 MB | 12.9 to 14.8 MB |
+| Cards that exist at once | 36 of 300 | 36 of 300 |
+
+A real phone is **not measured**. Off screen: a room or chat that is not in front asks for nothing, and the turning aura stops
+(0 changes to the page in 4 seconds). App size: see section 7.
+
+Accessibility: axe finds nothing on 14 website screens at 1280 px, nor in 97 app states at 390 and 320 px (contrast included).
+Words over pictures measure 9:1 or more. By hand: a sheet keeps the focus, Escape closes it, and focus goes back.
+TalkBack is **not run** (needs a phone).

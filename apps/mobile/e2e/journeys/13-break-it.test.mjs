@@ -118,3 +118,29 @@ for (const [title, timezoneId, hours] of [['two hours fast, in Auckland', 'Pacif
     assert.match(await h.text(), /5h 5\dm left|6h 0m left/, 'the time left comes from the server');
   }));
 }
+
+test('keyboard only: a sheet takes the focus, Escape closes it, and the focus goes back', { timeout: 90_000 }, journey('focus', async () => {
+  const event = await newEvent();
+  const [h, other] = [await person('Pat'), await quickMember('Roy', 'man')];
+  await join(other, event);
+  await join(h.who, event);
+  await h.open('/home');
+  await h.button(/^Roy, /).click();
+  const menu = h.button('Block, report and more for Roy');
+  await menu.focus();
+  await h.p.keyboard.press('Enter');
+  await h.button('Block Roy').waitFor();
+  await h.p.waitForTimeout(500); // it holds the focus once it has opened
+  // Nothing behind the sheet can be reached: only the sheet itself, or the empty stops at both ends of it.
+  const reached = () => h.p.evaluate(() => {
+    const e = document.activeElement;
+    return e === document.body || e?.closest('[role=dialog]') ? null : (e?.getAttribute('aria-label') ?? e?.textContent) || null;
+  });
+  for (let i = 0; i < 8; i++) {
+    await h.p.keyboard.press('Tab');
+    assert.equal(await reached(), null, 'Tab stays inside the sheet');
+  }
+  await h.p.keyboard.press('Escape');
+  await h.p.waitForFunction(() => !document.querySelector('[role=dialog]'));
+  assert.equal(await h.p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Block, report and more for Roy');
+}));

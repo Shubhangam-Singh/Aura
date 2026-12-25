@@ -39,7 +39,7 @@ export function Safety() {
     <Screen>
       <Header title="Safety centre" />
       <Section>
-        <Row icon="phone" label={`Call ${EMERGENCY_NUMBER}`} detail="Opens your phone’s dialler. You press call." danger accessibilityLabel={`Call emergency (${EMERGENCY_NUMBER})`}
+        <Row icon="phone" label={`Call ${EMERGENCY_NUMBER}`} detail="Opens your phone’s dialler. You press call." danger accessibilityLabel={`Call ${EMERGENCY_NUMBER}, emergency. Opens the dialler`}
           onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />
         <Row icon="share" label="Share my plan" detail="Tell a friend where you are, and until when."
           onPress={() => void Share.share({ message: planMessage(session.data) }).catch(() => setShareError(true))} />

@@ -36,12 +36,13 @@ export function useSession() {
   });
 }
 
-export function useRoom(eventId: string | undefined) {
+/** Asks only while the screen that shows it is in front, and at once when that screen comes back. */
+export function useRoom(eventId: string | undefined, inFront = true) {
   const api = useApi();
   return useQuery({
     queryKey: ['room', eventId],
     queryFn: () => api.roomMembers(eventId!),
-    enabled: !!eventId,
+    enabled: !!eventId && inFront,
     refetchInterval: ROOM_REFRESH_MS,
   });
 }
@@ -60,18 +61,19 @@ export function useSent() {
 }
 
 /** Signed links for the photos on screen. Links last 5 minutes, so refresh a little earlier. */
-export function useMediaUrls(paths: (string | null | undefined)[]) {
+const NO_URLS: Record<string, string> = {};
+export function useMediaUrls(paths: (string | null | undefined)[], inFront = true) {
   const api = useApi();
   const wanted = [...new Set(paths.filter((p): p is string => !!p))].sort();
   const query = useQuery({
     queryKey: ['media', wanted],
     queryFn: () => api.mediaUrls(wanted),
-    enabled: wanted.length > 0,
+    enabled: wanted.length > 0 && inFront,
     staleTime: 4 * 60_000,
     refetchInterval: 4 * 60_000,
     placeholderData: keepPreviousData,
   });
-  return query.data ?? {};
+  return query.data ?? NO_URLS;
 }
 
 export function useRefresh() {
@@ -97,13 +99,14 @@ export function useUserSignals() {
 }
 
 /** Newest page first from the server; `data` is one list, oldest first. */
-export function useMessages(matchId: string) {
+export function useMessages(matchId: string, inFront = true) {
   const api = useApi();
   const query = useInfiniteQuery({
     queryKey: ['messages', matchId],
     queryFn: ({ pageParam }) => api.messages(matchId, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => (page.length === MESSAGE_PAGE ? page[0]!.created_at : undefined),
+    enabled: inFront,
     refetchInterval: 15_000,
   });
   const pages = query.data?.pages;

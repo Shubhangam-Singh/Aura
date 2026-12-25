@@ -31,7 +31,7 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
 
   if (!visible) return null;
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal accessibilityLabel={title} aria-label={title} transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.shade} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
       <RNAnimated.View accessibilityViewIsModal

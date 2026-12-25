@@ -3,8 +3,10 @@ import { AppState, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
-import { Figtree_400Regular, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
+// One file each: importing the family would put every weight in the app.
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
+import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { addNetworkStateListener } from 'expo-network';
@@ -12,6 +14,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CrashBoundary } from '../src/features/common/CrashBoundary';
 import Constants from 'expo-constants';
+import { DemoLabel } from '../src/demo/DemoLabel';
 import { config } from '../src/lib/config';
 import { ApiProvider, useApi, useUserId } from '../src/lib/context';
 import { forgetPrivateDrafts } from '../src/lib/prefs';
@@ -27,14 +30,17 @@ if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (s) => focusManager.setFocused(s === 'active'));
 }
 
+const isDemoApp = Constants.expoConfig?.extra?.demoBuild === true;
+
 export default function RootLayout() {
-  const [app] = useState(() => startApp(() => config(Constants.expoConfig?.extra?.demoBuild === true)));
+  const [app] = useState(() => startApp(() => config(isDemoApp)));
   const [client] = useState(newQueryClient);
   const [fontsReady] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_600SemiBold });
 
   return (
     <SafeAreaProvider style={{ backgroundColor: color.ink }}>
       <StatusBar style="light" />
+      {isDemoApp ? <DemoLabel /> : null}
       {'problem' in app ? (
         <Screen>
           <Empty title="This build cannot start" body={app.problem} />

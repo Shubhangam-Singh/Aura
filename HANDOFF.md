@@ -1,15 +1,15 @@
 # Handoff
 
 Updated: 2026-12-25 UTC by Claude Code
-Branch: polish/foundation   Phase: FINAL_POLISH section 3   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/3
+Branch: polish/e2e   Phase: FINAL_POLISH section 6   Pull requests: 2 and 3 are merged
 
 ## Next step
-Section 2 is merged. Sections 3 to 5 are on this branch, pull request 3: review rounds 1 and 2 are fixed, a last check is running. Then section 6 on `polish/e2e`.
+Sections 2 to 5 are on `main`. This branch holds section 6 (journeys, performance, accessibility) and the first version of the Android workflow. Review, merge, then start the workflow (section 7) with `gh api`.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
 - Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
-- `apps/mobile/e2e/*.mjs` walkthroughs still follow the old screens. They are replaced in section 6.
+- `pnpm e2e [times]` runs all journeys. `apps/mobile/e2e/capture.mjs` takes pictures of 97 states from the demo (`AXE=1` adds accessibility checks).
 
 ## Checks
 | Check | Result | When |
@@ -18,7 +18,8 @@ Section 2 is merged. Sections 3 to 5 are on this branch, pull request 3: review 
 | Unit tests (shared 25, web 4, mobile 88) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
-| Browser walkthroughs (app, admin) | pass | 2026-12-25, fresh clone |
+| All 12 journeys and the break-it list, real local server | pass, 3 times in a row | 2026-12-25 |
+| Accessibility (axe), app and website | clean | 2026-12-25 |
 | Android JavaScript bundle | compiles in CI | 2026-12-25 |
 | Load test, 300 joins in 5 minutes, local | p95 join 34 ms, no errors | 2026-12-25 |
 | Secret scan | clean | 2026-12-25 |

@@ -55,7 +55,7 @@ export function SignIn() {
           <T tone="muted">We sent a 6-digit code to</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md }}>
             <T variant="strong" style={{ flexShrink: 1 }}>{sentTo}</T>
-            <TextLink title="Change" label="Use another email" onPress={leave} />
+            <TextLink title="Change" label="Change the email address" onPress={leave} />
           </View>
         </View>
         <CodeInput value={code} bad={!!error} onChange={(digits) => {

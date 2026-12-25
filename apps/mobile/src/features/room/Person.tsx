@@ -13,7 +13,7 @@ export function Person() {
   useNoScreenshots();
   const focused = useIsFocused();
   const session = useSession();
-  const room = useRoom(session.data?.event_id);
+  const room = useRoom(session.data?.event_id, focused);
   const sent = useSent();
   const matches = useMatches();
   const member = room.data?.find((m) => m.user_id === id);

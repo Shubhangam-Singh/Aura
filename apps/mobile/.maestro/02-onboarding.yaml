@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+---
+- tapOn: "Code"
+- inputText: ${CODE}
+- extendedWaitUntil: { visible: "When.were.you.born.*", timeout: 30000 }
+- tapOn: "Day"
+- inputText: "05"
+- inputText: "03"
+- inputText: "2003"
+- takeScreenshot: 03-birth-date-keyboard
+- tapOn: "Continue"
+- tapOn: "Yes, I am.*"
+- extendedWaitUntil: { visible: "Your.first.name", timeout: 20000 }
+- tapOn: "First name"
+- inputText: "Maya"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "You.and.who.you.see", timeout: 20000 }
+# The phone's own Back button goes one step back, and nothing is lost.
+- back
+- assertVisible: "Your.first.name"
+- waitForAnimationToEnd
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "You.and.who.you.see", timeout: 20000 }
+- waitForAnimationToEnd
+- tapOn: "Woman"
+- scrollUntilVisible: { element: "Men" }
+- tapOn: "Men"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Add.your.photos", timeout: 20000 }
+- waitForAnimationToEnd
+- tapOn: "Add main photo"
+- waitForAnimationToEnd
+- takeScreenshot: 04-photo-picker

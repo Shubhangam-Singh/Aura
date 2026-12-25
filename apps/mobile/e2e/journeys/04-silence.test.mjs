@@ -22,7 +22,7 @@ test('4. pass, expire and block look the same to the sender', { timeout: 90_000 
   sent.length = 0;
   await sender.p.reload();
   const rows = await until('the sent list', () => sent.at(-1));
-  const shape = (id) => { const { id: _i, receiver_id: _r, receiver_name: _n, ...rest } = rows.find((r) => r.receiver_id === id); return rest; };
+  const shape = (id) => ({ ...rows.find((r) => r.receiver_id === id), id: '', receiver_id: '', receiver_name: '' });
   for (const w of [pia, exa, bea]) assert.deepEqual(shape(w.id), shape(wai.id), 'same as someone who has not answered');
   // On screen: the three who are still in the room show the same mark, and the profile the same words.
   const words = [];

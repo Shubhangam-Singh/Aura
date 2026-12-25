@@ -1,0 +1,120 @@
+name: Android
+# Started by hand only: Actions > Android > Run workflow. It never runs on a push, and every job has a time limit,
+# so it stays inside GitHub's free minutes. Runners: ubuntu-latest, which is included. Nothing here uses paid runners.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to build
+        type: choice
+        options: [demo, test, both]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  demo-apk:
+    name: Demo app for a phone
+    if: inputs.what != 'test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # to attach the APK to a pre-release of this private repository
+    env:
+      APP_VARIANT: demo
+      EXPO_OFFLINE: 1
+      DO_NOT_TRACK: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Check that it is only a demo
+        run: bash scripts/check-demo-apk.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk aura-demo.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: aura-demo-apk, path: aura-demo.apk, retention-days: 30 }
+      - name: Attach to a pre-release, so a phone can download it directly
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete demo --cleanup-tag --yes 2>/dev/null || true
+          gh release create demo aura-demo.apk --prerelease --target "$GITHUB_SHA" --title "Aura Demo" \
+            --notes "Made-up people only. No server, no keys. Install steps are in README.md."
+
+  test-build:
+    name: Build for the emulator
+    if: inputs.what != 'demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { EXPO_OFFLINE: 1, DO_NOT_TRACK: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: pnpm install --frozen-lockfile
+      # Without its launcher screen the app opens directly, like a real one.
+      - run: pnpm --filter @aura/mobile remove expo-dev-client
+      - working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
+      - uses: actions/upload-artifact@v4
+        with: { name: debug-apk, path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk, retention-days: 3 }
+
+  emulator:
+    name: Maestro flows on an emulator
+    needs: test-build
+    if: inputs.what != 'demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with: { name: debug-apk, path: apk }
+      - name: Local Supabase
+        run: pnpm db:start
+      - name: Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator and flows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disk-size: 4G
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
+          script: node apps/mobile/e2e/android.mjs apk/app-debug.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: emulator-run, path: apps/mobile/test-results/android, retention-days: 14 }
+      - if: always()
+        run: pnpm db:stop
