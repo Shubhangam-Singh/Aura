@@ -38,7 +38,10 @@ let failed = 0;
 function sayScreen() {
   try {
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
-    const words = [...adb('shell', 'cat', '/sdcard/ui.xml').matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
+    const xml = adb('shell', 'cat', '/sdcard/ui.xml');
+    const cursor = [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]).find((n) => / focused="true"/.test(n) && /EditText/.test(n));
+    say(`cursor in: ${cursor ? /content-desc="([^"]*)"/.exec(cursor)?.[1] || 'a field without a name' : 'no field'}`);
+    const words = [...xml.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
     say(`on screen: ${[...new Set(words)].join(' | ').slice(0, 900) || 'no words'}`);
   } catch (e) { say(`could not read the screen: ${String(e.message).split('\n')[0]}`); }
 }
@@ -135,7 +138,10 @@ try {
   const email = uniqueEmail('maya');
   const steps = async () => {
     if (!flow('01-sign-up', { EMAIL: email })) return;
-    if (!flow('02-onboarding', { CODE: await mailCode(email) })) return;
+    await sleep(1000);
+    if (!flow('02a-code', { CODE: await mailCode(email) })) return;
+    sayScreen(); // where is the cursor when the birth date opens?
+    if (!flow('02-onboarding')) return;
     // The system photo picker: the newest picture, then "Done" or "Crop".
     await sleep(3000);
     sayScreen();

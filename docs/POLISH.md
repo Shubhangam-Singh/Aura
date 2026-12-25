@@ -132,4 +132,5 @@ Workflow: `.github/workflows/android.yml`, started by hand only, included runner
 | Emulator run 1 and 2 | stopped by the setup: disk full (`No space left on device`), then the first load of the code took too long |
 | Emulator run 3 | the app runs and Welcome is complete; the development warning bar about reduced motion covered "Get started" |
 | Emulator run 4 | Android's own System UI froze while the code compiled beside it. It now compiles before the emulator starts |
+| Emulator run 5 | sign-up passes. At the birth date the first box did not have the cursor, so the typed digits were lost: being checked whether the app must change |
 | Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach |

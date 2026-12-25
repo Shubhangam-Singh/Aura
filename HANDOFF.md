@@ -13,6 +13,8 @@ download `emulator-run` from the run's page, or allow the host. A job that copie
 
 The workflow may not create releases either (`403 Resource not accessible by integration`), so the demo APK is a run artifact.
 
+Emulator, after run 5: `01-sign-up` passes, `02-onboarding` stops at the birth date. Results are in `docs/POLISH.md` section 7.
+
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
 - Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
