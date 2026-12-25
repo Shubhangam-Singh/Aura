@@ -24,8 +24,24 @@ function fail(error: { message: string }): never {
   throw new Error('request_failed');
 }
 
+const TIMEOUT_MS = 20_000;
+const UPLOAD_TIMEOUT_MS = 90_000;
+/** On crowded event Wi-Fi a request can hang for ever. After this long it counts as no connection. */
+const patient: typeof fetch = (input, init) => {
+  const stop = new AbortController();
+  const long = typeof init?.body === 'object' && init.body !== null;
+  const t = setTimeout(() => stop.abort(), long ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
+  init?.signal?.addEventListener('abort', () => stop.abort());
+  return fetch(input, { ...init, signal: stop.signal })
+    .catch((e: unknown) => {
+      throw stop.signal.aborted && !init?.signal?.aborted ? new TypeError('Network request failed') : e;
+    })
+    .finally(() => clearTimeout(t));
+};
+
 export function supabaseApi(url: string, key: string): Api {
   const db = createClient<Database>(url, key, {
+    global: { fetch: patient },
     auth: {
       storage: Platform.OS === 'web' ? undefined : secureStorage,
       autoRefreshToken: true,

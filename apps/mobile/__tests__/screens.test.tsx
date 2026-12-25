@@ -521,7 +521,8 @@ test('join: with no answer at all, Home does not claim that nobody can see them'
   await fireEvent.press(await screen.findByRole('radio', { name: /^Open/ }));
   await fireEvent.press(screen.getByRole('radio', { name: /^Show my photo/ }));
   await fireEvent.press(screen.getByRole('button', { name: 'Join' }));
-  expect(await screen.findByText('No connection')).toBeTruthy();
+  expect(await screen.findByText('Checking if you are in the room')).toBeTruthy();
+  expect(screen.getByText(/people there can already see you/)).toBeTruthy();
   expect(screen.queryByText(/nobody can see you/)).toBeNull();
 });
 

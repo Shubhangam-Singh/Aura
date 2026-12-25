@@ -8,7 +8,7 @@ import { useApi, useUserId } from '../../lib/context';
 import { clock } from '../../lib/format';
 import { success, tick } from '../../lib/haptics';
 import { loadJoinDefaults, saveJoinDefaults } from '../../lib/prefs';
-import { useMe, useMediaUrls, useRefresh } from '../../lib/queries';
+import { setJoining, useMe, useMediaUrls, useRefresh } from '../../lib/queries';
 import { Choice, Empty, ErrorState, Loading, MainAction, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { PersonCard } from '../common/PersonCard';
@@ -57,19 +57,21 @@ export function Join() {
   const join = () =>
     void run(async () => {
       let result;
+      setJoining(client, { failedAt: null });
       try {
         result = await api.joinEvent(event!.ticket, visibility!, photo!);
       } catch (e) {
-        // It may have worked although the answer was lost. Home must not say "nobody can see you" until the server has.
+        // It may have worked, or may still be on its way, although no answer came.
         const now = await api.mySession().catch(() => undefined);
         if (now?.event_id !== event!.event_id) {
-          if (now === undefined) void client.resetQueries({ queryKey: ['session'] });
+          setJoining(client, { failedAt: Date.now() });
           throw e;
         }
         result = { ok: true as const };
       }
+      setJoining(client, null);
       if (!result.ok) {
-        void client.resetQueries({ queryKey: ['session'] });
+        void refresh('session');
         return result;
       }
       success();

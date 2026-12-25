@@ -35,7 +35,7 @@ export function MatchProfileScreen() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {p.vibe_tags.map((t) => <Chip key={t} label={tagInfo(t)?.label ?? t} dot={tagInfo(t)?.color} />)}
           </View>
-          {p.bio ? <T>{p.bio}</T> : null}
+          {p.bio ? <T asWritten>{p.bio}</T> : null}
           <T tone="muted">{`Open to: ${INTENTS.find((x) => x.id === p.intent)?.label.toLowerCase() ?? 'not said'}`}</T>
           {p.photo_paths.slice(1).map((path) => (
             <Portrait key={path} tags={p.vibe_tags} seed={p.user_id} path={path} url={urls[path]} name={p.first_name}

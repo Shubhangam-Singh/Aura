@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { open } from '../../lib/open';
 import { IDENTITY, LEGAL_PAGES, type IconName } from '@aura/shared';
 import { Aura, color, Icon, MainAction, radius, Screen, space, T } from '../../ui';
 
@@ -14,10 +14,10 @@ export function Welcome() {
   return (
     <Screen
       footer={
-        <MainAction title="Get started" onPress={() => router.push('/sign-in')}>
+        <MainAction title="Get started" onPress={() => open('/sign-in')}>
           <View style={styles.links}>
             {LEGAL_PAGES.filter((p) => SHORT[p.slug]).map((p) => (
-              <Pressable key={p.slug} accessibilityRole="link" accessibilityLabel={p.title} onPress={() => router.push(`/legal/${p.slug}`)} style={styles.link}>
+              <Pressable key={p.slug} accessibilityRole="link" accessibilityLabel={p.title} onPress={() => open(`/legal/${p.slug}`)} style={styles.link}>
                 <T variant="small" style={{ textDecorationLine: 'underline' }}>{SHORT[p.slug]}</T>
               </Pressable>
             ))}

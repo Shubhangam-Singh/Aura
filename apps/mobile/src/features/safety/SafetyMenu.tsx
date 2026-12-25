@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
+import { open as openScreen } from '../../lib/open';
 import type { IconName } from '@aura/shared';
 import { useApi } from '../../lib/context';
 import { useRefresh } from '../../lib/queries';
@@ -46,7 +46,7 @@ export function SafetyMenu({ userId, name, contextType, contextId, onBlocked, it
           <Row icon="report" label={`Report ${name}`} detail="A person will look at it." danger accessibilityLabel={`Report ${name}`}
             onPress={() => {
               setOpen(false);
-              router.push({ pathname: '/report', params: { userId, name, contextType, contextId: contextId ?? '' } });
+              openScreen({ pathname: '/report', params: { userId, name, contextType, contextId: contextId ?? '' } });
             }} />
         </Section>
         <T variant="small">They are never told.</T>

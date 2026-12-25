@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Linking, Share, View } from 'react-native';
-import { router } from 'expo-router';
+import { open as openScreen } from '../../lib/open';
 import { useQuery } from '@tanstack/react-query';
 import { EMERGENCY_NUMBER, REPORT_REASONS } from '@aura/shared';
 import { useApi } from '../../lib/context';
@@ -31,7 +31,7 @@ export function Safety() {
   const [open, setOpen] = useState<Person | null>(null);
 
   const report = (userId: string, name: string, contextType: 'profile' | 'chat', contextId = '') =>
-    router.push({ pathname: '/report', params: { userId, name, contextType, contextId } });
+    openScreen({ pathname: '/report', params: { userId, name, contextType, contextId } });
   const failed = blocked.error ?? past.error ?? reports.error;
   const loading = blocked.isPending || past.isPending || reports.isPending;
 
