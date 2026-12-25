@@ -1,5 +1,6 @@
 // Opens any state directly, in development and in the demo app only.
-// Browser: http://localhost:8081/?demo=chat   Add &net=offline, loading, slow or error, or &refuse=room_full.
+// Browser: http://localhost:8081/?demo=chat   Add &net=offline, loading, slow or error, or &refuse=room_full
+// (or &refuse=verifyCode:wrong_email_code for one call only).
 import { type Api, OfflineError } from '../lib/api';
 import { demoApi, emptyMe, readyMe, type DemoOptions } from './demoApi';
 
@@ -9,6 +10,10 @@ const inside: DemoOptions = { signedIn: true, me, inRoom: 154, compliments: 1, c
 export const SCENARIOS: Record<string, DemoOptions> = {
   new: { alive: true },
   'part-way': { signedIn: true, me: { ...emptyMe(), has_birth_date: true, age: 21, first_name: 'Asha' } },
+  tags: { signedIn: true, me: { ...me, state: 'onboarding', verification_status: 'none', vibe_tags: [], intent: null } },
+  intent: { signedIn: true, me: { ...me, state: 'onboarding', verification_status: 'none', intent: null } },
+  selfie: { signedIn: true, me: { ...me, state: 'onboarding', verification_status: 'none' } },
+  terms: { signedIn: true, me: { ...me, state: 'onboarding', verification_status: 'pending' } },
   'selfie-rejected': { signedIn: true, me: { ...me, state: 'onboarding', verification_status: 'rejected', verification_note: 'Your face was too dark to see' } },
   home: { signedIn: true, me },
   waiting: { signedIn: true, me: { ...me, verification_status: 'pending', photos: [{ ...me.photos[0]!, status: 'pending' }] } },
@@ -47,7 +52,8 @@ export function troubled(api: Api, net: string | null, refuse: string | null): A
         if (net === 'error') throw new Error('request_failed');
         if (net === 'loading' && READS.has(key)) return new Promise(() => undefined);
         if (net === 'slow') await new Promise((r) => setTimeout(r, 3000));
-        if (refuse && (!READS.has(key) || key === 'previewEvent')) return { ok: false, error: refuse };
+        const [only, code] = refuse?.includes(':') ? refuse.split(':') : [null, refuse];
+        if (code && (only ? only === key : !READS.has(key) || key === 'previewEvent')) return { ok: false, error: code };
         return (real as (...a: unknown[]) => unknown).apply(target, args);
       };
     },

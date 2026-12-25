@@ -1,3 +1,4 @@
+import { tidy } from '../src/ui/Text';
 import { readConfig } from '../src/lib/config';
 import { chunked, type KeyValue } from '../src/lib/chunkedStorage';
 import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/demo/demoApi';
@@ -197,5 +198,13 @@ describe('going back in onboarding', () => {
     expect(stepShown('intent', 'terms')).toBe('intent');
     expect(stepShown('intent', null)).toBe('intent');
     expect(stepAfter('name')).toBe('preferences');
+  });
+});
+
+describe('last words', () => {
+  it('keeps two short ones together and leaves long ones free to wrap', () => {
+    expect(tidy('Compliment someone, with one kind line.')).toBe('Compliment someone, with one kind\u00A0line.');
+    expect(tidy('Two words')).toBe('Two words');
+    expect(tidy('Write to someone@averylongcollege.example today')).toBe('Write to someone@averylongcollege.example today');
   });
 });

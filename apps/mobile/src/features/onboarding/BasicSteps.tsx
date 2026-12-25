@@ -4,8 +4,9 @@ import { router } from 'expo-router';
 import { ageOn, LEGAL_DOCS, nameSchema, parseBirthDate, TERMS_VERSION } from '@aura/shared';
 import type { Result } from '../../lib/api';
 import { useApi } from '../../lib/context';
-import { Aura, Button, color, Field, Icon, MainAction, radius, space, T } from '../../ui';
+import { Aura, Button, Field, MainAction, Sheet, space, T } from '../../ui';
 import type { InputRef } from '../../ui/Field';
+import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
 import { GenderPicker, IntentPicker, TagPicker } from './pickers';
 import { StepScreen } from './StepScreen';
@@ -34,10 +35,7 @@ export function BirthDateStep({ me, draft, edit, saved }: StepProps) {
   if (me.has_birth_date) {
     return (
       <StepScreen title="When were you born?" action={<MainAction title="Continue" onPress={() => void saved()} />}>
-        <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg }}>
-          <Icon name="lock" tint={color.muted} />
-          <T style={{ flex: 1 }}>{`You are ${me.age}. This is saved and cannot be changed here.`}</T>
-        </View>
+        <Field label="Age" hideLabel value={`${me.age}`} editable={false} hint="This is saved and cannot be changed here." />
       </StepScreen>
     );
   }
@@ -46,21 +44,17 @@ export function BirthDateStep({ me, draft, edit, saved }: StepProps) {
   const missing = !day || !month || !year ? 'Enter the day, month and year.'
     : year.length < 4 ? 'Enter all four digits of the year.'
       : !date ? 'That date does not exist. Check it.' : null;
-  const change = (patch: Partial<StepProps['draft']>) => { setConfirming(false); setError(null); edit(patch); };
-
-  function next() {
-    // It cannot be edited later, so ask once, with the age spelled out.
-    if (!confirming) return setConfirming(true);
+  const change = (patch: Partial<StepProps['draft']>) => { setError(null); edit(patch); };
+  const save = () =>
     void run(async () => {
       const result = await api.setBirthDate(date!);
       await saved(); // an under-18 answer changes the whole screen, so reload either way
       return result;
     });
-  }
 
   return (
-    <StepScreen title="When were you born?" note="For adults only. Others just see your age."
-      action={<MainAction title={confirming ? `Yes, I am ${ageOn(date!)}` : 'Continue'} missing={missing} error={error} busy={busy} onPress={next} />}>
+    <StepScreen title="When were you born?" note="18 and over. Others only see your age."
+      action={<MainAction title="Continue" missing={missing} onPress={() => setConfirming(true)} />}>
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}>
           <Field label="Day" value={day} keyboardType="number-pad" maxLength={2} autoFocus={!day}
@@ -75,12 +69,14 @@ export function BirthDateStep({ me, draft, edit, saved }: StepProps) {
             onChangeText={(v) => change({ year: v.replace(/\D/g, '') })} />
         </View>
       </View>
-      {confirming ? (
-        <View style={{ gap: space.xs, backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg }} accessibilityLiveRegion="polite">
-          <T variant="heading">{`You are ${ageOn(date!)}. Is that right?`}</T>
-          <T tone="muted">After this, your date of birth is locked.</T>
-        </View>
-      ) : null}
+      {/* It cannot be changed later, so ask once. The answer that locks it is never where Continue was,
+          so a double tap cannot give it by accident. */}
+      <Sheet visible={confirming && !!date} title={date ? `You are ${ageOn(date)}. Is that right?` : ''} onClose={() => setConfirming(false)}>
+        <T tone="muted">After this, your date of birth is locked.</T>
+        {error ? <T tone="danger" accessibilityRole="alert">{error}</T> : null}
+        <Button title={date ? `Yes, I am ${ageOn(date)}` : ''} busy={busy} onPress={save} />
+        <Button title="Change the date" kind="secondary" disabled={busy} onPress={() => setConfirming(false)} />
+      </Sheet>
     </StepScreen>
   );
 }
@@ -92,12 +88,12 @@ export function NameStep({ me, draft, edit, saved }: StepProps) {
   // A reviewer checks the name together with the selfie, so it locks once that is sent.
   const locked = me.verification_status === 'pending' || me.verification_status === 'approved';
   return (
-    <StepScreen title="Your first name" note={locked ? undefined : 'Your real one. It locks with your selfie.'}
+    <StepScreen title="Your first name" note={locked ? undefined : 'Use your real one. You can’t change it after your selfie.'}
       action={
         <MainAction title="Continue" missing={parsed.success ? null : 'Enter your first name.'} error={error} busy={busy}
           onPress={() => (locked ? void saved() : save(() => api.updateProfile({ first_name: parsed.data! })))} />
       }>
-      <Field label="First name" value={locked ? (me.first_name ?? '') : draft.name} editable={!locked} autoFocus={!draft.name}
+      <Field label="First name" hideLabel value={locked ? (me.first_name ?? '') : draft.name} editable={!locked} autoFocus={!draft.name}
         onChangeText={(name) => { setError(null); edit({ name }); }} autoComplete="given-name" maxLength={30} returnKeyType="done"
         hint={locked ? 'Locked, because it was sent with your selfie.' : undefined}
         onSubmitEditing={() => parsed.success && !locked && save(() => api.updateProfile({ first_name: parsed.data }))} />
@@ -110,7 +106,8 @@ export function PreferencesStep({ draft, edit, saved }: StepProps) {
   const { busy, error, save } = useSave(saved);
   const missing = !draft.gender ? 'Choose the one that fits you.' : !draft.showMe.length ? 'Choose who you want to see.' : null;
   return (
-    <StepScreen title="Who you want to see" note="This is private. It only decides who appears, and nobody is ever told."
+    <StepScreen title="You and who you see" toEnd={!!draft.gender}
+      note="This is private. It only decides who appears, and nobody is ever told."
       action={<MainAction title="Continue" missing={missing} error={error} busy={busy} onPress={() => save(() => api.setPreferences(draft.gender!, draft.showMe))} />}>
       <GenderPicker gender={draft.gender} showMe={draft.showMe} onGender={(gender) => edit({ gender })} onShowMe={(showMe) => edit({ showMe })} />
     </StepScreen>
@@ -122,7 +119,7 @@ export function TagsStep({ me, draft, edit, saved }: StepProps) {
   const { busy, error, save } = useSave(saved);
   const left = 3 - draft.tags.length;
   return (
-    <StepScreen title="Pick three vibes" note="They make your aura: a colour field nobody else has."
+    <StepScreen title="Pick three vibes" note="They blend into an aura that is only yours."
       action={
         <MainAction title="Continue" missing={left > 0 ? `${draft.tags.length} of 3 picked. Pick ${left} more.` : null} error={error} busy={busy}
           onPress={() => save(() => api.updateProfile({ vibe_tags: draft.tags }))} />
@@ -133,7 +130,7 @@ export function TagsStep({ me, draft, edit, saved }: StepProps) {
   );
 }
 
-export function IntentStep({ draft, edit, saved }: StepProps) {
+export function IntentStep({ me, draft, edit, saved }: StepProps) {
   const api = useApi();
   const { busy, error, save } = useSave(saved);
   return (
@@ -142,6 +139,9 @@ export function IntentStep({ draft, edit, saved }: StepProps) {
         <MainAction title="Continue" missing={draft.intent ? null : 'Choose one. You can change it later.'} error={error} busy={busy}
           onPress={() => save(() => api.updateProfile({ intent: draft.intent! }))} />
       }>
+      <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <Aura tags={draft.tags} seed={me.id} style={{ width: 160, height: 160, borderRadius: 80 }} />
+      </View>
       <IntentPicker intent={draft.intent} onChange={(intent) => edit({ intent })} />
     </StepScreen>
   );
@@ -152,24 +152,31 @@ export function TermsStep({ saved }: StepProps) {
   const { busy, error, save } = useSave(saved);
   const guidelines = LEGAL_DOCS.find((d) => d.slug === 'guidelines')!;
   return (
-    <StepScreen title="Before you join in"
+    <StepScreen title="Before you join in" note="These are our Community Guidelines."
       action={
         <MainAction title="I agree" error={error} busy={busy}
           onPress={() => save(async () => {
             const accepted = await api.acceptTerms(TERMS_VERSION);
             return accepted.ok ? api.completeOnboarding() : accepted;
-          })} />
+          })}>
+          <T variant="small" center>You also accept the documents below.</T>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.lg, marginTop: -space.sm }}>
+            <TextLink title="Terms" onPress={() => router.push('/legal/terms')} />
+            <TextLink title="Privacy Policy" onPress={() => router.push('/legal/privacy')} />
+          </View>
+        </MainAction>
       }>
       {guidelines.sections.map((s) => (
         <View key={s.heading} style={{ gap: space.xs }}>
           <T variant="strong">{s.heading}</T>
-          {s.body.map((line) => <T key={line} tone="muted">{line}</T>)}
+          {s.body.map((line) => s.body.length === 1 ? <T key={line} tone="muted">{line}</T> : (
+            <View key={line} style={{ flexDirection: 'row', gap: space.sm }}>
+              <T tone="muted" aria-hidden>•</T>
+              <T tone="muted" style={{ flex: 1 }}>{line}</T>
+            </View>
+          ))}
         </View>
       ))}
-      <View style={{ gap: space.sm }}>
-        <Button title="Read the Terms" kind="secondary" onPress={() => router.push('/legal/terms')} />
-        <Button title="Read the Privacy Policy" kind="secondary" onPress={() => router.push('/legal/privacy')} />
-      </View>
     </StepScreen>
   );
 }

@@ -35,7 +35,17 @@ const SHOTS = [
   ['email', '/sign-in'],
   ['email-wrong', '/sign-in', async (h) => h.type('Email', 'asha@')],
   ['code', '/sign-in', code],
-  ['code-wrong', '/sign-in?refuse=wrong_email_code', async (h) => h.type('Email', 'a@college.test')],
+  ['code-wrong', '/sign-in?refuse=verifyCode:wrong_email_code', async (h) => { await code(h); await h.type('Code', '123456'); }],
+  ['birth-locked', '/onboarding?demo=part-way', async (h) => { for (let i = 0; i < 2; i++) { await h.wait(400); await h.tap('Back'); } }],
+  ['tags', '/onboarding?demo=tags'],
+  ['tags-two', '/onboarding?demo=tags', async (h) => { await h.wait(400); await h.tap('Music'); await h.tap('Chai'); }],
+  ['intent', '/onboarding?demo=intent'],
+  ['selfie', '/onboarding?demo=selfie', async (h) => h.wait(1200)],
+  ['selfie-taken', '/onboarding?demo=selfie', async (h) => { await h.wait(1500); await h.tap('Take selfie'); await h.see('Take it again'); }],
+  ['selfie-help', '/onboarding?demo=selfie', async (h) => { await h.wait(800); await h.pick('link', 'How this works'); }],
+  ['selfie-sent', '/onboarding?demo=terms', async (h) => { await h.wait(400); await h.tap('Back'); }],
+  ['terms', '/onboarding?demo=terms'],
+  ['step-menu', '/onboarding?demo=part-way', async (h) => { await h.wait(400); await h.tap('More'); }],
   ['birth', '/sign-in', signedUp],
   ['birth-confirm', '/sign-in', async (h) => { await signedUp(h); await h.type('Day', '5'); await h.type('Month', '3'); await h.type('Year', '2003'); await h.tap('Continue'); }],
   ['preferences', '/onboarding?demo=part-way'],
@@ -150,6 +160,14 @@ async function take(size, [name, link, act], context) {
   await page.screenshot({ path: `${out}/${size}/${name}.png` });
   await page.close();
 }
+
+// The development server builds the app on the first visit, so wait for that before timing anything.
+const warm = await browser.newPage();
+for (let i = 0; i < 20; i++) {
+  await warm.goto(APP, { waitUntil: 'load', timeout: 60_000 });
+  if (await warm.locator('#root *').first().waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+}
+await warm.close();
 
 await Promise.all(sizes.split(',').map(async (size) => {
   const [width, height] = size.split('x').map(Number);

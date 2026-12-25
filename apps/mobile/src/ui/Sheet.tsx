@@ -33,6 +33,7 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.shade} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
+      <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
       <RNAnimated.View accessibilityViewIsModal
         style={[styles.sheet, { paddingBottom: insets.bottom + space.xl, transform: [{ translateY: drag }] }]}>
         <View {...pan.panHandlers} style={styles.top}>
@@ -44,6 +45,7 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
         </View>
         <ScrollView contentContainerStyle={{ gap: space.md }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </RNAnimated.View>
+      </View>
     </Modal>
   );
 }
@@ -70,7 +72,8 @@ export function Confirm({ visible, title, body, action, busy, error, onConfirm, 
 }
 
 const styles = StyleSheet.create({
-  shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
+  // Behind the whole sheet, so nothing bright shows beside its corners or under it while dragging.
+  shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     backgroundColor: color.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
     paddingHorizontal: gutter, maxHeight: '85%', width: '100%', maxWidth: 560, alignSelf: 'center',

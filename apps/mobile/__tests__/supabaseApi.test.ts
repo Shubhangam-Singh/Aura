@@ -1,5 +1,6 @@
 // The real client class against a pretend network: what it sends, and how it reads the answers.
 import { MESSAGE_PAGE, OfflineError } from '../src/lib/api';
+import { startApp } from '../src/lib/startApp';
 import { supabaseApi } from '../src/lib/supabaseApi';
 
 const mockStore = new Map<string, string>();
@@ -58,6 +59,8 @@ test('messages: newest page first, then the ones before a time, oldest first on 
   expect((await api.messages('m')).map((m) => m.id)).toEqual(['1', '2']);
   await api.messages('m', '2026-01-01T00:00:00Z');
   expect(calls[0]!.url).not.toContain('created_at=lt');
+  // Without this the oldest page would come first, and a long chat would never show its latest messages.
+  for (const c of calls) expect(c.url).toContain('order=created_at.desc');
   expect(decodeURIComponent(calls[1]!.url)).toContain('created_at=lt.2026-01-01T00:00:00Z');
   expect(calls[1]!.url).toContain(`limit=${MESSAGE_PAGE}`);
 });
@@ -80,4 +83,15 @@ test('signing out leaves the room first, and refuses when it cannot', async () =
 test('photo links come back as full addresses', async () => {
   answer = () => ({ body: { ok: true, urls: { 'a/1.jpg': '/storage/v1/object/sign/photos/a/1.jpg?token=x' } } });
   expect(await make().mediaUrls(['a/1.jpg'])).toEqual({ 'a/1.jpg': 'https://x.supabase.co/storage/v1/object/sign/photos/a/1.jpg?token=x' });
+});
+
+test('the app talks to the real server unless the configuration says demo', async () => {
+  const real = { demo: false, url: 'https://x.supabase.co', key: 'sb_publishable_x', webBaseUrl: '', emailDomain: 'college.test', missing: false };
+  const started = startApp(() => real);
+  if ('problem' in started) throw new Error(started.problem);
+  expect(started.emailDomain).toBe('college.test');
+  await started.api.leaveEvent();
+  expect(calls[0]!.path).toBe('/rest/v1/rpc/leave_event');
+  expect(startApp(() => ({ ...real, missing: true }))).toMatchObject({ problem: expect.stringContaining('no server address') });
+  expect(startApp(() => { throw new Error('Demo mode cannot be used'); })).toEqual({ problem: 'Demo mode cannot be used' });
 });

@@ -13,7 +13,9 @@ type Props = Omit<PressableProps, 'children'> & {
 
 export function Button({ title, kind = 'primary', icon, busy, disabled, style, ...rest }: Props) {
   const off = disabled || busy;
-  const tint = kind === 'primary' ? color.ink : kind === 'danger' ? color.danger : color.bone;
+  // Waiting for something: an outline, not a faded colour, so the words stay readable and it does not shout.
+  const waiting = !!disabled && !busy;
+  const tint = waiting ? color.muted : kind === 'primary' ? color.ink : kind === 'danger' ? color.danger : color.bone;
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,7 +27,7 @@ export function Button({ title, kind = 'primary', icon, busy, disabled, style, .
         styles.base,
         styles[kind],
         state.pressed && styles.pressed,
-        off && !busy && styles.off,
+        waiting && kind !== 'quiet' && styles.waiting,
         typeof style === 'function' ? style(state) : style,
       ]}
     >
@@ -56,5 +58,5 @@ const styles = StyleSheet.create({
   quiet: { backgroundColor: 'transparent', minHeight: touch, paddingVertical: space.sm },
   danger: { backgroundColor: 'transparent', borderWidth: 1, borderColor: color.danger },
   pressed: { opacity: 0.75, transform: [{ scale: 0.985 }] },
-  off: { opacity: 0.45 },
+  waiting: { backgroundColor: 'transparent', borderWidth: 1, borderColor: color.line },
 });

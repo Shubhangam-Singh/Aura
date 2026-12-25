@@ -5,16 +5,19 @@ import { T } from './Text';
 import { color, control, font, radius, space } from './theme';
 
 export type InputRef = ComponentRef<typeof TextInput>;
-type Props = Omit<TextInputProps, 'ref'> & { label: string; error?: string | null; hint?: string; ref?: Ref<InputRef> };
+type Props = Omit<TextInputProps, 'ref'> & { label: string; error?: string | null; hint?: string;
+  /** The screen title already asks this. The label is then for screen readers only. */
+  hideLabel?: boolean;
+  ref?: Ref<InputRef> };
 
 /** Our border shows the focus, so the browser's own ring would be a second one. */
 export const noRing = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
 
-export function Field({ label, error, hint, style, ref, editable = true, onFocus, onBlur, ...rest }: Props) {
+export function Field({ label, hideLabel, error, hint, style, ref, editable = true, onFocus, onBlur, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: space.xs }}>
-      <T variant="small" aria-hidden>{label}</T>
+      {hideLabel ? null : <T variant="small" aria-hidden>{label}</T>}
       <View>
         <TextInput
           ref={ref}

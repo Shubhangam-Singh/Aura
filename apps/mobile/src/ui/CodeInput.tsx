@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { noRing, type InputRef } from './Field';
 import { T } from './Text';
-import { color, space } from './theme';
+import { color, radius, space } from './theme';
 
 const LENGTH = 6;
 
@@ -30,7 +30,7 @@ export function CodeInput({ value, onChange, bad }: { value: string; onChange: (
 const styles = StyleSheet.create({
   row: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', gap: space.sm },
   box: {
-    flex: 1, borderRadius: 12, borderWidth: 2, borderColor: color.edge, backgroundColor: color.surface,
+    flex: 1, borderRadius: radius.md, borderWidth: 1.5, borderColor: color.edge, backgroundColor: color.surface,
     alignItems: 'center', justifyContent: 'center',
   },
   active: { borderColor: color.marigold },

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { sentence } from '../../lib/format';
 import { Linking, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import { POSES } from '@aura/shared';
 import type { Me } from '../../lib/api';
 import { useApi } from '../../lib/context';
+import { sentence } from '../../lib/format';
 import { prepareImage } from '../../lib/files';
-import { Button, color, ErrorState, Icon, Loading, MainAction, radius, Sheet, space, T } from '../../ui';
+import { Aura, color, ErrorState, Icon, Loading, MainAction, radius, Sheet, space, T } from '../../ui';
+import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
 import { StepScreen } from './StepScreen';
 
@@ -39,9 +40,13 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
   if (sent) {
     return (
       <StepScreen nav={nav} title="Selfie check" action={<MainAction title="Continue" onPress={() => void saved()} />}>
-        <View style={styles.note}>
-          <Icon name="check" tint={color.seaglass} />
-          <T style={{ flex: 1 }}>Sent. A person will check it soon.</T>
+        <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl }}>
+          <Aura tags={me.vibe_tags} seed={me.id} style={{ width: 160, height: 160, borderRadius: 80 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <Icon name="check" tint={color.seaglass} />
+            <T variant="heading">Sent</T>
+          </View>
+          <T tone="muted" center>A person checks it before you can join a room.</T>
         </View>
       </StepScreen>
     );
@@ -74,9 +79,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
       <MainAction title="Allow the camera" onPress={() => void requestPermission()} />
     )
   ) : shot ? (
-    <MainAction title="Send for checking" busy={busy} error={error} onPress={send}>
-      <Button title="Take it again" kind="secondary" disabled={busy} onPress={() => { setShot(null); setError(null); }} />
-    </MainAction>
+    <MainAction title="Send for checking" busy={busy} error={error} onPress={send} />
   ) : (
     <MainAction title="Take selfie" busy={taking} error={error} missing={ready ? null : 'Starting the camera…'} onPress={() => void take()} />
   );
@@ -86,14 +89,17 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
       {me.verification_status === 'rejected' ? (
         <View style={styles.note}>
           <Icon name="alert" tint={color.danger} />
-          <T style={{ flex: 1 }}>{`Your last selfie was not approved. ${me.verification_note ? `${sentence(me.verification_note)} ` : ''}Try again below.`}</T>
+          <View style={{ flex: 1 }}>
+            <T variant="strong">Your last selfie was not approved</T>
+            {me.verification_note ? <T tone="muted">{sentence(me.verification_note)}</T> : null}
+          </View>
         </View>
       ) : null}
       {!request ? (
         error ? <ErrorState what="the selfie check" error={null} onRetry={() => setAttempt((a) => a + 1)} /> : <Loading label="Getting your pose" />
       ) : (
         <>
-          <T variant="strong" accessibilityLiveRegion="polite">{POSES[request.pose_code] ?? 'Look at the camera'}.</T>
+          <T variant="strong" accessibilityLiveRegion="polite">{shot ? 'Is your face clear, and the pose in the picture?' : `${POSES[request.pose_code] ?? 'Look at the camera'}.`}</T>
           <View style={styles.frame}>
             {!granted ? (
               <View style={styles.center}>
@@ -107,7 +113,12 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
                 onMountError={() => setError('The camera could not start. Close other apps that use it and try again.')} />
             )}
           </View>
-          <Button title="How this works" kind="quiet" onPress={() => setHelp(true)} />
+          {/* The same height in both states, so the picture you judge is the one you framed. */}
+          <View style={{ alignItems: 'center' }}>
+            <T variant="small" center>Only a reviewer sees it. It is deleted within 7 days of the decision.</T>
+            {shot ? <TextLink title="Take it again" disabled={busy} onPress={() => { setShot(null); setReady(false); setError(null); }} />
+              : <TextLink title="How this works" onPress={() => setHelp(true)} />}
+          </View>
         </>
       )}
       <Sheet visible={help} title="How this works" onClose={() => setHelp(false)}>

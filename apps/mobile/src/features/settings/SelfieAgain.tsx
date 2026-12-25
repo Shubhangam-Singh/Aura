@@ -12,5 +12,5 @@ export function SelfieAgain() {
       </Screen>
     );
   }
-  return <SelfieStep me={me.data} nav={<Header title="New selfie" />} saved={() => me.refetch().then(goBack)} />;
+  return <SelfieStep me={me.data} nav={<Header title="" />} saved={() => me.refetch().then(goBack)} />;
 }

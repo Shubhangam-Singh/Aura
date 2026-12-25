@@ -12,7 +12,8 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
-const FALLBACK = '#A89D92';
+/** Nearly dark, so an aura lights up one vibe at a time. */
+const FALLBACK = '#3D342E';
 
 /**
  * Three soft colour blobs, one per tag, placed from the person's id.
