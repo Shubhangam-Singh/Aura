@@ -19,9 +19,14 @@ export function SelfieStep({ me, done, progress, signOut }: StepProps) {
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { busy, error, setError, run } = useAction();
+  const finished = useRef(done);
+  finished.current = done;
 
   useEffect(() => {
-    void run(() => api.startVerification()).then((r) => r?.ok && setRequest({ id: r.id, pose_code: r.pose_code }));
+    void run(() => api.startVerification()).then((r) => {
+      if (r?.ok) setRequest({ id: r.id, pose_code: r.pose_code });
+      else if (r?.error === 'already_done') finished.current();
+    });
   }, [api, run, attempt]);
 
   async function take() {

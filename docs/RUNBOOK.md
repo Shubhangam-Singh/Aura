@@ -17,14 +17,15 @@
 6. Function secrets: `APP_ENV=production`, and `PUSH_PROVIDER=expo` only if you want notifications. That sends
    push tokens and the text "You have something new" to Expo. Notifications also need `EAS_PROJECT_ID` in the
    app build (README).
-7. Schedule the maintenance function every minute (files are only removed from storage by it). In the SQL
-   editor, with `pg_net` enabled and the key kept in Vault:
-   `select vault.create_secret('<secret key>', 'service_key');`
+7. Schedule the maintenance function every minute. **Without it, selfies and removed photos are never deleted
+   from storage.** Make a random secret (`openssl rand -hex 32`), set it as the function secret
+   `MAINTENANCE_SECRET`, and in the SQL editor (with `pg_net` enabled):
+   `select vault.create_secret('<the same secret>', 'maintenance_secret');`
    `select cron.schedule('aura-files', '* * * * *', $$ select net.http_post(
       url := 'https://<ref>.supabase.co/functions/v1/maintenance',
-      headers := jsonb_build_object('authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))) $$);`
-   Not tested: there is no hosted project yet. The function compares against its `SUPABASE_SERVICE_ROLE_KEY`;
-   check the response in the function logs.
+      headers := jsonb_build_object('authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'maintenance_secret'))) $$);`
+   **Then check it works** (not tested: there is no hosted project yet). After two minutes:
+   `select status_code from net._http_response order by id desc limit 3;` must show 200.
 8. Deploy `apps/web` (any Next.js host) with the `NEXT_PUBLIC_*` values. Put its address in
    `EXPO_PUBLIC_WEB_BASE_URL`. (paid? domain)
 9. Set your support email and bundle ID in `packages/shared/src/identity.json`.

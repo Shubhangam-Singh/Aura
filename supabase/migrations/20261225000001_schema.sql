@@ -238,6 +238,8 @@ create table public.reports (
   details text not null default '' check (char_length(details) <= 1000),
   status text not null default 'received' check (status in ('received', 'reviewed')),
   priority text not null default 'normal' check (priority in ('urgent', 'normal')),
+  -- False when this reporter may not hide anyone by themselves (see report_user).
+  counts boolean not null default true,
   created_at timestamptz not null default now(),
   reviewed_at timestamptz,
   check (reporter_id <> reported_id)

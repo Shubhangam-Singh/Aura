@@ -48,10 +48,11 @@ export function Chat() {
   const { refetch } = messages;
   useEffect(() => api.subscribe(`match:${id}`, () => void refetch()), [api, id, refetch]);
   useEffect(() => void chatTipSeen().then((seen) => setTip(!seen)), []);
-  const count = messages.data?.length ?? 0;
+  // Keyed on the newest message: the count stops changing once the list is full.
+  const newest = messages.data?.at(-1)?.id;
   useEffect(() => {
     void api.markRead(id).then(() => refresh('matches'), () => undefined);
-  }, [api, id, count, refresh]);
+  }, [api, id, newest, refresh]);
 
   async function deliver(clientId: string, body: string) {
     setBox((b) => addPending(b, clientId, body));
@@ -72,7 +73,8 @@ export function Chat() {
     void deliver(randomUUID(), body);
   }
 
-  if (matches.isPending || messages.isPending) {
+  // Just matched: the list may still be catching up, which is not the same as ended.
+  if (matches.isPending || messages.isPending || (!match && matches.isFetching)) {
     return (
       <Screen>
         <Loading label="Opening chat" />

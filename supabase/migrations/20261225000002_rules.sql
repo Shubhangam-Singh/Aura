@@ -205,12 +205,20 @@ language sql set search_path = '' as $$
   select p_user where exists (select 1 from public.push_tokens t where t.user_id = p_user)
 $$;
 
+-- Removes invisible characters and turns Devanagari and Tamil digits into 0-9 before any check.
+create function private.plain_text(p_text text) returns text
+language sql immutable set search_path = '' as $$
+  select translate(
+    regexp_replace(lower(coalesce(p_text, '')), '[\u00AD\u200B-\u200F\u2060\uFEFF]', '', 'g'),
+    '०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯', '01234567890123456789')
+$$;
+
 -- Text filter. 'block' is refused visibly, 'flag' is delivered and queued for review.
 create function private.check_text(p_text text) returns text
 language sql stable set search_path = '' as $$
   with n as (
-    select translate(lower(coalesce(p_text, '')), '013457@$!', 'oieastasi') as folded,
-           lower(coalesce(p_text, '')) as plain
+    select translate(private.plain_text(p_text), '013457@$!', 'oieastasi') as folded,
+           private.plain_text(p_text) as plain
   ),
   hits as (
     select t.severity
@@ -231,7 +239,7 @@ $$;
 
 create function private.has_phone_number(p_text text) returns boolean
 language sql immutable set search_path = '' as $$
-  select coalesce(p_text, '') ~ '([0-9][ \-\.\(\)]{0,2}){9,}[0-9]'
+  select private.plain_text(p_text) ~ '([0-9][ \-\.\(\)/_]{0,2}){9,}[0-9]'
 $$;
 
 grant select (id, match_id, sender_id, client_id, body, created_at) on public.messages to authenticated;
@@ -249,7 +257,8 @@ declare v_flag text;
 begin
   select flag into v_flag from private.email_flags where email_hash = private.email_hash(new.email);
   insert into public.profiles (id, status)
-  values (new.id, case when v_flag in ('under_review', 'suspended', 'banned') then v_flag else 'onboarding' end);
+  -- 'under_review' is applied when sign-up finishes (complete_onboarding), so nothing looks different before.
+  values (new.id, case when v_flag in ('suspended', 'banned') then v_flag else 'onboarding' end);
   insert into public.profile_private (user_id) values (new.id);
   if v_flag = 'underage' then
     insert into private.age_blocks (user_id) values (new.id);

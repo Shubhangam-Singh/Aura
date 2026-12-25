@@ -64,6 +64,8 @@ declare
   v_report uuid;
   v_urgent boolean;
   v_met boolean;
+  v_counts boolean;
+  v_old jsonb;
   v_snapshot jsonb;
 begin
   if p_reason is null or p_reason not in ('under_18', 'harassment', 'threats', 'sexual_content',
@@ -78,6 +80,12 @@ begin
   perform private.user_lock('reported:' || p_reported_id::text);
 
   v_met := private.have_met(v_uid, p_reported_id);
+  -- A report is always recorded for a moderator. It cannot hide anyone by itself if the reporter is
+  -- not in good standing, was blocked by that person first, or had an earlier report on them closed.
+  v_counts := (select status from public.profiles where id = v_uid) = 'active'
+    and not exists (select 1 from public.blocks where blocker_id = p_reported_id and blocked_id = v_uid)
+    and not exists (select 1 from public.reports
+                     where reporter_id = v_uid and reported_id = p_reported_id and status = 'reviewed');
   -- The block never depends on whether the report is accepted.
   if p_block then perform public.block_user(p_reported_id); end if;
 
@@ -108,10 +116,22 @@ begin
   select id into v_report from public.reports
    where reporter_id = v_uid and reported_id = p_reported_id and reason = p_reason and status = 'received';
   if v_report is not null then
-    -- Reporting again adds what has happened since, without counting twice.
+    -- Reporting again adds what has happened since. Earlier copies, and the photos they name, are kept.
     update public.reports
        set details = left(btrim(details || E'\n' || coalesce(p_details, ''), E'\n'), 1000)
      where id = v_report;
+    select snapshot into v_old from private.report_evidence where report_id = v_report;
+    if v_old is not null then
+      v_snapshot := jsonb_set(v_snapshot, '{profile,photo_paths}',
+          (select coalesce(jsonb_agg(distinct x), '[]'::jsonb)
+             from jsonb_array_elements((v_old->'profile'->'photo_paths') || (v_snapshot->'profile'->'photo_paths')) x))
+        -- The first copy and the four most recent ones.
+        || jsonb_build_object('earlier',
+          (select coalesce(jsonb_agg(x order by n), '[]'::jsonb)
+             from jsonb_array_elements(coalesce(v_old->'earlier', '[]'::jsonb) || jsonb_build_array(v_old - 'earlier'))
+                  with ordinality as t(x, n)
+            where n = 1 or n > jsonb_array_length(coalesce(v_old->'earlier', '[]'::jsonb)) - 3));
+    end if;
     update private.report_evidence set snapshot = v_snapshot, delete_after = now() + interval '180 days'
      where report_id = v_report;
     return private.ok();
@@ -121,17 +141,23 @@ begin
        where reporter_id = v_uid and created_at > now() - interval '24 hours') >= 10 then
     return private.err('rate_limited');
   end if;
-  insert into public.reports (reporter_id, reported_id, context_type, context_id, reason, details, priority)
+  insert into public.reports (reporter_id, reported_id, context_type, context_id, reason, details, priority, counts)
   values (v_uid, p_reported_id, p_context_type, p_context_id, p_reason, coalesce(p_details, ''),
-          case when v_urgent then 'urgent' else 'normal' end)
+          case when v_urgent then 'urgent' else 'normal' end, v_counts)
   returning id into v_report;
   insert into private.report_evidence (report_id, snapshot, delete_after)
   values (v_report, v_snapshot, now() + interval '180 days');
 
   -- Hidden from everyone while a person looks. Their own screens do not change.
-  if v_urgent or (select count(distinct reporter_id) from public.reports
-                   where reported_id = p_reported_id and status = 'received') >= 3 then
+  if v_counts and (v_urgent or (select count(distinct reporter_id) from public.reports
+                   where reported_id = p_reported_id and status = 'received' and counts) >= 3) then
     update public.profiles set status = 'under_review' where id = p_reported_id and status = 'active';
+    -- Recorded now, so it holds however the account is later removed. A restore clears it.
+    if found then
+      insert into private.email_flags (email_hash, flag)
+      select private.email_hash(email), 'under_review' from auth.users where id = p_reported_id
+      on conflict (email_hash) do nothing;
+    end if;
   end if;
   return private.ok();
 end $$;
@@ -189,7 +215,7 @@ language sql stable security definer set search_path = '' as $$
                  where c.receiver_id = me.id),
     'messages_sent', (select coalesce(jsonb_agg(jsonb_build_object('text', body, 'at', created_at)
                   order by created_at), '[]'::jsonb) from public.messages where sender_id = me.id),
-    'blocked', (select coalesce(jsonb_agg(p.first_name), '[]'::jsonb)
+    'blocked', (select coalesce(jsonb_agg(case when b.met then p.first_name else 'Someone' end), '[]'::jsonb)
                   from public.blocks b join public.profiles p on p.id = b.blocked_id where b.blocker_id = me.id),
     'reports_made', (select coalesce(jsonb_agg(jsonb_build_object('reason', reason, 'status', status,
                   'at', created_at)), '[]'::jsonb) from public.reports where reporter_id = me.id)
@@ -485,6 +511,7 @@ begin
      where p.id = p_user_id returning status into v_status;
     delete from private.email_flags f using auth.users u
      where u.id = p_user_id and f.email_hash = private.email_hash(u.email) and f.flag <> 'underage';
+    update public.messages set held = false where sender_id = p_user_id and held;
   else
     v_status := case p_action when 'suspend' then 'suspended' else 'banned' end;
     update public.profiles set status = v_status where id = p_user_id;

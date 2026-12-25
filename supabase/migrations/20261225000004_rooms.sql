@@ -386,6 +386,7 @@ language sql stable security definer set search_path = '' as $$
          c.event_id is not distinct from (private.active_session(c.sender_id)).event_id and c.event_id is not null
     from public.compliments c
    where c.sender_id = private.uid()
+     and not private.is_removed(c.sender_id)
    order by c.created_at desc
 $$;
 

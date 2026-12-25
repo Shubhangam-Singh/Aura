@@ -8,7 +8,7 @@ export type Photo = { id: string; path: string; position: number; status: 'pendi
 
 export type Me = {
   id: string;
-  state: 'onboarding' | 'active' | 'paused' | 'suspended' | 'banned';
+  state: 'onboarding' | 'active' | 'paused' | 'suspended' | 'banned' | 'gone';
   underage: boolean;
   first_name: string | null;
   bio: string;
@@ -35,6 +35,9 @@ export type RoomSession = {
   expires_at: string;
   visibility: Visibility;
   photo_mode: PhotoMode;
+  server_now?: string;
+  /** Server time minus phone time, in milliseconds. */
+  clock_offset?: number;
 };
 export type Member = {
   user_id: string;

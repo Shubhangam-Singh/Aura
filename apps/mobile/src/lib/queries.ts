@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { keepPreviousData, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ROOM_REFRESH_MS } from '@aura/shared';
 import { useApi, useUserId } from './context';
@@ -24,7 +24,15 @@ export function useMe() {
 
 export function useSession() {
   const api = useApi();
-  return useQuery({ queryKey: ['session'], queryFn: () => api.mySession(), refetchInterval: 30_000 });
+  return useQuery({
+    queryKey: ['session'],
+    queryFn: async () => {
+      const session = await api.mySession();
+      if (!session?.server_now) return session;
+      return { ...session, clock_offset: Date.parse(session.server_now) - Date.now() };
+    },
+    refetchInterval: 30_000,
+  });
 }
 
 export function useRoom(eventId: string | undefined) {
@@ -67,7 +75,11 @@ export function useMediaUrls(paths: (string | null | undefined)[]) {
 
 export function useRefresh() {
   const client = useQueryClient();
-  return (...keys: string[]) => Promise.all(keys.map((k) => client.invalidateQueries({ queryKey: [k] })));
+  // Stable, because effects depend on it: a new function each render would run them every render.
+  return useCallback(
+    (...keys: string[]) => Promise.all(keys.map((k) => client.invalidateQueries({ queryKey: [k] }))),
+    [client],
+  );
 }
 
 /** Refetch inbox and chats whenever the server signals this person. */

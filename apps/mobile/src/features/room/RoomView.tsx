@@ -34,11 +34,12 @@ export function RoomView({ session }: { session: RoomSession }) {
   }, []);
   // When the session runs out, find out from the server and leave the room screen.
   useEffect(() => {
-    const t = setTimeout(() => void refresh('session'), Math.max(0, Date.parse(session.expires_at) - Date.now()) + 1000);
+    const t = setTimeout(() => void refresh('session'), Math.max(0, Date.parse(session.expires_at) - (Date.now() + (session.clock_offset ?? 0))) + 1000);
     return () => clearTimeout(t);
-  }, [session.expires_at, refresh]);
+  }, [session.expires_at, session.clock_offset, refresh]);
 
-  const expired = Date.parse(session.expires_at) <= Date.now();
+  const now = Date.now() + (session.clock_offset ?? 0);
+  const expired = Date.parse(session.expires_at) <= now;
   const latest = expired ? [] : (room.data ?? []);
   if (room.data?.length && !shown) setShown(new Set(room.data.map((m) => m.user_id)));
   const { visible, waiting } = splitRoom(latest, shown);
@@ -50,9 +51,14 @@ export function RoomView({ session }: { session: RoomSession }) {
   // Each change starts from the newest choice (not from what this screen was drawn with),
   // so choosing "Aura only" straight after "Quiet" cannot put someone back to Open.
   function change(patch: { visibility?: Visibility; photo_mode?: PhotoMode }) {
-    const next = { ...(client.getQueryData<RoomSession>(['session']) ?? session), ...patch };
+    const before = client.getQueryData<RoomSession>(['session']) ?? session;
+    const next = { ...before, ...patch };
     client.setQueryData(['session'], next);
-    void run(() => api.updateSession(next.visibility, next.photo_mode)).then(() => refresh('session'));
+    void run(() => api.updateSession(next.visibility, next.photo_mode)).then((result) => {
+      // The screen must never say Quiet while the server still has them Open.
+      if (!result?.ok) client.setQueryData(['session'], before);
+      return refresh('session');
+    });
   }
   const leave = () => void run(() => api.leaveEvent()).then(() => refresh('session', 'room'));
 
@@ -68,7 +74,7 @@ export function RoomView({ session }: { session: RoomSession }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <View style={{ flex: 1 }}>
           <T variant="heading" numberOfLines={2}>{session.name}</T>
-          <T variant="small">{`Until ${clock(session.expires_at)} · ${timeLeft(session.expires_at)}`}</T>
+          <T variant="small">{`Until ${clock(session.expires_at)} · ${timeLeft(session.expires_at, now)}`}</T>
         </View>
         <Button title="Leave" kind="danger" busy={busy} onPress={leave} />
       </View>

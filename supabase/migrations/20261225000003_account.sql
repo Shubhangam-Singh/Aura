@@ -9,6 +9,7 @@ declare
   v public.verification_requests;
 begin
   select * into p from public.profiles where id = v_uid;
+  if p.id is null then return jsonb_build_object('id', v_uid, 'state', 'gone'); end if;
   select * into pp from public.profile_private where user_id = v_uid;
   select * into v from public.verification_requests
    where user_id = v_uid and status <> 'cancelled' order by created_at desc limit 1;
@@ -196,7 +197,11 @@ begin
   if cardinality(v_missing) > 0 then
     return private.err('incomplete', jsonb_build_object('missing', to_jsonb(v_missing)));
   end if;
-  update public.profiles set status = 'active' where id = v_uid and status = 'onboarding';
+  update public.profiles set status = case
+      when exists (select 1 from private.email_flags f, auth.users u
+                    where u.id = v_uid and f.email_hash = private.email_hash(u.email) and f.flag = 'under_review')
+      then 'under_review' else 'active' end
+   where id = v_uid and status = 'onboarding';
   return private.ok();
 end $$;
 

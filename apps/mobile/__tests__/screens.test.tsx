@@ -262,3 +262,36 @@ test('safety centre: emergency opens the dialler, and nothing is dialled by itse
   await fireEvent.press(screen.getByRole('button', { name: 'Call emergency (112)' }));
   expect(open).toHaveBeenCalledWith('tel:112');
 });
+
+test('a switch to Quiet that fails does not claim to be Quiet', async () => {
+  const api = member();
+  await api.joinEvent('t', 'open', 'photo');
+  const before = api.mySession.bind(api);
+  let offline = false;
+  api.mySession = async () => {
+    if (offline) throw new OfflineError();
+    return before();
+  };
+  api.updateSession = async () => {
+    offline = true;
+    throw new OfflineError();
+  };
+  await show(<Home />, api);
+  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open · Change' }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Quiet/ }));
+  await waitFor(() => expect(screen.getByRole('radio', { name: /^Open/ }).props.accessibilityState.checked).toBe(true));
+  expect(screen.getByRole('button', { name: 'You are Open · Change' })).toBeTruthy();
+});
+
+test('chat: opening a chat marks it read once, not on every redraw', async () => {
+  const api = member();
+  const id = await matched(api);
+  params.mockReturnValue({ id });
+  const read = jest.spyOn(api, 'markRead');
+  await show(<Chat />, api);
+  await screen.findByLabelText('Message');
+  await fireEvent.changeText(screen.getByLabelText('Message'), 'typing');
+  await fireEvent.changeText(screen.getByLabelText('Message'), 'typing more');
+  await new Promise((r) => setTimeout(r, 100));
+  expect(read.mock.calls.length).toBeLessThanOrEqual(2);
+});

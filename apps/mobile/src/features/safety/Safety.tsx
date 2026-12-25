@@ -55,6 +55,8 @@ export function Safety() {
         blocked.data.map((p) => (
           <View key={p.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             <T style={{ flex: 1 }}>{p.first_name}</T>
+            <Button title="Report" accessibilityLabel={`Report ${p.first_name}`} kind="danger"
+              onPress={() => router.push({ pathname: '/report', params: { userId: p.user_id, name: p.first_name, contextType: 'profile' } })} />
             <Button title="Unblock" accessibilityLabel={`Unblock ${p.first_name}`} kind="secondary" disabled={busy}
               onPress={() => void run(() => api.unblock(p.user_id)).then(() => refresh('blocked', 'room'))} />
           </View>

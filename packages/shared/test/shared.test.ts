@@ -5,6 +5,7 @@ import {
 } from '../src';
 import { cleanJpeg } from '../../../supabase/functions/_shared/jpeg';
 import { PUSH_TEXT, pushProvider } from '../../../supabase/functions/_shared/push';
+import { jobAllowed } from '../../../supabase/functions/_shared/job-auth';
 import { thumbnail } from '../../../supabase/functions/_shared/thumbnail';
 import decode from '../../../supabase/functions/_shared/vendor/decoder.js';
 import encode from '../../../supabase/functions/_shared/vendor/encoder.js';
@@ -133,5 +134,18 @@ describe('thumbnails', () => {
   });
   it('refuses a picture it cannot read', () => {
     expect(() => thumbnail(jpeg(sof, scan))).toThrow('corrupt');
+  });
+});
+
+describe('scheduled job', () => {
+  const secret = 'm'.repeat(40);
+  it('accepts the dedicated secret or the service key, and nothing else', () => {
+    expect(jobAllowed(secret, secret, 'service')).toBe(true);
+    expect(jobAllowed('service', secret, 'service')).toBe(true);
+    for (const bad of ['', 'x', secret.slice(1), 'anon']) expect(jobAllowed(bad, secret, 'service')).toBe(false);
+  });
+  it('never matches an unset or short secret', () => {
+    expect(jobAllowed('', '', '')).toBe(false);
+    expect(jobAllowed('short', 'short', 'service')).toBe(false);
   });
 });

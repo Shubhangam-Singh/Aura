@@ -7,11 +7,12 @@ import { UserPanel } from './UserPanel';
 
 type Row = { id: string; reported_id: string; reported_name: string | null; reason: string; priority: string; created_at: string; open_reporters: number };
 type Line = { from_reported: boolean; body?: string; text?: string; at: string };
+type Snapshot = { profile?: { first_name: string; bio: string; photo_paths?: string[] }; messages?: Line[]; compliments?: Line[] };
 type Detail = Row & {
   details: string;
   status: string;
   context_type: string;
-  evidence: { profile?: { first_name: string; bio: string; photo_paths?: string[] }; messages?: Line[]; compliments?: Line[] } | null;
+  evidence: (Snapshot & { earlier?: Snapshot[] }) | null;
 };
 
 const label = (id: string) => REPORT_REASONS.find((r) => r.id === id)?.label ?? id;
@@ -73,7 +74,10 @@ function Report({ row, onBack }: { row: Row; onBack: () => void }) {
           {d.details && <p>“{d.details}”</p>}
           {d.evidence ? (
             <>
-              <h3>Snapshot at the time of the report</h3>
+              <h3>Snapshot at the time of the latest report</h3>
+              {d.evidence.earlier?.map((e, i) => (
+                <p key={i} className="muted">Earlier: {e.profile?.first_name}: {e.profile?.bio || 'no bio'}</p>
+              ))}
               <p>{d.evidence.profile?.first_name}: {d.evidence.profile?.bio || 'no bio'}</p>
               <div className="photos">
                 {kept.map((p) => (

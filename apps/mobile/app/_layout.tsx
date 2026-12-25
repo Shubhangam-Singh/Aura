@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -11,7 +11,7 @@ import { addNetworkStateListener } from 'expo-network';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CrashBoundary } from '../src/features/common/CrashBoundary';
 import { config } from '../src/lib/config';
-import { ApiProvider, useUserId } from '../src/lib/context';
+import { ApiProvider, useApi, useUserId } from '../src/lib/context';
 import { demoApi } from '../src/lib/demoApi';
 import { forgetPrivateDrafts } from '../src/lib/prefs';
 import { newQueryClient, useMe, useUserSignals } from '../src/lib/queries';
@@ -69,8 +69,14 @@ function Routes() {
   const userId = useUserId();
   const me = useMe();
   useUserSignals();
+  const api = useApi();
+  // The account was deleted somewhere else: leave this phone's session.
+  const gone = me.data?.state === 'gone';
+  useEffect(() => {
+    if (gone) void api.signOut();
+  }, [gone, api]);
 
-  if (userId === undefined || (userId && me.isPending)) {
+  if (userId === undefined || (userId && (me.isPending || gone))) {
     return (
       <Screen>
         <Loading label="Opening" />
