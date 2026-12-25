@@ -78,13 +78,15 @@ export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: 
       return refresh('session');
     });
   }
-  const leave = () =>
+  const leave = () => {
+    onLeave(); // on purpose, also when the answer gets lost
     void run(() => api.leaveEvent()).then((r) => {
       if (!r?.ok) return;
-      onLeave();
+      client.setQueryData(['session'], null);
       toast('You left. Nobody can see you');
       return refresh('session', 'room');
     });
+  };
 
   async function watch() {
     const state = await enablePush(api);
@@ -144,12 +146,12 @@ export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: 
     </View>
   );
 
-  const nobody = room.isPending ? (
+  const nobody = expired ? (
+    <Empty icon="clock" title="Your time in this room is up" body="You are no longer visible. Scan the code again to go back in." action="Scan again" onAction={() => open('/scan')} />
+  ) : room.isPending ? (
     <GridSkeleton />
   ) : room.isError ? (
     <ErrorState what="the room" error={room.error} onRetry={() => void room.refetch()} />
-  ) : expired ? (
-    <Empty icon="clock" title="Your time in this room is up" body="You are no longer visible. Scan the code again to go back in." action="Scan again" onAction={() => open('/scan')} />
   ) : tag ? (
     <Empty icon="search" title="Nobody with that vibe yet" body="Try another one, or see everyone." action="Show everyone" onAction={() => setTag(null)} />
   ) : (

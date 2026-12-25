@@ -25,7 +25,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <View pointerEvents="none" style={[styles.place, { bottom: insets.bottom + 84 }]} accessibilityLiveRegion="polite">
+      <View pointerEvents="none" style={[styles.place, { bottom: insets.bottom + 200 }]} accessibilityLiveRegion="polite">
         {toast ? (
           <Animated.View key={toast.id} entering={reduce ? undefined : FadeInDown.duration(motion.normal)} exiting={reduce ? undefined : FadeOutDown.duration(motion.quick)} style={styles.pill}>
             <Icon name="check" size={18} tint={color.ink} />

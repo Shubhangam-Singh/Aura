@@ -178,7 +178,7 @@ export function Chat() {
                   <View style={styles.retry}>
                     <Icon name="alert" size={16} tint={color.danger} />
                     <T variant="small" tone="danger" style={{ flexShrink: 1 }}>{`Not sent. ${line.error}`}</T>
-                    <TextLink title="Change it" onPress={() => { setDraft((d) => d || line.body); setBox((b) => drop(b, line.key)); }} />
+                    <TextLink title="Change it" onPress={() => { setDraft((d) => (d.trim() ? `${line.body}\n${d}` : line.body).slice(0, MAX_MESSAGE)); setBox((b) => drop(b, line.key)); }} />
                   </View>
                 ) : line.status === 'failed' ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={`Not sent. ${line.error} Try again`} onPress={() => void deliver(line.key, line.body)} style={styles.retry}>

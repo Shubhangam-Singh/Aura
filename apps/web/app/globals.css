@@ -98,6 +98,9 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; }
 }
 
 /* Admin */
+summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 600; margin-top: 8px; }
+summary::before { content: '›'; margin-right: 10px; font-size: 22px; line-height: 1; color: var(--muted); }
+details[open] > summary::before { transform: rotate(90deg); }
 /* What happened on the left, what to do about it on the right, both in view. */
 @media (min-width: 1000px) { .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; } }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 20px; }
@@ -123,6 +126,7 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 13px;
 kbd { font: inherit; border: 1px solid var(--edge); border-radius: 6px; padding: 0 6px; font-size: 13px; }
 .keys { color: var(--muted); font-size: 14px; }
 @media (max-width: 640px) {
+  .toast { top: auto; bottom: 16px; }
   .item { grid-template-columns: 1fr; }
   .item button { width: 100%; margin-top: 8px; }
   .photos img { width: calc(50vw - 46px); height: auto; aspect-ratio: 3 / 4; }

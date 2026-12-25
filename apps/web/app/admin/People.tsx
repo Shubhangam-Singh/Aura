@@ -29,7 +29,7 @@ export function People() {
       {list.data?.map((u) => (
         <div key={u.id}>
           <div className="item">
-            <p><strong>{u.first_name ?? 'No name'}</strong> · {u.status.replace('_', ' ')} · {u.open_reports} open {u.open_reports === 1 ? 'report' : 'reports'}</p>
+            <p><strong>{u.first_name ?? 'No name'}</strong> · {u.status.replace('_', ' ')} · {u.open_reports} open {u.open_reports === 1 ? 'report' : 'reports'} <span className="muted small">#{u.id.slice(0, 4)}</span></p>
             <button className="secondary" aria-expanded={open === u.id} onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'Close' : 'Open'}</button>
           </div>
           {open === u.id && <UserPanel userId={u.id} />}

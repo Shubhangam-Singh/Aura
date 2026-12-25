@@ -107,9 +107,11 @@ function Queue<T extends { id: string; first_name: string; created_at: string }>
       setError((e as Error).message);
     }
     setBusy(false);
+    // On to the next person, not back to one that was skipped.
+    setChosen(list[at + 1]?.id ?? list[at - 1]?.id ?? null);
     items.reload();
     onChange();
-  }, [item, busy, seen, reason, review, items, onChange, said]);
+  }, [item, busy, seen, reason, review, items, onChange, said, list, at]);
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {

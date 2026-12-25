@@ -49,6 +49,6 @@ const styles = StyleSheet.create({
   top: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, paddingVertical: space.sm },
   step: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   icon: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
-  links: { flexDirection: 'row', justifyContent: 'center', gap: space.md },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md },
   link: { minHeight: 48, minWidth: 48, paddingHorizontal: space.sm, justifyContent: 'center' },
 });

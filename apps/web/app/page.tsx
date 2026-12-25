@@ -10,7 +10,7 @@ const STEPS: { icon: IconName; title: string; body: string }[] = [
 const PROMISES: { icon: IconName; text: string }[] = [
   { icon: 'approved', text: 'A person checks every photo against a selfie before anyone joins a room.' },
   { icon: 'clock', text: 'You are visible only in a room you joined, and only until it ends.' },
-  { icon: 'shield', text: 'Block or report from any profile, compliment or chat, in two taps. They are never told.' },
+  { icon: 'shield', text: 'Block or report from any profile, compliment or chat, in two taps. The other person is never told.' },
   { icon: 'quiet', text: 'No location, no map, no distance, no scores and no swiping.' },
 ];
 

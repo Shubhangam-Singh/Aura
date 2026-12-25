@@ -507,6 +507,24 @@ test('join: when only the answer is lost, the app still knows they are in the ro
   await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/home'));
 });
 
+test('join: with no answer at all, Home does not claim that nobody can see them', async () => {
+  params.mockReturnValue({ code: DEMO_CODE });
+  const api = member();
+  const real = api.joinEvent.bind(api);
+  const session = api.mySession.bind(api);
+  let offline = false;
+  api.joinEvent = async (...a) => { await real(...a); offline = true; throw new OfflineError(); };
+  api.mySession = async () => { if (offline) throw new OfflineError(); return session(); };
+  // Home stays underneath, as it does in the app.
+  await show(<><Home /><Join /></>, api);
+  expect(await screen.findByText('You are ready')).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('radio', { name: /^Open/ }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Show my photo/ }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Join' }));
+  expect(await screen.findByText('No connection')).toBeTruthy();
+  expect(screen.queryByText(/nobody can see you/)).toBeNull();
+});
+
 test('home: a room that ended by itself says so, leaving on purpose does not', async () => {
   const api = member();
   await api.joinEvent('t', 'open', 'photo');
@@ -540,8 +558,9 @@ test('chat: words that are not allowed go back into the box, and are not offered
   await fireEvent.changeText(await screen.findByLabelText('Message'), 'bad words');
   await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
   expect(screen.queryByText(/Tap to try again/)).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Message'), 'already writing');
   await fireEvent.press(await screen.findByRole('link', { name: 'Change it' }));
-  expect(screen.getByLabelText('Message').props.value).toBe('bad words');
+  expect(screen.getByLabelText('Message').props.value).toBe('bad words\nalready writing');
   expect(screen.queryByText(/Not sent/)).toBeNull();
 });
 

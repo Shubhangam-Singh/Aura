@@ -2,7 +2,7 @@ import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import type { IconName } from '@aura/shared';
 import { Icon } from './Icon';
-import { T } from './Text';
+import { T, useTextScale } from './Text';
 import { color, radius, space, touch } from './theme';
 
 /** A group of rows with a heading, on one card. */
@@ -41,6 +41,8 @@ type RowProps = {
 };
 
 export function Row({ icon, label, detail, value, danger, onPress, disabled, right, on, accessibilityLabel }: RowProps) {
+  // With large text there is no room side by side, so the value goes under the label.
+  const large = useTextScale() > 1.3;
   const isSwitch = on !== undefined;
   const tint = danger ? color.danger : color.bone;
   const inside = (
@@ -49,8 +51,9 @@ export function Row({ icon, label, detail, value, danger, onPress, disabled, rig
       <View style={{ flex: 1 }}>
         <T variant="strong" style={[{ color: tint }, disabled && styles.off]}>{label}</T>
         {detail ? <T variant="small">{detail}</T> : null}
+        {value && large ? <T variant="small">{value}</T> : null}
       </View>
-      {value ? <T variant="small" style={{ flexShrink: 1, textAlign: 'right' }}>{value}</T> : null}
+      {value && !large ? <T variant="small" style={{ flexShrink: 1, textAlign: 'right' }}>{value}</T> : null}
       {right}
       {isSwitch ? (
         <View pointerEvents="none" style={disabled && styles.off}>

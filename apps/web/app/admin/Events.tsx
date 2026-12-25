@@ -77,7 +77,8 @@ export function Events() {
             )}
           </div>
           {metrics?.id === e.id && <Totals data={metrics.data} />}
-          <h3>Hosts</h3>
+          <details>
+            <summary>Hosts ({e.host_emails.length})</summary>
           {!e.host_emails.length && <p className="muted">Nobody yet. A host can open the code screen, and sees no names.</p>}
           {e.host_emails.map((h) => (
             <p key={h} className="row">{h}
@@ -91,6 +92,7 @@ export function Events() {
             </label>
             <button className="secondary" style={{ alignSelf: 'end' }}>Add host</button>
           </form>
+          </details>
         </div>
       ))}
     </>
@@ -141,8 +143,8 @@ function Form({ event, onDone }: { event: Event | null; onDone: (saved: boolean)
   const { ask } = useFeedback();
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (f.status === 'ended' && event?.status === 'live') {
-      return ask({ title: `End ${event.name}?`, body: 'Everyone leaves the room now.', action: 'End the event', run: () => void save() });
+    if (event?.status === 'live' && (f.status !== 'live' || new Date(f.ends_at) <= new Date())) {
+      return ask({ title: `Close the room of ${event.name}?`, body: 'It is live. Everyone in it leaves now.', action: 'Close the room', run: () => void save() });
     }
     void save();
   }
