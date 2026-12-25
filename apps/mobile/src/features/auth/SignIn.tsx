@@ -4,6 +4,7 @@ import { useApi, useEmailDomain } from '../../lib/context';
 import { Button, CodeInput, Field, MainAction, Screen, space, T } from '../../ui';
 import { View } from 'react-native';
 import { Header } from '../common/Header';
+import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
 
 const RESEND_SECONDS = 30;
@@ -13,6 +14,7 @@ export function SignIn() {
   const domain = useEmailDomain();
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [entering, setEntering] = useState(false);
   const [code, setCode] = useState('');
   const [wait, setWait] = useState(0);
   const [password, setPassword] = useState('');
@@ -36,34 +38,51 @@ export function SignIn() {
     const result = await run(() => api.sendCode(to));
     if (result?.ok) {
       setSentTo(to);
+      setEntering(true);
       setWait(RESEND_SECONDS);
     }
   }
+  // The address is remembered, so a code already on its way can still be used.
+  const leave = () => { setEntering(false); setCode(''); setError(null); };
   const verify = (value: string) => run(() => api.verifyCode(sentTo!, value));
 
-  if (sentTo) {
+  if (sentTo && entering) {
     return (
-      <Screen footer={<MainAction title="Sign in" busy={busy} error={error} missing={code.length < 6 ? 'Enter the 6 digit code.' : null} onPress={() => void verify(code)} />}>
-        <Header title="Check your email" onBack={() => { setSentTo(null); setCode(''); setError(null); }} />
-        <T>
-          We sent a 6 digit code to <T variant="strong">{sentTo}</T>. It can take a minute, and it may land in spam.
-        </T>
+      <Screen footer={<MainAction title="Sign in" busy={busy} error={error} missing={code.length < 6 ? 'Enter the 6-digit code.' : null} onPress={() => void verify(code)} />}>
+        <Header title="" onBack={leave} />
+        <View style={{ gap: space.xs }}>
+          <T variant="title">Check your email</T>
+          <T tone="muted">We sent a 6-digit code to</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <T variant="strong" style={{ flexShrink: 1 }}>{sentTo}</T>
+            <TextLink title="Change" label="Use another email" onPress={leave} />
+          </View>
+        </View>
         <CodeInput value={code} bad={!!error} onChange={(digits) => {
           setCode(digits);
           setError(null);
           if (digits.length === 6 && digits !== code && !busy) void verify(digits);
         }} />
-        <Button title={wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'} kind="secondary" disabled={wait > 0 || busy}
-          onPress={() => { setCode(''); void send(sentTo); }} />
+        {wait > 0 ? (
+          <T variant="small">{`It can take a minute, and it may land in spam. You can ask for a new one in ${wait}s.`}</T>
+        ) : (
+          <Button title="Send a new code" kind="secondary" disabled={busy} onPress={() => { setCode(''); void send(sentTo); }} />
+        )}
       </Screen>
     );
   }
   return (
-    <Screen footer={<MainAction title={reviewer ? 'Sign in' : 'Send me a code'} busy={busy} error={error} missing={missing} onPress={() => void send(parsed.data!)} />}>
-      <Header title="Sign in" />
+    <Screen footer={
+      <MainAction title={reviewer ? 'Sign in' : 'Send me a code'} busy={busy} error={error} missing={missing} onPress={() => void send(parsed.data!)}>
+        {sentTo && parsed.data === sentTo ? (
+          <Button title="I already have a code" kind="secondary" disabled={busy} onPress={() => { setError(null); setEntering(true); }} />
+        ) : null}
+      </MainAction>
+    }>
+      <Header title="" />
       <View style={{ gap: space.xs }}>
-        <T>{domain ? `Use your college email, ending in @${domain}.` : 'Use your college email.'}</T>
-        <T tone="muted">We send you a code. No password needed.</T>
+        <T variant="title">What’s your email?</T>
+        <T tone="muted">{`Use your college email${domain ? `, ending in @${domain}` : ''}. We’ll send a code, so there’s no password.`}</T>
       </View>
       <Field label="Email" value={email} onChangeText={(v) => { setEmail(v); setError(null); }} autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus returnKeyType="send"

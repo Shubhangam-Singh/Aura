@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useNetworkState } from 'expo-network';
@@ -22,19 +22,25 @@ export function Screen({
   children,
   footer,
   scroll = true,
+  toEnd,
   edges = ['top', 'bottom'],
 }: {
   children: ReactNode;
   footer?: ReactNode;
   scroll?: boolean;
+  toEnd?: boolean;
   edges?: Edge[];
 }) {
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (toEnd) list.current?.scrollToEnd({ animated: true });
+  }, [toEnd]);
   return (
     <SafeAreaView style={styles.root} edges={edges}>
       <OfflineBanner />
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         {scroll ? (
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={list} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
         ) : (

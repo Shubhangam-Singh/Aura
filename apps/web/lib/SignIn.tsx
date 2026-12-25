@@ -44,6 +44,18 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
     setWait(30);
   }
 
+  async function resend() {
+    if (busy) return;
+    setError('');
+    setCode('');
+    setBusy(true);
+    try {
+      await sendCode(email);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -56,7 +68,7 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
         setEmail(parsed.data);
         await sendCode(parsed.data);
       } else {
-        if (!otpSchema.safeParse(code).success) return setError('Enter the 6 digit code.');
+        if (!otpSchema.safeParse(code).success) return setError('Enter the 6-digit code.');
         const res = await supabase().auth.verifyOtp({ email, token: code, type: 'email' });
         if (res.error) return setError('That code did not work. Check it, or send a new one.');
       }
@@ -87,7 +99,7 @@ export function SignedIn({ children }: { children: (session: Session) => ReactNo
       <button disabled={busy}>{busy ? 'One moment…' : sent ? 'Sign in' : 'Send me a code'}</button>
       {sent && (
         <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="secondary" disabled={wait > 0 || busy} onClick={() => { setError(''); setCode(''); void sendCode(email); }}>
+          <button type="button" className="secondary" disabled={wait > 0 || busy} onClick={() => void resend()}>
             {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
           </button>
           <button type="button" className="secondary" onClick={() => { setSent(false); setCode(''); setError(''); }}>Use another email</button>

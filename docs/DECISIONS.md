@@ -56,3 +56,20 @@ Add only. Newest at the bottom.
     has blocked (otherwise an abuser could block first and stay visible). Only a moderator marking their report
     "unfounded", or restoring a hidden account, takes that away. The cost: someone blocked but not yet
     moderated can hide the blocker once, until a moderator closes it.
+
+## Polish: after the attack on reports
+
+- **What hides an account.** One urgent report, or ordinary reports from three different people, counting only reporters in
+  good standing and only reports made since a moderator last decided about the account. A restore marks as unfounded only the
+  reports that caused the hide. Others stay in the queue, and their reporters are still heard.
+- **Reports by someone who is hidden** are queued but hide nobody until that person is restored. Letting them hide at once
+  would let an abuser hit back; ignoring them would let an abuser silence a victim by reporting first. Moderators see them
+  marked urgent either way.
+- **Deleting an account** does not end a review. The evidence keeps a one way code of both addresses for as long as the
+  evidence itself (180 days), and a decision follows the address.
+- **Anyone you could have seen can be reported**, even after they switch to Quiet. The room remembers from when until when
+  someone was Open, and forgets it with the rest of the visit, a day after the event.
+- **Evidence holds 30 messages** as the spec says. Messages the filter flagged come first, so filler cannot push them out. A
+  threat the filter does not catch can still be buried by 30 later messages: report early, or describe it in the report.
+- **Sent and the data download show an ended chat as "Sent"**, never as matched. A day after the event it disappears with the
+  others. The download lists only what the app itself shows now, because a longer list would reveal blocks and reports.

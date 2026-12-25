@@ -263,28 +263,28 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "context_id": string | null,"context_type": string,"counts": boolean,"created_at": string,"details": string,"id": string,"priority": string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at": string | null,"status": string,"unfounded": boolean
+                    "context_id": string | null,"context_type": string,"counts": boolean,"created_at": string,"details": string,"hid": boolean,"id": string,"priority": string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at": string | null,"spent": boolean,"status": string,"unfounded": boolean,"waiting": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "context_id"?: string | null,"context_type": string,"counts"?: boolean,"created_at"?: string,"details"?: string,"id"?: string,"priority"?: string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at"?: string | null,"status"?: string,"unfounded"?: boolean
+                    "context_id"?: string | null,"context_type": string,"counts"?: boolean,"created_at"?: string,"details"?: string,"hid"?: boolean,"id"?: string,"priority"?: string,"reason": string,"reported_id": string,"reporter_id": string,"reviewed_at"?: string | null,"spent"?: boolean,"status"?: string,"unfounded"?: boolean,"waiting"?: boolean
                   }
                   Update: {
-                    "context_id"?: string | null,"context_type"?: string,"counts"?: boolean,"created_at"?: string,"details"?: string,"id"?: string,"priority"?: string,"reason"?: string,"reported_id"?: string,"reporter_id"?: string,"reviewed_at"?: string | null,"status"?: string,"unfounded"?: boolean
+                    "context_id"?: string | null,"context_type"?: string,"counts"?: boolean,"created_at"?: string,"details"?: string,"hid"?: boolean,"id"?: string,"priority"?: string,"reason"?: string,"reported_id"?: string,"reporter_id"?: string,"reviewed_at"?: string | null,"spent"?: boolean,"status"?: string,"unfounded"?: boolean,"waiting"?: boolean
                   }
                   Relationships: [
                     
                   ]
                 },"room_sessions": {
                   Row: {
-                    "event_id": string,"expires_at": string,"id": string,"joined_at": string,"left_at": string | null,"photo_mode": string,"user_id": string,"visibility": string
+                    "event_id": string,"expires_at": string,"id": string,"joined_at": string,"left_at": string | null,"open_from": string | null,"open_until": string | null,"photo_mode": string,"user_id": string,"visibility": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "event_id": string,"expires_at": string,"id"?: string,"joined_at"?: string,"left_at"?: string | null,"photo_mode": string,"user_id": string,"visibility": string
+                    "event_id": string,"expires_at": string,"id"?: string,"joined_at"?: string,"left_at"?: string | null,"open_from"?: string | null,"open_until"?: string | null,"photo_mode": string,"user_id": string,"visibility": string
                   }
                   Update: {
-                    "event_id"?: string,"expires_at"?: string,"id"?: string,"joined_at"?: string,"left_at"?: string | null,"photo_mode"?: string,"user_id"?: string,"visibility"?: string
+                    "event_id"?: string,"expires_at"?: string,"id"?: string,"joined_at"?: string,"left_at"?: string | null,"open_from"?: string | null,"open_until"?: string | null,"photo_mode"?: string,"user_id"?: string,"visibility"?: string
                   }
                   Relationships: [
                     {

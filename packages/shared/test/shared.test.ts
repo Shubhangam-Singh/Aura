@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   VIBE_TAGS, REPORT_REASONS, ageOn, auraBlobs, errorMessage, joinLink, parseBirthDate, parseJoinCode, emailSchema,
+  identityProblems,
 } from '../src';
 import { cleanJpeg } from '../../../supabase/functions/_shared/jpeg';
 import { PUSH_TEXT, pushProvider } from '../../../supabase/functions/_shared/push';
@@ -147,5 +148,14 @@ describe('scheduled job', () => {
   it('never matches an unset or short secret', () => {
     expect(jobAllowed('', '', '')).toBe(false);
     expect(jobAllowed('short', 'short', 'service')).toBe(false);
+  });
+});
+
+describe('placeholder identity', () => {
+  it('is recognised however it was made up', () => {
+    const good = { bundleId: 'in.lawnapp.aura', supportEmail: 'help@lawnapp.in' };
+    expect(identityProblems(good)).toEqual([]);
+    for (const bundleId of ['com.example.aura', 'com.yourcompany.aura', 'aura']) expect(identityProblems({ ...good, bundleId })).toHaveLength(1);
+    for (const supportEmail of ['support@example.invalid', 'support@yourdomain.com', 'help@example.com', 'nobody']) expect(identityProblems({ ...good, supportEmail })).toHaveLength(1);
   });
 });

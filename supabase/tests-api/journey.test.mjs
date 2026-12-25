@@ -139,7 +139,9 @@ test('sign up, approve, join, compliment, match, chat, block, report, delete', {
   assert.equal((await rpc(asha, 'get_matches')).length, 0);
   assert.equal((await rpc(vik, 'get_matches')).length, 0);
   assert.equal(await signedUrl(vik, await photoPath(asha.id)), undefined);
-  assert.equal((await rpc(vik, 'get_sent_compliments'))[0].state, 'matched');
+  // The block must not show here either: it looks like any compliment that was never answered.
+  const [ended] = await rpc(vik, 'get_sent_compliments');
+  assert.deepEqual([ended.state, ended.match_id], ['sent', null]);
   const reports = await rpc(mod, 'admin_report_queue');
   const report = reports.find((r) => r.reported_id === vik.id);
   const detail = await rpc(mod, 'admin_report_detail', { p_id: report.id });

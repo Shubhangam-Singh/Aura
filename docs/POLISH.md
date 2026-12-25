@@ -17,5 +17,10 @@ Baseline on `5b1e26a`, clean database: 298 database, 10 API, 72 unit tests pass.
 | 9 | Placeholder support address in production | done | app and build guard: `readConfig`, `next.config.ts`, `app.config.ts` |
 | 10 | Web: Sign out before sign-in, plain 404 | done | browser; checked again in section 4 |
 | 11 | Open minor: web resend, host wake lock, email rule at sign-in, restricted download, full export, older messages, `supabaseApi` tests | done | app: `supabaseApi.test.ts`, download, email rule; db/100 export |
-| 12 | Fresh attack on the report functions | todo | |
+| 12 | Fresh attack on the report functions | done | 3 critical, 10 important, 11 minor found; db/110, db/120, API race and journey tests |
 | 13 | Found here: the web build downloads its QR reader from a third-party CDN | done | browser builds use code entry only (`Scan.tsx`) |
+
+### Section 2 review, round 1
+Two fresh agents. Bug and safety: 24 findings. Fixed here: 1 to 8, 10 to 23. 9 is limited by the spec (30 messages): flagged ones are now kept first.
+24 (no message when older chat messages fail to load) is fixed with the new chat screen in section 4.
+Design: 17 findings. Fixed here: 1, 2, 7, 8, 9, 12, 13, 14, 15. The shared parts (3, 4, 5, 6, 10, 11, 16, 17) are fixed in section 3.

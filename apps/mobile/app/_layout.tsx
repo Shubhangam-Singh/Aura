@@ -11,13 +11,11 @@ import { addNetworkStateListener } from 'expo-network';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CrashBoundary } from '../src/features/common/CrashBoundary';
 import Constants from 'expo-constants';
-import type { Api } from '../src/lib/api';
 import { config } from '../src/lib/config';
 import { ApiProvider, useApi, useUserId } from '../src/lib/context';
-import { demoApi } from '../src/lib/demoApi';
 import { forgetPrivateDrafts } from '../src/lib/prefs';
 import { newQueryClient, useMe, useUserSignals } from '../src/lib/queries';
-import { supabaseApi } from '../src/lib/supabaseApi';
+import { startApp } from '../src/lib/startApp';
 import { color, Empty, ErrorState, Loading, Screen } from '../src/ui';
 
 onlineManager.setEventListener((setOnline) => {
@@ -28,21 +26,8 @@ if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (s) => focusManager.setFocused(s === 'active'));
 }
 
-type Start = { api: Api; emailDomain: string } | { problem: string };
-
-function start(): Start {
-  try {
-    const c = config(Constants.expoConfig?.extra?.demoBuild === true);
-    if (c.missing) return { problem: 'This build has no server address. See README.md.' };
-    return { api: c.demo ? demoApi() : supabaseApi(c.url, c.key), emailDomain: c.emailDomain };
-  } catch (e) {
-    // Refuses to start: no screen of the app can be reached.
-    return { problem: (e as Error).message };
-  }
-}
-
 export default function RootLayout() {
-  const [app] = useState(start);
+  const [app] = useState(() => startApp(() => config(Constants.expoConfig?.extra?.demoBuild === true)));
   const [client] = useState(newQueryClient);
   const [fontsReady] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_600SemiBold });
 

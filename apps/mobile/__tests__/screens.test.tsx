@@ -2,11 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactElement } from 'react';
-import { Linking } from 'react-native';
+import { BackHandler, Linking, Platform } from 'react-native';
 import { Safety } from '../src/features/safety/Safety';
 import { Onboarding } from '../src/features/onboarding/Onboarding';
 import { Account } from '../src/features/settings/Account';
-import { OfflineError, type Api } from '../src/lib/api';
+import { MESSAGE_PAGE, OfflineError, type Api } from '../src/lib/api';
 import { ApiProvider } from '../src/lib/context';
 import { demoApi, DEMO_CODE, readyMe } from '../src/lib/demoApi';
 import { newQueryClient } from '../src/lib/queries';
@@ -315,30 +315,137 @@ test('sign in says early that events are only for the college', async () => {
   emailDomain = '';
 });
 
+/** Each new step ignores taps for a moment, so a double tap cannot act twice. */
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 400))));
+const press = (name: string | RegExp, role: 'button' | 'radio' = 'button') => fireEvent.press(screen.getByRole(role, { name }));
+async function bornOn(year: string) {
+  await screen.findByText('When were you born?');
+  await settle();
+  await fireEvent.changeText(screen.getByLabelText('Day'), '5');
+  await fireEvent.changeText(screen.getByLabelText('Month'), '3');
+  await fireEvent.changeText(screen.getByLabelText('Year'), year);
+}
+
 test('onboarding: Back keeps what was entered, and the birth date is locked', async () => {
   const api = demoApi({ signedIn: true });
   await show(<Onboarding />, api);
-  await screen.findByText('When were you born?');
+  await bornOn('2003');
   expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
-  await fireEvent.changeText(screen.getByLabelText('Day'), '5');
-  await fireEvent.changeText(screen.getByLabelText('Month'), '3');
-  await fireEvent.changeText(screen.getByLabelText('Year'), '2003');
-  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
-  await fireEvent.press(screen.getByRole('button', { name: /^Yes, I am/ }));
+  await press('Continue');
+  await press(/^Yes, I am/);
   await fireEvent.changeText(await screen.findByLabelText('First name'), 'Asha');
-  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
-  await fireEvent.press(await screen.findByRole('radio', { name: 'Woman' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  await settle();
+  await press('Continue');
+  await screen.findByRole('radio', { name: 'Woman' });
+  await settle();
+  await press('Woman', 'radio');
+  await press('Back');
   expect((await screen.findByLabelText('First name')).props.value).toBe('Asha');
-  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  await settle();
+  await press('Back');
   expect(await screen.findByText(/cannot be changed here/)).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+  await settle();
+  await press('Continue');
+  await screen.findByLabelText('First name');
+  await settle();
+  await press('Continue');
   // The half finished step still has its choice.
   await waitFor(() => expect(screen.getByRole('radio', { name: 'Woman' }).props.accessibilityState.checked).toBe(true));
-  await fireEvent.press(screen.getByRole('button', { name: 'More' }));
+  await settle();
+  await press('More');
   expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+});
+
+test('onboarding: a double tap on Continue never locks a birth date', async () => {
+  const api = demoApi({ signedIn: true });
+  const save = jest.spyOn(api, 'setBirthDate');
+  await show(<Onboarding />, api);
+  await bornOn('2012');
+  const button = screen.getByRole('button', { name: 'Continue' });
+  await fireEvent.press(button);
+  await fireEvent.press(button);
+  expect(save).not.toHaveBeenCalled();
+  await press('Change the date');
+  expect(screen.getByLabelText('Year').props.value).toBe('2012');
+  expect(save).not.toHaveBeenCalled();
+});
+
+test('onboarding: the second half of a double tap does not skip a step, and Back during a save is kept', async () => {
+  const api = demoApi({ signedIn: true, me: { ...readyMe(), state: 'onboarding', gender: null, show_me: [] } });
+  await show(<Onboarding />, api);
+  await screen.findByRole('radio', { name: 'Woman' });
+  await settle();
+  await press('Back');
+  await screen.findByText('Your first name');
+  await settle();
+  await press('Back');
+  await screen.findByText(/cannot be changed here/);
+  await settle();
+  await press('Continue');
+  await screen.findByText('Your first name');
+  await press('Continue'); // the same finger, still tapping
+  await settle();
+  expect(screen.getByText('Your first name')).toBeTruthy();
+  // Going back while something is being saved: the answer arriving must not push them forward.
+  let finish = () => undefined as void;
+  const real = api.updateProfile.bind(api);
+  api.updateProfile = async (patch) => {
+    await new Promise<void>((r) => { finish = r; });
+    return real(patch);
+  };
+  if (screen.queryByRole('button', { name: 'Continue' })) await press('Continue');
+  await press('Back');
+  await screen.findByText('When were you born?');
+  await act(async () => { finish(); await new Promise((r) => setTimeout(r, 50)); });
+  expect(screen.getByText('When were you born?')).toBeTruthy();
+});
+
+test('onboarding: the phone’s own Back button goes one step back', async () => {
+  const os = jest.replaceProperty(Platform, 'OS', 'android');
+  const listeners = new Set<() => boolean>();
+  const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_e, fn) => {
+    const mine = fn as () => boolean;
+    listeners.add(mine);
+    return { remove: () => void listeners.delete(mine) };
+  });
+  await show(<Onboarding />, demoApi({ signedIn: true, me: { ...readyMe(), state: 'onboarding', gender: null, show_me: [] } }));
+  await screen.findByText('You and who you see');
+  await act(async () => expect([...listeners].at(-1)!()).toBe(true));
+  expect(await screen.findByText('Your first name')).toBeTruthy();
+  add.mockRestore();
+  os.restore();
+});
+
+test('sign in: six digits are enough, and a code already sent can still be used', async () => {
+  const api = demoApi();
+  const verify = jest.spyOn(api, 'verifyCode');
+  await show(<SignIn />, api);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'a@college.test');
+  await fireEvent.press(screen.getByRole('button', { name: 'Send me a code' }));
+  await screen.findByText('Check your email');
+  await fireEvent.press(screen.getByRole('link', { name: 'Use another email' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'I already have a code' }));
+  await fireEvent.changeText(await screen.findByLabelText('Code'), '12345');
+  expect(verify).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123456');
+  await waitFor(() => expect(verify).toHaveBeenCalledWith('a@college.test', '123456'));
+});
+
+test('chat: scrolling to the top brings older messages', async () => {
+  const api = member();
+  const id = await matched(api);
+  params.mockReturnValue({ id });
+  const line = (n: number) => ({ id: `m${n}`, client_id: `m${n}`, sender_id: 'demo-2', body: `line ${n}`, created_at: new Date(1e12 + n * 1000).toISOString() });
+  const asked: (string | undefined)[] = [];
+  api.messages = async (_m, before) => {
+    asked.push(before);
+    return before ? [line(1), line(2)] : Array.from({ length: MESSAGE_PAGE }, (_, i) => line(i + 3));
+  };
+  await show(<Chat />, api);
+  const newest = await screen.findByText(`line ${MESSAGE_PAGE + 2}`);
+  await fireEvent(newest, 'endReached', { distanceFromEnd: 0 });
+  await waitFor(() => expect(asked).toContain(line(3).created_at));
 });
 
 test('a suspended person can still download their data', async () => {

@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { PHASE_PRODUCTION_BUILD } from 'next/constants';
+import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from 'next/constants';
 import identity from '../../packages/shared/src/identity.json';
 import { identityProblems } from '../../packages/shared/src/identityCheck';
 
@@ -22,10 +22,10 @@ const config: NextConfig = {
   },
 };
 
-/** A real build must not go out with a made-up support address. Local work and CI say so on purpose. */
+/** A real site must neither build nor start with a made-up support address. Local work and CI say so on purpose. */
 export function checkIdentity(phase: string, env: Record<string, string | undefined>) {
   const problems = identityProblems(identity);
-  if (phase === PHASE_PRODUCTION_BUILD && problems.length && env.ALLOW_PLACEHOLDER_IDENTITY !== '1') {
+  if ((phase === PHASE_PRODUCTION_BUILD || phase === PHASE_PRODUCTION_SERVER) && problems.length && env.ALLOW_PLACEHOLDER_IDENTITY !== '1') {
     throw new Error(
       `Fill in packages/shared/src/identity.json before building: ${problems.join(', ')}. For local work set ALLOW_PLACEHOLDER_IDENTITY=1.`,
     );
