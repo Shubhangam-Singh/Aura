@@ -1,0 +1,54 @@
+import { after, test } from 'node:test';
+import { join, newEvent, quickMember } from '../../../../supabase/tests-api/helpers.mjs';
+import { assert, currentCode, done, journey, person, rpc, sql } from './lib.mjs';
+after(done);
+const ignore = /offline|request_failed|Failed to fetch|WebSocket/i;
+
+test('10. airplane mode while joining, sending a compliment and chatting', { timeout: 90_000 }, journey('airplane', async () => {
+  const event = await newEvent();
+  const other = await quickMember('Ivy');
+  await join(other, event);
+  const h = await person('Max', 'man', { ignore });
+
+  await h.tap('Type the code instead');
+  await h.type('Event code', await currentCode(event));
+  await h.tap('Continue');
+  await h.see('Join the room');
+  await h.pick('radio', /^Open/);
+  await h.pick('radio', /^Show my photo/);
+  await h.offline(true);
+  await h.tap('Join');
+  await h.see(/offline/);
+  await h.offline(false);
+  await h.tap('Join');
+  await h.button(/^Ivy, /).waitFor();
+
+  await h.button(/^Ivy, /).click();
+  await h.tap('Compliment Ivy');
+  await h.pick('radio', 'That outfit is a whole mood.');
+  await h.offline(true);
+  await h.tap('Send');
+  await h.see(/offline/);
+  assert.equal((await sql('select count(*)::int as n from public.compliments where sender_id=$1', [h.id]))[0].n, 0);
+  await h.offline(false);
+  await h.tap('Send');
+  await h.see('Sent');
+  const [c] = await rpc(other, 'get_inbox_compliments');
+  const { match_id } = await rpc(other, 'respond_to_compliment', { p_id: c.id, p_accept: true });
+
+  await h.open(`/chat/${match_id}`);
+  await h.field('Message').waitFor();
+  await h.offline(true);
+  await h.type('Message', 'written in a tunnel');
+  await h.tap('Send');
+  await h.button(/^Not sent/).waitFor();
+  // It is still there after closing the app, and is sent once.
+  await h.offline(false);
+  await h.p.reload();
+  await h.button(/^Not sent/).click();
+  await h.p.waitForFunction(() => !document.body.innerText.includes('Not sent'));
+  assert.equal((await sql('select count(*)::int as n from public.messages where match_id=$1', [match_id]))[0].n, 1);
+  // Someone who only looks around offline is told, and it comes back by itself.
+  await h.open('/inbox');
+  await h.button(/^Chat with Ivy/).waitFor();
+}));
