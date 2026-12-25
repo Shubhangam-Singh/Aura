@@ -9,6 +9,8 @@ const label = (text: string) =>
     );
   };
 
+export const unstable_settings = { initialRouteName: 'home' };
+
 export default function TabsLayout() {
   const inbox = useInbox();
   const matches = useMatches();
@@ -18,8 +20,9 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: color.ink },
-        tabBarStyle: { backgroundColor: color.surface, borderTopColor: color.line, height: 68 },
+        tabBarStyle: { backgroundColor: color.surface, borderTopColor: color.line, height: 64, paddingTop: 14 },
         tabBarIconStyle: { display: 'none' },
+        tabBarItemStyle: { justifyContent: 'center' },
         tabBarBadgeStyle: { backgroundColor: color.marigold, color: color.ink, fontFamily: font.strong },
       }}
     >
