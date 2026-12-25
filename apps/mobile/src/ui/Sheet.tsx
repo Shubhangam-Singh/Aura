@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { T } from './Text';
-import { color, radius, space } from './theme';
+import { color, gutter, radius, space } from './theme';
 
 const CLOSE_AFTER = 80;
 
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     backgroundColor: color.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
-    paddingHorizontal: space.xl, maxHeight: '85%', width: '100%', maxWidth: 560, alignSelf: 'center',
+    paddingHorizontal: gutter, maxHeight: '85%', width: '100%', maxWidth: 560, alignSelf: 'center',
   },
   top: { paddingTop: space.sm, paddingBottom: space.sm },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: color.muted, alignSelf: 'center', marginBottom: space.xs },

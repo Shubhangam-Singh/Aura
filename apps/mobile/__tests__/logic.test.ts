@@ -1,6 +1,6 @@
 import { readConfig } from '../src/lib/config';
 import { chunked, type KeyValue } from '../src/lib/chunkedStorage';
-import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/lib/demoApi';
+import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/demo/demoApi';
 import { nextStep, stepAfter, stepBefore, stepShown } from '../src/features/onboarding/steps';
 import { coverSide, MATCH_OVERLAP, matchCircle } from '../src/ui/geometry';
 import { addPending, chatLines, markFailed, markSent, restoreOutbox, settle } from '../src/features/chat/outbox';

@@ -1,10 +1,11 @@
 # Handoff
 
 Updated: 2026-12-25 UTC by Claude Code
-Branch: fix/confirmed-bugs   Phase: FINAL_POLISH section 2   Pull request: none yet
+Branch: polish/foundation   Phase: FINAL_POLISH section 3   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/2 (section 2, waiting for its review)
 
 ## Next step
-Fix what the section 2 reviewers find, merge, then section 3 (visual foundation) on `polish/foundation`.
+Fix what the section 2 reviewers find on `fix/confirmed-bugs` and merge it. Then rebuild the screens (sections 4 and 5)
+with the new components in `apps/mobile/src/ui`, looking at each with `apps/mobile/e2e/capture.mjs`.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.

@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useNetworkState } from 'expo-network';
 import { T } from './Text';
-import { color, space } from './theme';
+import { color, gutter, space } from './theme';
 
 export function OfflineBanner() {
   const net = useNetworkState();
@@ -49,7 +49,7 @@ export function Screen({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.ink, width: '100%', maxWidth: 560, alignSelf: 'center' },
   fill: { flex: 1 },
-  content: { padding: space.xl, gap: space.lg, flexGrow: 1 },
-  footer: { paddingHorizontal: space.xl, paddingVertical: space.md, gap: space.sm },
+  content: { paddingHorizontal: gutter, paddingTop: space.md, paddingBottom: space.xl, gap: space.lg, flexGrow: 1 },
+  footer: { paddingHorizontal: gutter, paddingTop: space.sm, paddingBottom: space.lg, gap: space.sm },
   offline: { backgroundColor: color.marigold, padding: space.sm },
 });

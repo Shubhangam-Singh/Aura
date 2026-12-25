@@ -8,7 +8,7 @@ import { Onboarding } from '../src/features/onboarding/Onboarding';
 import { Account } from '../src/features/settings/Account';
 import { OfflineError, type Api } from '../src/lib/api';
 import { ApiProvider } from '../src/lib/context';
-import { demoApi, DEMO_CODE, readyMe } from '../src/lib/demoApi';
+import { demoApi, DEMO_CODE, readyMe } from '../src/demo/demoApi';
 import { newQueryClient } from '../src/lib/queries';
 import { SignIn } from '../src/features/auth/SignIn';
 import { Inbox } from '../src/features/compliments/Inbox';

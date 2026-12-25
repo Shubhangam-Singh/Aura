@@ -8,17 +8,18 @@ import { Figtree_400Regular, Figtree_600SemiBold } from '@expo-google-fonts/figt
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { addNetworkStateListener } from 'expo-network';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CrashBoundary } from '../src/features/common/CrashBoundary';
 import Constants from 'expo-constants';
 import type { Api } from '../src/lib/api';
 import { config } from '../src/lib/config';
 import { ApiProvider, useApi, useUserId } from '../src/lib/context';
-import { demoApi } from '../src/lib/demoApi';
+import { demoFromLink } from '../src/demo/scenarios';
 import { forgetPrivateDrafts } from '../src/lib/prefs';
 import { newQueryClient, useMe, useUserSignals } from '../src/lib/queries';
 import { supabaseApi } from '../src/lib/supabaseApi';
-import { color, Empty, ErrorState, Loading, Screen } from '../src/ui';
+import { color, Empty, ErrorState, Loading, motion, Screen, ToastProvider } from '../src/ui';
 
 onlineManager.setEventListener((setOnline) => {
   const sub = addNetworkStateListener((s) => setOnline(s.isConnected !== false));
@@ -34,7 +35,7 @@ function start(): Start {
   try {
     const c = config(Constants.expoConfig?.extra?.demoBuild === true);
     if (c.missing) return { problem: 'This build has no server address. See README.md.' };
-    return { api: c.demo ? demoApi() : supabaseApi(c.url, c.key), emailDomain: c.emailDomain };
+    return { api: c.demo ? demoFromLink(Platform.OS === 'web' ? window.location.search : '') : supabaseApi(c.url, c.key), emailDomain: c.emailDomain };
   } catch (e) {
     // Refuses to start: no screen of the app can be reached.
     return { problem: (e as Error).message };
@@ -66,7 +67,9 @@ export default function RootLayout() {
             }}
           >
             <CrashBoundary api={app.api}>
-              <Routes />
+              <ToastProvider>
+                <Routes />
+              </ToastProvider>
             </CrashBoundary>
           </ApiProvider>
         </QueryClientProvider>
@@ -79,6 +82,7 @@ function Routes() {
   const userId = useUserId();
   const me = useMe();
   useUserSignals();
+  const reduce = useReducedMotion();
   const api = useApi();
   // The account was deleted somewhere else: leave this phone's session.
   const gone = me.data?.state === 'gone';
@@ -120,7 +124,12 @@ function Routes() {
   const member = !!data && !guest && !restricted && !onboarding;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ink } }}>
+    <Stack screenOptions={{
+      headerShown: false,
+      contentStyle: { backgroundColor: color.ink },
+      animation: reduce ? 'none' : 'default',
+      animationDuration: motion.normal,
+    }}>
       <Stack.Protected guard={guest}>
         <Stack.Screen name="index" />
         <Stack.Screen name="sign-in" />
