@@ -3,6 +3,8 @@ import type { Line } from '../src/features/chat/outbox';
 import { nextThing } from '../src/features/room/Home';
 import { SCENARIOS, troubled } from '../src/demo/scenarios';
 import { OfflineError } from '../src/lib/api';
+import { router } from 'expo-router';
+import { open } from '../src/lib/open';
 import { dayName } from '../src/lib/format';
 import { tidy } from '../src/ui/Text';
 import { readConfig } from '../src/lib/config';
@@ -265,5 +267,14 @@ describe('the demo', () => {
     expect(await troubled(api, null, 'room_full').joinEvent('t', 'open', 'photo')).toEqual({ ok: false, error: 'room_full' });
     expect(await troubled(api, null, 'verifyCode:wrong_email_code').sendCode('a@b.co')).toMatchObject({ ok: true });
     await api.signOut();
+  });
+});
+
+describe('opening a screen', () => {
+  it('ignores the second half of a double tap, never a tap on something else', () => {
+    open('/person/1');
+    open('/person/1');
+    open('/compliment/1');
+    expect((router.push as jest.Mock).mock.calls.map(([to]) => to)).toEqual(['/person/1', '/compliment/1']);
   });
 });
