@@ -1,7 +1,7 @@
 -- Attacks on reporting found in review. Each block is one attack.
 begin;
 select tests.clean();
-select plan(50);
+select plan(58);
 create temp table ctx as select tests.member('V') as v, tests.member('X') as x, tests.member('A') as a, tests.member('B') as b,
   tests.member('C') as c, tests.member('D') as d, tests.member('Mod') as admin, tests.event() as ev;
 grant select on ctx to authenticated;
@@ -242,6 +242,55 @@ select public.admin_user_action(pg_temp.id('x'), 'restore', 'old one');
 select tests.logout();
 select is((select status from public.profiles where id = (select id from back)), 'banned', 'the new ban stands');
 select is((select flag from private.email_flags), 'banned');
+
+-- The same when a moderator changes their mind about the old account: the newer suspension, or report, stands.
+update public.profiles set status = 'active' where id = (select id from back); delete from private.email_flags;
+select tests.login(pg_temp.id('admin'), 'aal2');
+select public.admin_user_action((select id from back), 'suspend', 'new behaviour');
+select public.admin_user_action(pg_temp.id('x'), 'ban', 'old one'); select public.admin_user_action(pg_temp.id('x'), 'restore', 'mistake');
+select tests.logout();
+select isnt((select status from public.profiles where id = (select id from back)), 'active', 'a newer suspension is not lifted by undoing an older decision');
+update public.profiles set status = 'active' where id = (select id from back); delete from private.email_flags;
+select tests.enter((select id from back), ev) from ctx;
+update public.room_sessions set joined_at = now() - interval '1 hour', open_from = now() - interval '1 hour', left_at = null where user_id = (select id from back);
+select tests.login(pg_temp.id('b'));
+select is(public.report_user((select id from back), 'threats')->>'ok', 'true');
+select is(pg_temp.act('x', 'suspend'), 'true'); select pg_temp.act('x', 'restore');
+select tests.logout();
+select is((select status from public.profiles where id = (select id from back)), 'under_review', 'an open report about the new account still holds');
+
+-- Hidden by a false report, deleted, back and still hidden: what they reported meanwhile counts once they are freed.
+select pg_temp.reset();
+create temp table mailb as select email from auth.users where id = pg_temp.id('b');
+select pg_temp.report('a', 'b', 'under_18');
+select tests.logout();
+create temp table old_report as select id from public.reports where reported_id = pg_temp.id('b');
+grant select on old_report to authenticated;
+delete from public.profiles where id = pg_temp.id('b'); delete from auth.users where id = pg_temp.id('b');
+update ctx set b = tests.member('B4'); update auth.users set email = (select email from mailb) where id = pg_temp.id('b');
+update public.profiles set status = 'under_review' where id = pg_temp.id('b');
+select tests.enter(pg_temp.id('b'), ev) from ctx;
+update public.room_sessions set joined_at = now() - interval '1 hour', open_from = now() - interval '1 hour' where user_id = pg_temp.id('b');
+select pg_temp.report('b', 'c', 'threats');
+select tests.login(pg_temp.id('admin'), 'aal2');
+select public.admin_resolve_report((select id from old_report), 'false', true);
+select tests.logout();
+select is(pg_temp.status('b') || ' ' || pg_temp.status('c'), 'active under_review', 'freed, and heard');
+select pg_temp.reset();
+
+-- Someone cleared stays cleared by the same accuser, also on a new account.
+create temp table maild as select email from auth.users where id = pg_temp.id('d');
+select pg_temp.report('c', 'd', 'under_18'); select pg_temp.act('d', 'restore');
+select tests.logout();
+delete from public.profiles where id = pg_temp.id('d'); delete from auth.users where id = pg_temp.id('d');
+update ctx set d = tests.member('D2'); update auth.users set email = (select email from maild) where id = pg_temp.id('d');
+select tests.enter(pg_temp.id('d'), ev) from ctx;
+update public.room_sessions set joined_at = now() - interval '1 hour', open_from = now() - interval '1 hour' where user_id = pg_temp.id('d');
+select is(pg_temp.report('c', 'd', 'under_18'), 'true');
+select is(pg_temp.status('d'), 'active', 'the same accuser cannot start again with the new account');
+select pg_temp.report('a', 'd', 'under_18');
+select is(pg_temp.status('d'), 'under_review', 'someone else still can');
+select pg_temp.reset();
 
 -- A chat with a removed person is forgotten like any other, and a hidden sender hears the same silence.
 insert into public.matches (user_a, user_b, compliment_text, compliment_from) select least(c, b), greatest(c, b), 'hi', c from ctx;
