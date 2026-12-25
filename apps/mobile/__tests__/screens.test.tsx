@@ -5,6 +5,8 @@ import type { ReactElement } from 'react';
 import { BackHandler, Linking, Platform } from 'react-native';
 import { Safety } from '../src/features/safety/Safety';
 import { Onboarding } from '../src/features/onboarding/Onboarding';
+import { Edit } from '../src/features/settings/Edit';
+import { Me } from '../src/features/settings/Me';
 import { Account } from '../src/features/settings/Account';
 import { MESSAGE_PAGE, OfflineError, type Api } from '../src/lib/api';
 import { ApiProvider } from '../src/lib/context';
@@ -467,4 +469,35 @@ test('a suspended person can still download their data', async () => {
   await show(<Account />, api);
   await fireEvent.press(await screen.findByRole('button', { name: 'Download my data' }));
   await waitFor(() => expect(exportData).toHaveBeenCalled());
+});
+
+test('edit: leaving with unsaved changes asks first', async () => {
+  const api = member();
+  const update = jest.spyOn(api, 'updateProfile');
+  await show(<Edit />, api);
+  expect((await screen.findByLabelText('First name')).props.editable).toBe(false);
+  expect(screen.getByText('Nothing to save yet.')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Bio'), 'New words');
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(router.back).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ bio: 'New words' })));
+  await screen.findByText('Nothing to save yet.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('me: one notification switch that shows what is really so', async () => {
+  await show(<Me />, member());
+  const button = await screen.findByRole('switch', { name: /Notifications/ });
+  expect(button.props.accessibilityState).toMatchObject({ checked: false, disabled: true });
+  expect(screen.getByText('Not available in this version of the app.')).toBeTruthy();
+});
+
+test('a profile opened without a connection does not claim the person left', async () => {
+  params.mockReturnValue({ id: 'demo-1' });
+  await show(<Person />, member({ mySession: async () => { throw new OfflineError(); } }));
+  expect(await screen.findByText('No connection')).toBeTruthy();
+  expect(screen.queryByText('No longer here')).toBeNull();
 });

@@ -5,6 +5,7 @@ export { Button } from './Button';
 export { Field } from './Field';
 export { Choice, Chip } from './Choice';
 export { Aura } from './Aura';
+export { AuraFade } from './AuraFade';
 export { Portrait } from './Portrait';
 export { Screen, OfflineBanner } from './Screen';
 export { Loading, Empty, ErrorState } from './States';

@@ -5,7 +5,7 @@ Branch: polish/foundation   Phase: FINAL_POLISH section 3   Pull request: https:
 
 ## Next step
 Section 2 (`fix/confirmed-bugs`, pull request 2): reviewed three times and fixed; merge it when CI is green.
-This branch holds sections 3 to 5: finish the web app, then look at every state with `apps/mobile/e2e/capture.mjs`, review, merge.
+Sections 3 to 5 are finished on this branch and wait for their two reviewers. Then section 6 on `polish/e2e`.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
@@ -16,7 +16,7 @@ This branch holds sections 3 to 5: finish the web app, then look at every state 
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 4, mobile 66) | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 4, mobile 82) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | Browser walkthroughs (app, admin) | pass | 2026-12-25, fresh clone |

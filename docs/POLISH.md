@@ -30,3 +30,33 @@ Round 2 (bug and safety): 7 important, 11 minor, no critical. All 18 fixed; the 
 
 Round 3 (bug and safety): no critical, nothing that blocks a merge, one borderline and five minor. All fixed except one that
 needs a report left unread for 180 days (its evidence is then gone, and a hidden account must be restored from the People tab).
+
+## Section 3: visual foundation
+| Item | Status | Where |
+|---|---|---|
+| Icons (Lucide, ISC, generated once for app and web) | done | `scripts/make-icons.mjs`, `packages/shared/src/icons.ts` |
+| App identity: icon, adaptive, single colour, splash, notification, favicon | done | `scripts/make-app-icons.mjs`; looked at 48 px, round and single colour |
+| Header, rows, sections, toast, skeletons, field, send bar, sheet | done | `apps/mobile/src/ui` |
+| Rhythm: main button lowest on every screen, fade above it, no stranded last word | done | `MainAction`, `Screen`, `tidy` |
+| Motion 150 to 250 ms, haptics on join, send and match, reduced motion | done | `theme.ts`, `haptics.ts`; haptics **not run** on a phone |
+| Demo people drawn in code, every state opens from a link | done | `apps/mobile/src/demo` |
+
+## Sections 4 and 5: every screen, every state
+Looked at by hand at 390x844, 320x640, 430x932 and with text at 200% (390x844), 93 states each:
+`node apps/mobile/e2e/capture.mjs <folder> 390x844,320x640 "" 1`. It also fails on console problems and sideways overflow.
+
+| Screen | Status | States seen |
+|---|---|---|
+| Welcome, email, code | done | empty, wrong address, wrong code |
+| Birth date, name, preferences, photos, vibes, intent, selfie, terms | done | first use, locked, two photos, rejected selfie, picture taken, sent, menu |
+| Home | done | approved, waiting, photo refused, selfie refused, selfie needed, loading, offline |
+| Scan, join | done | wrong code, bad link, room full, Open, Quiet, Aura only. The camera view itself is **not run** (needs a phone) |
+| Room | done | many (300), few, one, empty, Quiet, long names, loading, time up, visibility sheet |
+| Profile | done | photo, aura only, long name, sent, matched, gone, offline, menu |
+| Compliment | done | chosen, limit reached, refused, sent |
+| Inbox | done | many, one, long names, empty, loading, offline, server error |
+| Match | done | filmed frame by frame |
+| Chat | done | grouped, top, typing, failed, ended, blocked, loading, menu |
+| Me, edit, safety centre, report | done | unsaved changes, delete, empty, offline, urgent, received |
+| Suspended, banned, under 18, legal, missing page | done | |
+| Website, host screen, moderator panel | done | 1280 px and phone, `apps/web/e2e/web-admin.mjs` |

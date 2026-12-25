@@ -81,3 +81,13 @@ Add only. Newest at the bottom.
   threat the filter does not catch can still be buried by 30 later messages: report early, or describe it in the report.
 - **Sent and the data download show an ended chat as "Sent"**, never as matched. A day after the event it disappears with the
   others. The download lists only what the app itself shows now, because a longer list would reveal blocks and reports.
+
+## Polish: look and feel
+
+- **Sections 3, 4 and 5 are one pull request.** Every screen was rebuilt on the new shared parts, so splitting them would
+  have left `main` with half the app in each style.
+- **A main button that is waiting is an outline**, not a faded marigold, with a line above saying what is missing.
+- **One preview card.** The card shown when joining is the same component as in the room, so it cannot promise something else.
+- **"New", not a number**, marks unread chats, and the Inbox tab has a dot. Nothing in the app counts attention.
+- **Web pages use the app's fonts from our own server**, so opening a page tells nobody else about it.
+- **The moderator panel opens on Reports** and shows how long the oldest item in each queue has waited.

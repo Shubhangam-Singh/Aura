@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { ageOn, LEGAL_DOCS, nameSchema, parseBirthDate, TERMS_VERSION } from '@aura/shared';
 import type { Result } from '../../lib/api';
 import { useApi } from '../../lib/context';
-import { Aura, Button, Field, MainAction, Sheet, space, T } from '../../ui';
+import { Aura, AuraFade, Button, Field, MainAction, Sheet, space, T } from '../../ui';
 import type { InputRef } from '../../ui/Field';
 import { Bullets } from '../common/Bullets';
 import { TextLink } from '../common/TextLink';
@@ -125,7 +125,7 @@ export function TagsStep({ me, draft, edit, saved }: StepProps) {
         <MainAction title="Continue" missing={left > 0 ? `${draft.tags.length} of 3 picked. Pick ${left} more.` : null} error={error} busy={busy}
           onPress={() => save(() => api.updateProfile({ vibe_tags: draft.tags }))} />
       }>
-      <Aura tags={draft.tags} seed={me.id} style={{ width: 144, height: 144, borderRadius: 72, alignSelf: 'center' }} />
+      <AuraFade tags={draft.tags} seed={me.id} style={{ width: 144, height: 144, borderRadius: 72, alignSelf: 'center' }} />
       <TagPicker tags={draft.tags} onChange={(tags) => edit({ tags })} />
     </StepScreen>
   );

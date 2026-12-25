@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { tagInfo } from '@aura/shared';
-import { color, Icon, Portrait, radius, space, T } from '../../ui';
+import { color, Icon, Portrait, radius, space, T, type, useTextScale } from '../../ui';
 
 export const tagWords = (tags: readonly string[]) => tags.map((t) => tagInfo(t)?.label ?? t);
 
@@ -18,6 +18,7 @@ export function PersonCard({ name, age, tags, seed, path, url, sent, onPress }: 
   sent?: boolean;
   onPress?: () => void;
 }) {
+  const twoLines = 2 * type.small.lineHeight * useTextScale();
   return (
     <Pressable accessibilityRole={onPress ? 'button' : 'image'} disabled={!onPress} onPress={onPress}
       accessibilityLabel={`${name}, ${age}. ${tagWords(tags).join(', ')}.${sent ? ' Compliment sent.' : ''}`}
@@ -34,7 +35,8 @@ export function PersonCard({ name, age, tags, seed, path, url, sent, onPress }: 
       </View>
       <View style={styles.words}>
         <T variant="strong" numberOfLines={1}>{`${name}, ${age}`}</T>
-        <T variant="small" numberOfLines={2}>{vibes(tags)}</T>
+        {/* Room for two lines on every card, so they are all one height. */}
+        <T variant="small" numberOfLines={2} style={{ minHeight: twoLines }}>{vibes(tags)}</T>
       </View>
     </Pressable>
   );
