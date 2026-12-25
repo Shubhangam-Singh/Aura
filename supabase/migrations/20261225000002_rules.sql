@@ -1,10 +1,18 @@
 -- Helpers: the single definition of who is allowed to see and do what.
 
+-- True when this session was started with an emailed code (or is the demo account).
+-- A password session never counts, even if the project is misconfigured to hand one out.
+create function private.email_proven() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(auth.jwt()->'amr' @> '[{"method":"otp"}]', false)
+      or exists (select 1 from private.demo_accounts d where d.user_id = auth.uid())
+$$;
+
 create function private.uid() returns uuid
 language plpgsql stable set search_path = '' as $$
 declare v uuid := auth.uid();
 begin
-  if v is null then
+  if v is null or not private.email_proven() then
     raise exception 'not authenticated' using errcode = '42501';
   end if;
   return v;
@@ -37,11 +45,12 @@ $$;
 
 create function private.email_hash(p_email text) returns text
 language sql immutable set search_path = '' as $$
-  select encode(extensions.digest(lower(trim(coalesce(p_email, ''))), 'sha256'), 'hex')
+  select encode(extensions.digest(
+    regexp_replace(lower(trim(coalesce(p_email, ''))), '\+[^@]*@', '@'), 'sha256'), 'hex')
 $$;
 
--- An account that may be seen and may act in a room.
-create function private.is_live_account(p_user uuid) returns boolean
+-- Signed up, checked and over 18, whatever the moderation state.
+create function private.is_approved_account(p_user uuid) returns boolean
 language sql stable set search_path = '' as $$
   select exists (
     select 1
@@ -50,11 +59,22 @@ language sql stable set search_path = '' as $$
       join public.profile_photos ph
         on ph.user_id = p.id and ph.position = 1 and ph.moderation_status = 'approved'
      where p.id = p_user
-       and p.status = 'active'
        and p.verification_status = 'approved'
        and private.age_years(pp.date_of_birth) >= 18
        and not exists (select 1 from private.age_blocks a where a.user_id = p.id)
   )
+$$;
+
+-- An account that others may see. Under review means hidden from everyone, quietly.
+create function private.is_live_account(p_user uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select private.is_approved_account(p_user)
+     and exists (select 1 from public.profiles where id = p_user and status = 'active')
+$$;
+
+create function private.is_demo(p_user uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from private.demo_accounts where user_id = p_user)
 $$;
 
 -- Suspended and banned people disappear from everyone, including existing chats.
@@ -96,7 +116,7 @@ create function private.room_peers(p_viewer uuid)
 returns table (user_id uuid, photo_visible boolean, session_order text)
 language sql stable set search_path = '' as $$
   with me as (
-    select s.id as session_id, s.event_id, pp.gender, pp.show_me
+    select s.id as session_id, s.event_id, pp.gender, pp.show_me, private.is_demo(p_viewer) as demo
       from private.active_session(p_viewer) s
       join public.profile_private pp on pp.user_id = s.user_id
      where s.id is not null and private.is_live_account(p_viewer)
@@ -120,6 +140,7 @@ language sql stable set search_path = '' as $$
    where (o.visibility = 'open' or c.sender_id is not null)
      and op.gender = any (me.show_me)
      and me.gender = any (op.show_me)
+     and private.is_demo(o.user_id) = me.demo
      and private.is_live_account(o.user_id)
      and not private.blocked_between(p_viewer, o.user_id)
      and not private.unmatched_between(p_viewer, o.user_id)
@@ -131,6 +152,30 @@ language sql stable set search_path = '' as $$
    where user_id = p_user and position = 1 and moderation_status = 'approved'
 $$;
 
+create function private.primary_thumb(p_user uuid) returns text
+language sql stable set search_path = '' as $$
+  select coalesce(thumb_path, storage_path) from public.profile_photos
+   where user_id = p_user and position = 1 and moderation_status = 'approved'
+$$;
+
+-- Have these two really come across each other? A guessed or stored id is not enough to report.
+create function private.have_met(a uuid, b uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from private.room_peers(a) r where r.user_id = b)
+      or exists (select 1 from public.compliments c
+                  where (c.sender_id = a and c.receiver_id = b) or (c.sender_id = b and c.receiver_id = a))
+      or exists (select 1 from public.matches m
+                  where m.user_a = least(a, b) and m.user_b = greatest(a, b)
+                    and (m.ended_at is null or m.ended_at > now() - interval '30 days'))
+      -- Both were in the same room at the same time, and the other was open to being seen.
+      or exists (select 1 from public.room_sessions x
+                   join public.room_sessions y on y.event_id = x.event_id
+                  where x.user_id = a and y.user_id = b and y.visibility = 'open'
+                    and x.joined_at < least(coalesce(y.left_at, y.expires_at), y.expires_at)
+                    and y.joined_at < least(coalesce(x.left_at, x.expires_at), x.expires_at))
+      or exists (select 1 from public.blocks k where k.blocker_id = a and k.blocked_id = b and k.met)
+$$;
+
 -- Used by the RLS policy on messages and by realtime authorization.
 create function private.is_open_match(p_match uuid, p_user uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -140,7 +185,8 @@ language sql stable security definer set search_path = '' as $$
        and p_user in (m.user_a, m.user_b)
        and m.ended_at is null
        and not private.blocked_between(m.user_a, m.user_b)
-       and not private.is_removed(case when m.user_a = p_user then m.user_b else m.user_a end)
+       and not private.is_removed(m.user_a)
+       and not private.is_removed(m.user_b)
   )
 $$;
 
@@ -190,7 +236,9 @@ $$;
 
 grant select (id, match_id, sender_id, client_id, body, created_at) on public.messages to authenticated;
 create policy members_of_open_match on public.messages for select to authenticated
-  using (private.is_open_match(match_id, (select auth.uid())));
+  using ((select private.email_proven())
+         and private.is_open_match(match_id, (select auth.uid()))
+         and (not held or sender_id = (select auth.uid())));
 
 -- ---------------------------------------------------------------------------
 -- New accounts
@@ -216,10 +264,15 @@ create function private.on_profile_deleted() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   insert into private.storage_deletions (bucket, path)
-  select 'photos', storage_path from public.profile_photos where user_id = old.id
+  select 'photos', f from public.profile_photos ph, unnest(array[ph.storage_path, ph.thumb_path]) f
+   where ph.user_id = old.id and f is not null
   union all
   select 'selfies', selfie_path from public.verification_requests
-   where user_id = old.id and selfie_path is not null;
+   where user_id = old.id and selfie_path is not null
+  union all
+  -- Uploads that were never registered go too, without waiting for the hourly cleanup.
+  select 'uploads', o.name from storage.objects o
+   where o.bucket_id = 'uploads' and o.name like old.id::text || '/%';
 
   insert into private.email_flags (email_hash, flag)
   select private.email_hash(u.email), old.status
@@ -230,3 +283,30 @@ begin
 end $$;
 create trigger aura_on_profile_deleted before delete on public.profiles
   for each row execute function private.on_profile_deleted();
+
+-- ---------------------------------------------------------------------------
+-- Passwords and addresses. Only an emailed code proves who someone is.
+-- ---------------------------------------------------------------------------
+-- `.invalid` can never receive mail, so those addresses cannot belong to a real person.
+create function private.strip_password() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if lower(coalesce(new.email, '')) not like '%@review.invalid' then
+    new.encrypted_password := '';
+  end if;
+  return new;
+end $$;
+create trigger aura_no_passwords before insert or update of encrypted_password, email on auth.users
+  for each row execute function private.strip_password();
+
+-- An account keeps its address, so a flag cannot be shed by moving to another one.
+create function private.keep_email() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.email is distinct from old.email and session_user = 'supabase_auth_admin' then
+    raise exception 'the email address of an account cannot be changed';
+  end if;
+  return new;
+end $$;
+create trigger aura_keep_email before update of email on auth.users
+  for each row execute function private.keep_email();

@@ -6,14 +6,14 @@ import { randomUUID } from 'expo-crypto';
 import { errorMessage, MAX_MESSAGE } from '@aura/shared';
 import { OfflineError } from '../../lib/api';
 import { useApi, useUserId } from '../../lib/context';
-import { chatTipSeen, dismissChatTip } from '../../lib/prefs';
+import { chatTipSeen, dismissChatTip, loadOutbox, saveOutbox } from '../../lib/prefs';
 import { useMatches, useRefresh } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
 import { Button, color, Confirm, Empty, ErrorState, Field, Loading, radius, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { useAction } from '../common/useAction';
 import { SafetyMenu } from '../safety/SafetyMenu';
-import { addPending, chatLines, dropPending, markFailed, type Pending } from './outbox';
+import { addPending, chatLines, markFailed, markSent, restoreOutbox, settle, type Pending } from './outbox';
 
 export function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,7 +28,22 @@ export function Chat() {
   const [draft, setDraft] = useState('');
   const [tip, setTip] = useState(false);
   const [confirmUnmatch, setConfirmUnmatch] = useState(false);
-  const { busy, run } = useAction();
+  const { busy, error: unmatchError, run } = useAction();
+  const [restored, setRestored] = useState(false);
+
+  useEffect(() => {
+    void loadOutbox(myId, id).then((saved) => {
+      setBox((now) => [...restoreOutbox(saved).filter((s) => !now.some((n) => n.client_id === s.client_id)), ...now]);
+      setRestored(true);
+    });
+  }, [myId, id]);
+  useEffect(() => {
+    if (restored) void saveOutbox(myId, id, box);
+  }, [restored, box, myId, id]);
+  const loaded = messages.data;
+  useEffect(() => {
+    if (loaded) setBox((b) => settle(b, loaded, myId));
+  }, [loaded, myId]);
 
   const { refetch } = messages;
   useEffect(() => api.subscribe(`match:${id}`, () => void refetch()), [api, id, refetch]);
@@ -43,8 +58,8 @@ export function Chat() {
     try {
       const result = await api.sendMessage(id, clientId, body);
       if (!result.ok) return setBox((b) => markFailed(b, clientId, errorMessage(result.error)));
-      await messages.refetch();
-      setBox((b) => dropPending(b, clientId));
+      setBox((b) => markSent(b, clientId));
+      void messages.refetch();
     } catch (e) {
       setBox((b) => markFailed(b, clientId, errorMessage(e instanceof OfflineError ? 'offline' : undefined)));
     }
@@ -119,7 +134,13 @@ export function Chat() {
         data={lines}
         keyExtractor={(l) => l.key}
         contentContainerStyle={{ padding: space.lg, gap: space.sm, flexGrow: 1 }}
-        ListEmptyComponent={<Empty title="Say hi" body="No messages yet." />}
+        ListEmptyComponent={
+          messages.isError ? (
+            <ErrorState what="your messages" error={messages.error} onRetry={() => void messages.refetch()} />
+          ) : (
+            <Empty title="Say hi" body="No messages yet." />
+          )
+        }
         renderItem={({ item }) => (
           <View style={{ alignItems: item.mine ? 'flex-end' : 'flex-start', gap: space.xs }}>
             <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs]}>
@@ -127,7 +148,7 @@ export function Chat() {
               <T tone={item.mine ? 'ink' : 'bone'}>{item.body}</T>
             </View>
             {item.status === 'sending' ? <T variant="small">Sending…</T> : null}
-            {item.status === 'sent' && item.mine && item === lines[0] ? <T variant="small">Sent</T> : null}
+            {item.status === 'sent' && item.mine && item.key === lines[0]?.key ? <T variant="small">Sent</T> : null}
             {item.status === 'failed' ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`Not sent. ${item.error}. Retry`}
                 onPress={() => void deliver(item.key, item.body)} style={{ minHeight: 48, justifyContent: 'center' }}>
@@ -138,7 +159,7 @@ export function Chat() {
         )}
       />
       <Confirm visible={confirmUnmatch} title={`Unmatch ${match.first_name}?`}
-        body="The chat disappears for both of you. You will not see each other again." action="Unmatch" busy={busy}
+        body="The chat disappears for both of you. You will not see each other again." action="Unmatch" busy={busy} error={unmatchError}
         onClose={() => setConfirmUnmatch(false)}
         onConfirm={() => void run(() => api.unmatch(id)).then((r) => { if (r?.ok) { void refresh('matches', 'room'); goBack(); } })} />
     </Screen>

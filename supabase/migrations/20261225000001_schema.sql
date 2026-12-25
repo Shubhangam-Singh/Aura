@@ -60,6 +60,8 @@ create table public.profile_photos (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   storage_path text not null unique,
+  -- A small copy made by the server for the room grid.
+  thumb_path text unique,
   position int not null check (position between 1 and 3),
   moderation_status text not null default 'pending'
     check (moderation_status in ('pending', 'approved', 'rejected')),
@@ -99,6 +101,8 @@ create table public.events (
   allowed_email_domain text,
   max_session_minutes int not null default 360 check (max_session_minutes between 15 and 1440),
   purged_at timestamptz,
+  -- Store review demo: demo accounts and demo events never meet real ones.
+  is_demo boolean not null default false,
   created_at timestamptz not null default now(),
   check (ends_at > starts_at)
 );
@@ -194,6 +198,8 @@ create table public.messages (
   client_id uuid not null,
   body text not null check (char_length(body) between 1 and 500),
   flagged boolean not null default false,
+  -- Written while the sender was under review: visible only to the sender.
+  held boolean not null default false,
   created_at timestamptz not null default now(),
   unique (sender_id, client_id)
 );
@@ -213,6 +219,8 @@ create table public.blocks (
   blocker_id uuid not null references public.profiles (id) on delete cascade,
   blocked_id uuid not null references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now(),
+  -- Whether the two had really come across each other when the block was made.
+  met boolean not null default false,
   primary key (blocker_id, blocked_id),
   check (blocker_id <> blocked_id)
 );
@@ -271,6 +279,17 @@ create table public.push_tokens (
 -- Internal
 -- ---------------------------------------------------------------------------
 create table private.admins (user_id uuid primary key references auth.users (id) on delete cascade);
+-- Accounts that may sign in with a password: only the store review demo.
+create table private.demo_accounts (user_id uuid primary key references auth.users (id) on delete cascade);
+-- Crash reports: an error class and where in the code. No user, no message, no data.
+create table private.crash_reports (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  platform text not null,
+  version text not null,
+  name text not null,
+  place text not null
+);
 create table private.app_settings (key text primary key, value text not null);
 create table private.age_blocks (
   user_id uuid primary key references auth.users (id) on delete cascade,

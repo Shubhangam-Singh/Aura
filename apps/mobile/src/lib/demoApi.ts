@@ -21,6 +21,7 @@ const person = (name: string, i: number): Member => ({
   age: 19 + (i % 5),
   vibe_tags: [0, 1, 2].map((k) => VIBE_TAGS[(i * 5 + k * 4) % VIBE_TAGS.length]!.id),
   photo_path: null,
+  thumb_path: null,
 });
 
 const ok = async <T extends object = object>(extra?: T) => ({ ok: true, ...(extra ?? {}) }) as Result<T>;
@@ -120,7 +121,11 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
       setUser('me');
       return ok();
     },
-    signOut: async () => setUser(null),
+    async signOut() {
+      session = null;
+      setUser(null);
+      return ok();
+    },
     async signInWithPassword() {
       return no('invalid_code');
     },
@@ -248,6 +253,7 @@ export function demoApi(options: { signedIn?: boolean; me?: Me; people?: number 
         text: s.text,
         state: s.match ? ('matched' as const) : ('sent' as const),
         match_id: s.match,
+        this_event: true,
       })),
 
     matches: async () => matches.map((m) => ({ ...m })),

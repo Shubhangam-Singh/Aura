@@ -1,5 +1,5 @@
 // Run every minute with the service key: deletes queued files and sends notifications.
-import { drainStorageQueue, env, HttpError, rpc, SERVICE, serve } from '../_shared/http.ts';
+import { deleteLogin, drainStorageQueue, env, HttpError, rpc, SERVICE, serve } from '../_shared/http.ts';
 import { pushProvider } from '../_shared/push.ts';
 
 serve(async (req) => {
@@ -13,5 +13,8 @@ serve(async (req) => {
     const due = await rpc<{ token: string }[]>('service_take_notifications', {});
     notified = await provider.send(due.map((d) => d.token));
   }
-  return { ok: true, files, notified };
+  // Finish deletions whose login removal failed.
+  const orphans = await rpc<{ id: string }[]>('service_orphan_logins', {});
+  for (const o of orphans) await deleteLogin(o.id);
+  return { ok: true, files, notified, logins: orphans.length };
 });

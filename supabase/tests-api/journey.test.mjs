@@ -70,6 +70,9 @@ test('sign up, approve, join, compliment, match, chat, block, report, delete', {
   assert.ok((await vik.client.storage.from('uploads').upload(`${asha.id}/x.jpg`, bytes, { contentType: 'image/jpeg' })).error, 'cannot write another folder');
   assert.equal(await signedUrl(asha, vikPhoto), undefined, 'a stranger gets no link');
   assert.equal((await fn(asha, 'register-photo', { upload_path: `${vik.id}/x.jpg` })).error, 'bad_path');
+  for (const position of [1.5, 1e12, -1, '1']) {
+    assert.equal((await fn(asha, 'register-photo', { upload_path: await uploadRaw(asha), position })).error, 'invalid');
+  }
   const junk = `${asha.id}/junk.jpg`;
   await asha.client.storage.from('uploads').upload(junk, Buffer.from('<html>not a picture</html>'), { contentType: 'image/jpeg' });
   assert.equal((await fn(asha, 'register-photo', { upload_path: junk })).error, 'image_not_jpeg');
@@ -81,7 +84,7 @@ test('sign up, approve, join, compliment, match, chat, block, report, delete', {
   assert.equal(mine.length, 2);
   assert.ok(await signedUrl(mod, mine[0].selfie_path), 'moderator can see a selfie');
   assert.equal(await signedUrl(asha, mine[0].selfie_path), undefined, 'nobody else can, not even its owner');
-  for (const q of mine) assert.equal((await rpc(mod, 'admin_review_verification', { p_id: q.id, p_approve: true })).ok, true);
+  for (const q of mine) assert.equal((await rpc(mod, 'admin_review_verification', { p_id: q.id, p_approve: true, p_photo_ids: q.photo_ids })).ok, true);
 
   // Event and host code.
   const saved = await rpc(mod, 'admin_save_event', {
@@ -99,6 +102,10 @@ test('sign up, approve, join, compliment, match, chat, block, report, delete', {
   const room = await rpc(asha, 'get_room_members', { p_event_id: saved.id });
   assert.deepEqual(room.map((r) => r.first_name), ['Vik']);
   assert.ok(await signedUrl(asha, room[0].photo_path), 'photo visible in the room');
+  const small = Buffer.from(await (await fetch(API + (await signedUrl(asha, room[0].thumb_path)))).arrayBuffer());
+  assert.equal(small[0], 0xff, 'the server made a thumbnail');
+  assert.ok(!small.includes(EXIF_MARKER));
+  assert.ok(small.length < 40_000);
 
   // Realtime: only your own channel, and signals carry no data.
   const ashaLive = await listen(asha, `user:${asha.id}`);

@@ -1,9 +1,9 @@
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { tagInfo } from '@aura/shared';
-import { useMediaUrls, useRoom, useSent, useSession } from '../../lib/queries';
+import { useMatches, useMediaUrls, useRoom, useSent, useSession } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
-import { Button, Chip, Empty, Loading, Portrait, radius, Screen, space, T } from '../../ui';
+import { Button, Chip, Empty, ErrorState, Loading, Portrait, radius, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { SafetyMenu } from '../safety/SafetyMenu';
 
@@ -13,6 +13,7 @@ export function Person() {
   const session = useSession();
   const room = useRoom(session.data?.event_id);
   const sent = useSent();
+  const matches = useMatches();
   const member = room.data?.find((m) => m.user_id === id);
   const urls = useMediaUrls([member?.photo_path]);
 
@@ -20,6 +21,14 @@ export function Person() {
     return (
       <Screen>
         <Loading label="Loading" />
+      </Screen>
+    );
+  }
+  if (room.isError && !room.data) {
+    return (
+      <Screen>
+        <Header title="Profile" />
+        <ErrorState what="this person" error={room.error} onRetry={() => void room.refetch()} />
       </Screen>
     );
   }
@@ -32,12 +41,14 @@ export function Person() {
     );
   }
 
-  const mine = sent.data?.find((s) => s.receiver_id === id);
+  const mine = sent.data?.find((s) => s.receiver_id === id && s.this_event);
+  // You may have matched by accepting their compliment, with nothing sent from your side.
+  const matchId = matches.data?.find((m) => m.other_id === id)?.match_id;
   return (
     <Screen
       footer={
-        mine?.match_id ? (
-          <Button title="Open chat" onPress={() => router.replace(`/chat/${mine.match_id}`)} />
+        matchId ? (
+          <Button title="Open chat" onPress={() => router.replace(`/chat/${matchId}`)} />
         ) : mine ? (
           <Button title="Sent" disabled onPress={() => undefined} />
         ) : (
@@ -53,7 +64,7 @@ export function Person() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {member.vibe_tags.map((t) => <Chip key={t} label={tagInfo(t)?.label ?? t} dot={tagInfo(t)?.color} />)}
       </View>
-      {mine && !mine.match_id ? <T tone="muted">You said: “{mine.text}”</T> : null}
+      {mine && !matchId ? <T tone="muted">You said: “{mine.text}”</T> : null}
     </Screen>
   );
 }

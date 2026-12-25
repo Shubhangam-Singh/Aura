@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { FEW_PEOPLE, tagInfo, VIBE_TAGS } from '@aura/shared';
-import type { Member, RoomSession } from '../../lib/api';
+import type { Member, PhotoMode, RoomSession, Visibility } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { clock, timeLeft } from '../../lib/format';
 import { enablePush } from '../../lib/push';
@@ -16,13 +17,14 @@ import { splitRoom } from './merge';
 export function RoomView({ session }: { session: RoomSession }) {
   const api = useApi();
   const refresh = useRefresh();
+  const client = useQueryClient();
   useNoScreenshots();
   const room = useRoom(session.event_id);
   const sent = useSent();
   const [shown, setShown] = useState<Set<string> | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
-  const [watching, setWatching] = useState(false);
+  const [watchNote, setWatchNote] = useState<string | null>(null);
   const [, tick] = useState(0);
   const { busy, error, run } = useAction();
 
@@ -36,17 +38,30 @@ export function RoomView({ session }: { session: RoomSession }) {
     return () => clearTimeout(t);
   }, [session.expires_at, refresh]);
 
-  const latest = room.data ?? [];
+  const expired = Date.parse(session.expires_at) <= Date.now();
+  const latest = expired ? [] : (room.data ?? []);
   if (room.data?.length && !shown) setShown(new Set(room.data.map((m) => m.user_id)));
   const { visible, waiting } = splitRoom(latest, shown);
   const people = tag ? visible.filter((m) => m.vibe_tags.includes(tag)) : visible;
-  const urls = useMediaUrls(latest.map((m) => m.photo_path));
-  const sentTo = new Set((sent.data ?? []).map((s) => s.receiver_id));
+  const urls = useMediaUrls(latest.map((m) => m.thumb_path));
+  const sentTo = new Set((sent.data ?? []).filter((s) => s.this_event).map((s) => s.receiver_id));
   const present = VIBE_TAGS.filter((t) => visible.some((m) => m.vibe_tags.includes(t.id)));
 
-  const change = (visibility = session.visibility, photo = session.photo_mode) =>
-    void run(() => api.updateSession(visibility, photo)).then(() => refresh('session'));
+  // Each change starts from the newest choice (not from what this screen was drawn with),
+  // so choosing "Aura only" straight after "Quiet" cannot put someone back to Open.
+  function change(patch: { visibility?: Visibility; photo_mode?: PhotoMode }) {
+    const next = { ...(client.getQueryData<RoomSession>(['session']) ?? session), ...patch };
+    client.setQueryData(['session'], next);
+    void run(() => api.updateSession(next.visibility, next.photo_mode)).then(() => refresh('session'));
+  }
   const leave = () => void run(() => api.leaveEvent()).then(() => refresh('session', 'room'));
+
+  async function watch() {
+    const state = await enablePush(api);
+    if (state === 'denied') return setWatchNote('Notifications are blocked. Allow them in your phone’s settings.');
+    if (state !== 'on') return setWatchNote('Notifications are not available here. New people appear on this screen.');
+    if ((await run(() => api.watchRoom()))?.ok) setWatchNote('We will let you know when more people join.');
+  }
 
   const header = (
     <View style={{ gap: space.md, paddingBottom: space.md }}>
@@ -74,11 +89,10 @@ export function RoomView({ session }: { session: RoomSession }) {
       {room.data && visible.length < FEW_PEOPLE ? (
         <View style={styles.note}>
           <T variant="strong">The room is just filling up</T>
-          {watching ? (
-            <T variant="small">We will let you know when more people join.</T>
+          {watchNote ? (
+            <T variant="small" accessibilityLiveRegion="polite">{watchNote}</T>
           ) : (
-            <Button title="Tell me when more join" kind="secondary"
-              onPress={() => { void enablePush(api); void run(() => api.watchRoom()).then((r) => r?.ok && setWatching(true)); }} />
+            <Button title="Tell me when more join" kind="secondary" onPress={() => void watch()} />
           )}
         </View>
       ) : null}
@@ -110,7 +124,7 @@ export function RoomView({ session }: { session: RoomSession }) {
           )
         }
         renderItem={({ item }) => (
-          <Card member={item} url={item.photo_path ? urls[item.photo_path] : undefined} sent={sentTo.has(item.user_id)} />
+          <Card member={item} url={item.thumb_path ? urls[item.thumb_path] : undefined} sent={sentTo.has(item.user_id)} />
         )}
       />
       {waiting > 0 ? (
@@ -119,12 +133,12 @@ export function RoomView({ session }: { session: RoomSession }) {
         </View>
       ) : null}
       <Sheet visible={settings} title="How you appear" onClose={() => setSettings(false)}>
-        <Choice label="Open" detail="You appear in the room." selected={session.visibility === 'open'} onPress={() => change('open')} />
+        <Choice label="Open" detail="You appear in the room." selected={session.visibility === 'open'} disabled={busy} onPress={() => change({ visibility: 'open' })} />
         <Choice label="Quiet" detail="Someone sees you only if you compliment them." selected={session.visibility === 'quiet'}
-          onPress={() => change('quiet')} />
-        <Choice label="Show my photo" selected={session.photo_mode === 'photo'} onPress={() => change(undefined, 'photo')} />
+          disabled={busy} onPress={() => change({ visibility: 'quiet' })} />
+        <Choice label="Show my photo" selected={session.photo_mode === 'photo'} disabled={busy} onPress={() => change({ photo_mode: 'photo' })} />
         <Choice label="Aura only" detail="Your photo appears after a match, or to someone you compliment."
-          selected={session.photo_mode === 'aura'} onPress={() => change(undefined, 'aura')} />
+          selected={session.photo_mode === 'aura'} disabled={busy} onPress={() => change({ photo_mode: 'aura' })} />
         {error ? <T tone="danger">{error}</T> : null}
       </Sheet>
     </SafeAreaView>
@@ -140,7 +154,7 @@ function Card({ member, url, sent }: { member: Member; url?: string; sent: boole
       onPress={() => router.push(`/person/${member.user_id}`)}
       style={styles.card}
     >
-      <Portrait tags={member.vibe_tags} seed={member.user_id} path={member.photo_path} url={url} name={member.first_name}
+      <Portrait tags={member.vibe_tags} seed={member.user_id} path={member.thumb_path} url={url} name={member.first_name}
         style={{ width: '100%', aspectRatio: 3 / 4 }} />
       <View style={{ padding: space.md }}>
         <T variant="strong" numberOfLines={1}>{`${member.first_name}, ${member.age}`}</T>

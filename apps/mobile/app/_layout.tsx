@@ -6,12 +6,14 @@ import { useFonts } from 'expo-font';
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
 import { Figtree_400Regular, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { addNetworkStateListener } from 'expo-network';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CrashBoundary } from '../src/features/common/CrashBoundary';
 import { config } from '../src/lib/config';
 import { ApiProvider, useUserId } from '../src/lib/context';
 import { demoApi } from '../src/lib/demoApi';
+import { forgetPrivateDrafts } from '../src/lib/prefs';
 import { newQueryClient, useMe, useUserSignals } from '../src/lib/queries';
 import { supabaseApi } from '../src/lib/supabaseApi';
 import { color, Empty, ErrorState, Loading, Screen } from '../src/ui';
@@ -44,7 +46,15 @@ export default function RootLayout() {
         </Screen>
       ) : !fontsReady ? null : (
         <QueryClientProvider client={client}>
-          <ApiProvider api={api}>
+          <ApiProvider
+            api={api}
+            onUserChange={() => {
+              client.clear();
+              void Image.clearMemoryCache();
+              void Image.clearDiskCache();
+              void forgetPrivateDrafts();
+            }}
+          >
             <CrashBoundary api={api}>
               <Routes />
             </CrashBoundary>

@@ -19,19 +19,21 @@ returns table (path text, bucket text)
 language sql stable security definer set search_path = '' as $$
   with me as (
     select private.uid() as id,
-           private.is_admin(private.uid()) and private.mfa_done() as admin
+           private.is_admin(private.uid()) and private.mfa_done() as admin,
+           private.is_removed(private.uid()) as removed
   ), wanted as (
     select distinct w as path from unnest(p_paths[1:600]) w
   ), peers as (
     select r.user_id, r.photo_visible from me, lateral private.room_peers(me.id) r
   )
-  select ph.storage_path, 'photos'
+  select wanted.path, 'photos'
     from wanted
-    join public.profile_photos ph on ph.storage_path = wanted.path
+    join public.profile_photos ph on wanted.path in (ph.storage_path, ph.thumb_path)
     cross join me
    where ph.user_id = me.id
       or me.admin
       or (ph.moderation_status = 'approved'
+          and not me.removed
           and not private.is_removed(ph.user_id)
           and not private.blocked_between(me.id, ph.user_id)
           and (
@@ -48,6 +50,13 @@ language sql stable security definer set search_path = '' as $$
             ))
           ))
   union all
+  -- Photos kept as report evidence, after their owner removed them.
+  select wanted.path, 'photos'
+    from wanted cross join me
+   where me.admin
+     and not exists (select 1 from public.profile_photos ph where wanted.path in (ph.storage_path, ph.thumb_path))
+     and exists (select 1 from private.report_evidence e where e.snapshot->'profile'->'photo_paths' ? wanted.path)
+  union all
   select v.selfie_path, 'selfies'
     from wanted
     join public.verification_requests v on v.selfie_path = wanted.path
@@ -61,6 +70,7 @@ $$;
 create function private.can_listen(p_topic text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select case
+    when not private.email_proven() then false
     when p_topic = 'user:' || auth.uid()::text then true
     when p_topic ~ '^match:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       then private.is_open_match(substr(p_topic, 7)::uuid, auth.uid())
@@ -198,7 +208,11 @@ select cron.schedule('aura-maintenance', '* * * * *', 'select private.run_mainte
 -- Work queues for the maintenance edge function (service key only).
 create function public.service_storage_deletions() returns table (id bigint, bucket text, path text)
 language sql stable security definer set search_path = '' as $$
-  select id, bucket, path from private.storage_deletions order by id limit 200
+  -- Files that are evidence in a report stay until the evidence expires.
+  select d.id, d.bucket, d.path from private.storage_deletions d
+   where not (d.bucket = 'photos' and exists (
+           select 1 from private.report_evidence e where e.snapshot->'profile'->'photo_paths' ? d.path))
+   order by d.id limit 200
 $$;
 
 create function public.service_storage_deleted(p_ids bigint[]) returns void
@@ -216,6 +230,13 @@ language sql security definer set search_path = '' as $$
   select t.token, t.platform from public.push_tokens t where t.user_id in (select user_id from due)
 $$;
 
+-- Logins whose data is already gone (a deletion that stopped half way).
+create function public.service_orphan_logins() returns table (id uuid)
+language sql stable security definer set search_path = '' as $$
+  select u.id from auth.users u
+   where not exists (select 1 from public.profiles p where p.id = u.id) limit 50
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Function grants: nothing by default, then an explicit list.
 -- ---------------------------------------------------------------------------
@@ -225,6 +246,7 @@ revoke execute on all functions in schema private from public, anon, authenticat
 grant usage on schema private to authenticated;
 grant execute on function private.is_open_match(uuid, uuid) to authenticated;
 grant execute on function private.can_listen(text) to authenticated;
+grant execute on function private.email_proven() to authenticated;
 
 do $$
 declare

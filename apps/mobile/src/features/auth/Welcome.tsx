@@ -19,7 +19,7 @@ export function Welcome() {
       }
     >
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.xl }}>
-        <Aura tags={['music', 'chai', 'sporty']} seed="welcome" animated style={{ width: 220, height: 220, borderRadius: 110 }} />
+        <Aura tags={['music', 'chai', 'sporty']} seed="welcome" style={{ width: 220, height: 220, borderRadius: 110 }} />
         <T variant="title" center>{IDENTITY.name}</T>
         <T center>See who is at tonight’s event and open to meeting, and send one kind compliment.</T>
         <T variant="small" center>For people aged 18 and over.</T>

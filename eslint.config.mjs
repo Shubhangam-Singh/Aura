@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/.next/**', '**/.expo/**', '**/dist/**', '**/next-env.d.ts', '**/expo-env.d.ts', 'packages/shared/src/database.ts'] },
+  { ignores: ['supabase/functions/_shared/vendor/**', '**/node_modules/**', '**/.next/**', '**/.expo/**', '**/dist/**', '**/next-env.d.ts', '**/expo-env.d.ts', 'packages/shared/src/database.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

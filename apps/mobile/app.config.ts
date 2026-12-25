@@ -47,6 +47,8 @@ const config: ExpoConfig = {
     ['expo-image-picker', { photosPermission: 'Choose the photos for your profile.', microphonePermission: false }],
   ],
   experiments: { typedRoutes: false },
+  // Set EAS_PROJECT_ID after `eas init` to turn push notifications on in builds.
+  extra: process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {},
 };
 
 export default config;

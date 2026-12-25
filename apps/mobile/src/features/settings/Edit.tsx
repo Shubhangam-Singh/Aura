@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { bioSchema, MAX_BIO, nameSchema } from '@aura/shared';
+import { bioSchema, MAX_BIO } from '@aura/shared';
 import { useApi } from '../../lib/context';
 import type { Me } from '../../lib/api';
 import { useMe, useRefresh } from '../../lib/queries';
@@ -25,7 +25,6 @@ export function Edit() {
 function Form({ me }: { me: Me }) {
   const api = useApi();
   const refresh = useRefresh();
-  const [name, setName] = useState(me.first_name ?? '');
   const [bio, setBio] = useState(me.bio);
   const [tags, setTags] = useState(me.vibe_tags);
   const [intent, setIntent] = useState(me.intent);
@@ -37,11 +36,9 @@ function Form({ me }: { me: Me }) {
 
   async function save() {
     setSaved(false);
-    const n = nameSchema.safeParse(name);
     const b = bioSchema.safeParse(bio);
-    if (!n.success) return profile.setError(n.error.issues[0]!.message);
     if (!b.success) return profile.setError(b.error.issues[0]!.message);
-    const result = await profile.run(() => api.updateProfile({ first_name: n.data, bio: b.data, vibe_tags: tags, intent: intent ?? undefined }));
+    const result = await profile.run(() => api.updateProfile({ bio: b.data, vibe_tags: tags, intent: intent ?? undefined }));
     if (!result?.ok) return;
     await refresh('me');
     setSaved(true);
@@ -58,7 +55,8 @@ function Form({ me }: { me: Me }) {
       }
     >
       <Header title="Edit profile" />
-      <Field label="First name" value={name} onChangeText={setName} maxLength={30} />
+      <Field label="First name" value={me.first_name ?? ''} editable={false}
+        hint="A reviewer checked your name with your selfie. Contact support to change it." />
       <Field label="Bio" value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline hint="Shown only to matches." />
       <T variant="strong">Three vibes</T>
       <TagPicker tags={tags} onChange={setTags} />

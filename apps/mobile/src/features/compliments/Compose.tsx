@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -32,14 +32,19 @@ export function Compose() {
     void refresh('sent', 'inbox', 'matches', 'room');
     if (result.matched && result.match_id) return router.replace(`/match/${result.match_id}`);
     setSentDone(true);
-    setTimeout(goBack, 1200);
   }
+
+  useEffect(() => {
+    if (!sentDone) return;
+    const t = setTimeout(goBack, 1200);
+    return () => clearTimeout(t);
+  }, [sentDone]);
 
   if (sentDone) {
     return (
       <Screen>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg }} accessibilityLiveRegion="polite">
-          <Aura tags={member?.vibe_tags ?? []} seed={id} animated style={{ width: 200, height: 200, borderRadius: 100 }} />
+          <Aura tags={member?.vibe_tags ?? []} seed={id} style={{ width: 200, height: 200, borderRadius: 100 }} />
           <T variant="title">Sent</T>
         </View>
       </Screen>
@@ -66,6 +71,7 @@ export function Compose() {
           ) : left !== undefined ? (
             <T variant="small" center>{`${left} left this hour`}</T>
           ) : null}
+          {session.data?.visibility === 'quiet' ? <T variant="small" center>{`You are Quiet. Sending this lets ${name} see you in the room.`}</T> : null}
           {choice ? <T variant="small" center>{`${name} will see your name, photo and this compliment. You cannot undo it.`}</T> : null}
           <Button title="Send" busy={busy} disabled={!choice || left === 0} onPress={() => void send()} />
         </>

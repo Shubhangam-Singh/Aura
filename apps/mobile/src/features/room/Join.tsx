@@ -22,6 +22,7 @@ export function Join() {
   const [visibility, setVisibility] = useState<Visibility | null>(null);
   const [photo, setPhoto] = useState<PhotoMode | null>(null);
   const { busy, error, run } = useAction();
+  const [joined, setJoined] = useState(false);
 
   const preview = useQuery({
     queryKey: ['preview', code],
@@ -36,8 +37,8 @@ export function Join() {
   useEffect(() => {
     void loadJoinDefaults(userId!).then((d) => {
       if (!d) return;
-      setVisibility((v) => v ?? d.visibility);
-      setPhoto((p) => p ?? d.photo);
+      setVisibility((v) => v ?? d.visibility ?? null);
+      setPhoto((p) => p ?? d.photo ?? null);
     });
   }, [userId]);
 
@@ -47,6 +48,7 @@ export function Join() {
   async function join() {
     const result = await run(() => api.joinEvent(event!.ticket, visibility!, photo!));
     if (!result?.ok) return;
+    setJoined(true);
     await saveJoinDefaults(userId!, { visibility: visibility!, photo: photo! });
     await refresh('session', 'room', 'sent', 'inbox');
     router.dismissTo('/home');
@@ -78,7 +80,7 @@ export function Join() {
       footer={
         <>
           {error ? <T tone="danger" accessibilityRole="alert" center>{error}</T> : null}
-          <Button title="Join" busy={busy} disabled={!visibility || !photo} onPress={() => void join()} />
+          <Button title="Join" busy={busy || joined} disabled={!visibility || !photo} onPress={() => void join()} />
           <Button title="Scan again" kind="quiet" onPress={again} />
         </>
       }

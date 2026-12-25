@@ -8,18 +8,21 @@ export function Choice({
   detail,
   selected,
   multiple,
+  disabled,
   onPress,
 }: {
   label: string;
   detail?: string;
   selected: boolean;
   multiple?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
-      accessibilityState={{ checked: selected }}
+      accessibilityState={{ checked: selected, disabled: !!disabled }}
+      disabled={disabled}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
       onPress={onPress}
       style={[styles.row, selected && styles.on]}

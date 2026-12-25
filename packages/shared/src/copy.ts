@@ -38,6 +38,15 @@ const MESSAGES: Record<string, string> = {
   image_bad_dimensions: 'That photo is too large.',
   image_unsupported: 'That photo could not be read. Choose another.',
   sign_in: 'Please sign in again.',
+  wrong_email_code: 'That code did not work. Check it, or send a new one.',
+  send_failed: 'We could not send the code. Check the email address and try again.',
+  wrong_password: 'That password did not work.',
+  offline_signout: 'You are offline, so you may still be visible. Connect and sign out again.',
+  already_matched: 'You two have already matched. Open the chat.',
+  decide_account_first: 'Restore, suspend or ban this account first.',
+  name_locked: 'Your name was checked with your selfie. Contact support to change it.',
+  domain_required: 'Set the college email domain before making an event live.',
+  photos_changed: 'Their photos changed while you were looking. Check them again.',
   offline: 'You seem to be offline. Check your connection and try again.',
 };
 

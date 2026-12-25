@@ -23,7 +23,7 @@ export function Account() {
             <Button title="Appeal by email" onPress={() => void Linking.openURL(`mailto:${IDENTITY.supportEmail}`)} />
           )}
           <Button title="Delete my account" kind="danger" onPress={() => setConfirm(true)} />
-          <Button title="Sign out" kind="quiet" onPress={() => void api.signOut()} />
+          <Button title="Sign out" kind="quiet" onPress={() => void run(() => api.signOut())} />
         </>
       }
     >
@@ -34,7 +34,7 @@ export function Account() {
           : `A moderator reviewed your account. You can appeal by writing to ${IDENTITY.supportEmail}.`}
       </T>
       <Confirm visible={confirm} title="Delete your account?" body="This removes your data at once and cannot be undone."
-        action="Delete" busy={busy} onClose={() => setConfirm(false)} onConfirm={() => void run(() => api.deleteAccount())} />
+        action="Delete" busy={busy} error={error} onClose={() => setConfirm(false)} onConfirm={() => void run(() => api.deleteAccount())} />
     </Screen>
   );
 }

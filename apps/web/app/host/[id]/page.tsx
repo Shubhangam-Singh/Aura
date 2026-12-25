@@ -87,7 +87,7 @@ function Code({ eventId }: { eventId: string }) {
       <h1>{screen.name}</h1>
       <p className="muted">{screen.venue_label}</p>
       {error && <p role="alert" className="error">Connection lost. {error}</p>}
-      {screen.status !== 'live' ? (
+      {screen.status !== 'live' && !(poster && live) ? (
         <h2>{screen.status === 'ended' ? 'This event has ended.' : 'This event is not live yet.'}</h2>
       ) : live ? (
         <>

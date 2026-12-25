@@ -29,6 +29,7 @@ export function Confirm({
   body,
   action,
   busy,
+  error,
   onConfirm,
   onClose,
 }: {
@@ -37,12 +38,14 @@ export function Confirm({
   body: string;
   action: string;
   busy?: boolean;
+  error?: string | null;
   onConfirm: () => void;
   onClose: () => void;
 }) {
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
       <T tone="muted">{body}</T>
+      {error ? <T tone="danger" accessibilityRole="alert">{error}</T> : null}
       <Button title={action} kind="danger" busy={busy} onPress={onConfirm} />
     </Sheet>
   );

@@ -1,11 +1,14 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { tabBarSize } from '../../src/ui/tabBar';
 import { useInbox, useMatches } from '../../src/lib/queries';
 import { color, font, T } from '../../src/ui';
 
 const label = (text: string) =>
   function Label({ focused }: { focused: boolean }) {
     return (
-      <T variant="strong" tone={focused ? 'marigold' : 'muted'} numberOfLines={1}>{text}</T>
+      <T variant="strong" tone={focused ? 'marigold' : 'muted'} numberOfLines={1}
+        style={focused ? { textDecorationLine: 'underline' } : undefined}>{text}</T>
     );
   };
 
@@ -14,13 +17,14 @@ export const unstable_settings = { initialRouteName: 'home' };
 export default function TabsLayout() {
   const inbox = useInbox();
   const matches = useMatches();
+  const insets = useSafeAreaInsets();
   const waiting = (inbox.data?.length ?? 0) + (matches.data?.filter((m) => m.unread).length ?? 0);
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: color.ink },
-        tabBarStyle: { backgroundColor: color.surface, borderTopColor: color.line, height: 64, paddingTop: 14 },
+        tabBarStyle: { backgroundColor: color.surface, borderTopColor: color.line, ...tabBarSize(insets.bottom) },
         tabBarIconStyle: { display: 'none' },
         tabBarItemStyle: { justifyContent: 'center' },
         tabBarBadgeStyle: { backgroundColor: color.marigold, color: color.ink, fontFamily: font.strong },

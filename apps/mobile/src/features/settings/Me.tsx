@@ -7,7 +7,7 @@ import { saveDataFile } from '../../lib/files';
 import { loadJoinDefaults, saveJoinDefaults, type JoinDefaults } from '../../lib/prefs';
 import { enablePush } from '../../lib/push';
 import { useMe, useMediaUrls } from '../../lib/queries';
-import { Button, Choice, Confirm, Portrait, radius, Screen, Sheet, space, T } from '../../ui';
+import { Button, Choice, Confirm, Loading, Portrait, radius, Screen, Sheet, space, T } from '../../ui';
 import { useAction } from '../common/useAction';
 
 export function Me() {
@@ -23,10 +23,16 @@ export function Me() {
   const { busy, error, setError, run } = useAction();
 
   useEffect(() => void loadJoinDefaults(userId).then(setDefaults), [userId]);
-  if (!me.data) return null;
+  if (!me.data) {
+    return (
+      <Screen edges={['top']}>
+        <Loading label="Loading your profile" />
+      </Screen>
+    );
+  }
 
   function setDefault(patch: Partial<JoinDefaults>) {
-    const next: JoinDefaults = { visibility: 'open', photo: 'photo', ...defaults, ...patch };
+    const next: JoinDefaults = { ...defaults, ...patch };
     setDefaults(next);
     void saveJoinDefaults(userId, next);
   }
@@ -67,7 +73,7 @@ export function Me() {
       <Button title="Contact support" kind="quiet" onPress={() => void Linking.openURL(`mailto:${IDENTITY.supportEmail}`)} />
       <T variant="small" center>{IDENTITY.supportEmail}</T>
       <Button title="Download my data" kind="secondary" onPress={() => void download()} />
-      <Button title="Sign out" kind="secondary" onPress={() => void api.signOut()} />
+      <Button title="Sign out" kind="secondary" onPress={() => void run(() => api.signOut())} />
       <Button title="Delete account" kind="danger" onPress={() => setConfirm(true)} />
       {error ? <T tone="danger" accessibilityRole="alert">{error}</T> : null}
 
@@ -80,7 +86,7 @@ export function Me() {
       </Sheet>
       <Confirm visible={confirm} title="Delete your account?"
         body="Your profile, photos, compliments, chats and messages are removed at once. This cannot be undone."
-        action="Delete everything" busy={busy} onClose={() => setConfirm(false)}
+        action="Delete everything" busy={busy} error={error} onClose={() => setConfirm(false)}
         onConfirm={() => void run(() => api.deleteAccount())} />
     </Screen>
   );

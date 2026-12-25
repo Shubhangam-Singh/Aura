@@ -1,16 +1,17 @@
 import { useEffect } from 'react';
-import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ROOM_REFRESH_MS } from '@aura/shared';
 import { useApi, useUserId } from './context';
-import { OfflineError } from './api';
 
 export const newQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 10_000,
-        retry: (count, error) => count < (error instanceof OfflineError ? 4 : 2),
-        retryDelay: (n) => Math.min(1000 * 2 ** n, 15_000),
+        networkMode: 'always',
+        refetchOnReconnect: true,
+        retry: (count) => count < 2,
+        retryDelay: (n) => Math.min(1000 * 2 ** n, 8_000),
       },
     },
   });
@@ -59,6 +60,7 @@ export function useMediaUrls(paths: (string | null | undefined)[]) {
     enabled: wanted.length > 0,
     staleTime: 4 * 60_000,
     refetchInterval: 4 * 60_000,
+    placeholderData: keepPreviousData,
   });
   return query.data ?? {};
 }

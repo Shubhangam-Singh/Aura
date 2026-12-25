@@ -67,6 +67,7 @@ export function Events() {
               <input type="email" value={host[e.id] ?? ''} onChange={(x) => setHost({ ...host, [e.id]: x.target.value })} />
             </label>
             <button className="secondary" onClick={() => void run(() => rpc('admin_assign_host', { p_event_id: e.id, p_email: host[e.id] }))}>Add host</button>
+            <button className="secondary" onClick={() => void run(() => rpc('admin_remove_host', { p_event_id: e.id, p_email: host[e.id] }))}>Remove host</button>
           </div>
           {metrics?.id === e.id && <pre>{JSON.stringify(metrics.data, null, 2)}</pre>}
         </div>

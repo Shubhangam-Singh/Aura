@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { REPORT_REASONS } from '@aura/shared';
-import { rpc } from '../../lib/supabase';
-import { useLoad } from '../../lib/useLoad';
+import { mediaUrls, rpc } from '../../lib/supabase';
+import { useEvery, useLoad } from '../../lib/useLoad';
 import { UserPanel } from './UserPanel';
 
 type Row = { id: string; reported_id: string; reported_name: string | null; reason: string; priority: string; created_at: string; open_reporters: number };
@@ -11,13 +11,14 @@ type Detail = Row & {
   details: string;
   status: string;
   context_type: string;
-  evidence: { profile?: { first_name: string; bio: string }; messages?: Line[]; compliments?: Line[] } | null;
+  evidence: { profile?: { first_name: string; bio: string; photo_paths?: string[] }; messages?: Line[]; compliments?: Line[] } | null;
 };
 
 const label = (id: string) => REPORT_REASONS.find((r) => r.id === id)?.label ?? id;
 
 export function Reports({ onChange }: { onChange: () => void }) {
   const queue = useLoad(() => rpc<Row[]>('admin_report_queue'));
+  useEvery(20_000, queue.reload);
   const [open, setOpen] = useState<Row | null>(null);
   if (queue.error) return <p role="alert" className="error">{queue.error}</p>;
   if (!queue.data) return <p>Loading reports…</p>;
@@ -35,7 +36,7 @@ export function Reports({ onChange }: { onChange: () => void }) {
             <td>{label(r.reason)}</td>
             <td>{r.reported_name ?? 'Deleted account'}</td>
             <td>{r.open_reporters}</td>
-            <td>{new Date(r.created_at).toLocaleString()}</td>
+            <td>{new Date(r.created_at).toLocaleString()} ({Math.max(0, Math.round((Date.now() - Date.parse(r.created_at)) / 60_000))} min ago)</td>
             <td><button className="secondary" onClick={() => setOpen(r)}>Review</button></td>
           </tr>
         ))}
@@ -49,6 +50,8 @@ function Report({ row, onBack }: { row: Row; onBack: () => void }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const d = detail.data;
+  const kept = d?.evidence?.profile?.photo_paths ?? [];
+  const photos = useLoad(() => mediaUrls(kept), kept.join());
 
   async function resolve() {
     try {
@@ -72,6 +75,11 @@ function Report({ row, onBack }: { row: Row; onBack: () => void }) {
             <>
               <h3>Snapshot at the time of the report</h3>
               <p>{d.evidence.profile?.first_name}: {d.evidence.profile?.bio || 'no bio'}</p>
+              <div className="photos">
+                {kept.map((p) => (
+                  <figure key={p}><img src={photos.data?.[p]} alt="Photo at the time of the report" /></figure>
+                ))}
+              </div>
               {[...(d.evidence.compliments ?? []), ...(d.evidence.messages ?? [])].map((m, i) => (
                 <p key={i}>
                   <strong>{m.from_reported ? 'Reported person' : 'Reporter'}:</strong> {m.body ?? m.text}

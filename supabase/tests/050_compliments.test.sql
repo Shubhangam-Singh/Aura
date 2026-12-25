@@ -43,7 +43,7 @@ select is(public.report_user((select s from ctx), 'harassment', p_block => true)
 select tests.login((select s from ctx));
 select is(pg_temp.sent_view(), (select v from before_view), 'sender cannot tell passed, expired, blocked, reported and pending apart');
 select set_eq('select jsonb_object_keys(to_jsonb(x)) from public.get_sent_compliments() x',
-  array['id','receiver_id','receiver_name','text','state','match_id'], 'no status or response time exposed');
+  array['id','receiver_id','receiver_name','text','state','match_id','this_event'], 'no status or response time exposed');
 
 -- Mutual compliments match automatically, and accepting is idempotent.
 select tests.logout();

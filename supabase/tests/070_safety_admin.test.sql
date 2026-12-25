@@ -42,7 +42,7 @@ select public.report_user((select c from ctx), 'other');
 select tests.logout();
 select is((select status from public.profiles where id = (select c from ctx)), 'under_review', 'three people move it to review');
 select tests.login((select c from ctx));
-select is(public.get_me()->>'state', 'paused', 'the reported person is not told why');
+select is(public.get_me()->>'state', 'active', 'nothing tells the reported person');
 select tests.login((select a from ctx));
 select is(public.report_user((select d from ctx), 'under_18')->>'ok', 'true');
 select tests.logout();

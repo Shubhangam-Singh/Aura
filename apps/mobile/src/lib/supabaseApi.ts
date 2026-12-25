@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import { randomUUID } from 'expo-crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { chunked } from './chunkedStorage';
+import { authResult, looksOffline } from './authResult';
 import { readBytes } from './files';
 import { type Api, type Me, OfflineError, type Result } from './api';
 
@@ -13,7 +14,6 @@ const secureStorage = chunked({
   removeItem: (k) => SecureStore.deleteItemAsync(k),
 });
 
-const looksOffline = (message: string) => /network|fetch failed|failed to fetch|timed? ?out|load failed/i.test(message);
 
 function fail(error: { message: string }): never {
   if (looksOffline(error.message)) throw new OfflineError();
@@ -63,12 +63,6 @@ export function supabaseApi(url: string, key: string): Api {
     return path;
   }
 
-  const authResult = (error: { message: string; status?: number } | null): Result => {
-    if (!error) return { ok: true };
-    if (looksOffline(error.message)) return { ok: false, error: 'offline' };
-    return { ok: false, error: error.status === 429 ? 'rate_limited' : 'invalid_code' };
-  };
-
   return {
     async userId() {
       return (await db.auth.getSession()).data.session?.user.id ?? null;
@@ -78,21 +72,25 @@ export function supabaseApi(url: string, key: string): Api {
       return () => data.subscription.unsubscribe();
     },
     async sendCode(email) {
-      return authResult((await db.auth.signInWithOtp({ email })).error);
+      return authResult((await db.auth.signInWithOtp({ email })).error, 'send_failed');
     },
     async verifyCode(email, token) {
-      return authResult((await db.auth.verifyOtp({ email, token, type: 'email' })).error);
+      return authResult((await db.auth.verifyOtp({ email, token, type: 'email' })).error, 'wrong_email_code');
     },
     async signInWithPassword(email, password) {
-      return authResult((await db.auth.signInWithPassword({ email, password })).error);
+      return authResult((await db.auth.signInWithPassword({ email, password })).error, 'wrong_password');
     },
     async reportCrash(name, place) {
       await db.rpc('report_crash', { p_platform: Platform.OS, p_version: Constants.expoConfig?.version ?? '', p_name: name, p_place: place });
     },
     async signOut() {
+      const left = await db.rpc('leave_event');
+      // A refusal means this session can do nothing anyway. No connection means still visible.
+      if (left.error && looksOffline(left.error.message)) return { ok: false, error: 'offline_signout' };
       await db.rpc('remove_push_tokens').then(undefined, () => undefined);
       await db.removeAllChannels();
       await db.auth.signOut({ scope: 'local' });
+      return { ok: true };
     },
 
     me: () => call<Me>('get_me'),

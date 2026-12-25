@@ -7,7 +7,9 @@ begin
   if p_user_id is null or p_user_id = v_uid then return private.err('invalid'); end if;
   if not exists (select 1 from public.profiles where id = p_user_id) then return private.ok(); end if;
   perform private.pair_lock(v_uid, p_user_id);
-  insert into public.blocks (blocker_id, blocked_id) values (v_uid, p_user_id) on conflict do nothing;
+  insert into public.blocks (blocker_id, blocked_id, met)
+  values (v_uid, p_user_id, private.have_met(v_uid, p_user_id))
+  on conflict (blocker_id, blocked_id) do nothing;
   update public.matches set ended_at = now(), ended_by = v_uid
    where user_a = least(v_uid, p_user_id) and user_b = greatest(v_uid, p_user_id) and ended_at is null;
   update public.compliments set status = 'cancelled', responded_at = now()
@@ -27,7 +29,9 @@ end $$;
 create function public.get_blocked()
 returns table (user_id uuid, first_name text)
 language sql stable security definer set search_path = '' as $$
-  select p.id, p.first_name from public.blocks b join public.profiles p on p.id = b.blocked_id
+  -- No name for an id the person never actually came across.
+  select p.id, case when b.met then p.first_name else 'Someone' end
+    from public.blocks b join public.profiles p on p.id = b.blocked_id
    where b.blocker_id = private.uid() order by b.created_at desc
 $$;
 
@@ -39,7 +43,10 @@ language sql stable security definer set search_path = '' as $$
     from public.matches m
     join public.profiles p on p.id = case when m.user_a = private.uid() then m.user_b else m.user_a end
    where private.uid() in (m.user_a, m.user_b)
-     and m.ended_at > now() - interval '30 days'
+     -- Ended chats, and chats that vanished because the other person was removed.
+     and (m.ended_at > now() - interval '30 days'
+          or (m.ended_at is null
+              and private.is_removed(case when m.user_a = private.uid() then m.user_b else m.user_a end)))
    order by m.ended_at desc
 $$;
 
@@ -54,9 +61,9 @@ create function public.report_user(
 language plpgsql security definer set search_path = '' as $$
 declare
   v_uid uuid := private.uid();
-  m public.matches;
   v_report uuid;
   v_urgent boolean;
+  v_met boolean;
   v_snapshot jsonb;
 begin
   if p_reason is null or p_reason not in ('under_18', 'harassment', 'threats', 'sexual_content',
@@ -67,63 +74,65 @@ begin
   end if;
   if p_reported_id is null or p_reported_id = v_uid then return private.err('unavailable'); end if;
   perform private.user_lock('report:' || v_uid::text);
+  -- One at a time per reported person too, so simultaneous reports are all counted.
+  perform private.user_lock('reported:' || p_reported_id::text);
 
-  select * into m from public.matches
-   where user_a = least(v_uid, p_reported_id) and user_b = greatest(v_uid, p_reported_id);
+  v_met := private.have_met(v_uid, p_reported_id);
+  -- The block never depends on whether the report is accepted.
+  if p_block then perform public.block_user(p_reported_id); end if;
 
   -- Only people you have actually come across can be reported.
-  if not (
-       exists (select 1 from private.room_peers(v_uid) r where r.user_id = p_reported_id)
-    or exists (select 1 from public.compliments c
-                where (c.sender_id = v_uid and c.receiver_id = p_reported_id)
-                   or (c.sender_id = p_reported_id and c.receiver_id = v_uid))
-    or (m.id is not null and (m.ended_at is null or m.ended_at > now() - interval '30 days'))
-    or exists (select 1 from public.blocks b where b.blocker_id = v_uid and b.blocked_id = p_reported_id)
-  ) or not exists (select 1 from public.profiles where id = p_reported_id) then
+  if not v_met or not exists (select 1 from public.profiles where id = p_reported_id) then
     return private.err('unavailable');
   end if;
 
-  if not exists (select 1 from public.reports
-                  where reporter_id = v_uid and reported_id = p_reported_id
-                    and reason = p_reason and status = 'received') then
-    if (select count(*) from public.reports
-         where reporter_id = v_uid and created_at > now() - interval '24 hours') >= 10 then
-      return private.err('rate_limited');
-    end if;
-    v_urgent := p_reason in ('under_18', 'threats', 'intimate_images');
+  v_urgent := p_reason in ('under_18', 'threats', 'intimate_images');
+  select jsonb_build_object(
+    'profile', jsonb_build_object('first_name', p.first_name, 'bio', p.bio, 'vibe_tags', p.vibe_tags,
+      'photo_paths', (select coalesce(jsonb_agg(storage_path order by position), '[]'::jsonb)
+                        from public.profile_photos where user_id = p.id)),
+    'compliments', (select coalesce(jsonb_agg(jsonb_build_object(
+                      'from_reported', c.sender_id = p.id, 'text', c.template_text, 'at', c.created_at)), '[]'::jsonb)
+                      from public.compliments c
+                     where (c.sender_id = v_uid and c.receiver_id = p.id)
+                        or (c.sender_id = p.id and c.receiver_id = v_uid)),
+    'messages', (select coalesce(jsonb_agg(jsonb_build_object(
+                   'from_reported', x.sender_id = p.id, 'body', x.body, 'at', x.created_at) order by x.created_at), '[]'::jsonb)
+                   from (select msg.* from public.messages msg
+                           join public.matches m on m.id = msg.match_id
+                          where m.user_a = least(v_uid, p_reported_id) and m.user_b = greatest(v_uid, p_reported_id)
+                          order by msg.created_at desc limit 30) x))
+    into v_snapshot
+    from public.profiles p where p.id = p_reported_id;
 
-    select jsonb_build_object(
-      'profile', jsonb_build_object('first_name', p.first_name, 'bio', p.bio, 'vibe_tags', p.vibe_tags,
-        'photo_paths', (select coalesce(jsonb_agg(storage_path order by position), '[]'::jsonb)
-                          from public.profile_photos where user_id = p.id)),
-      'compliments', (select coalesce(jsonb_agg(jsonb_build_object(
-                        'from_reported', c.sender_id = p.id, 'text', c.template_text, 'at', c.created_at)), '[]'::jsonb)
-                        from public.compliments c
-                       where (c.sender_id = v_uid and c.receiver_id = p.id)
-                          or (c.sender_id = p.id and c.receiver_id = v_uid)),
-      'messages', (select coalesce(jsonb_agg(jsonb_build_object(
-                     'from_reported', x.sender_id = p.id, 'body', x.body, 'at', x.created_at) order by x.created_at), '[]'::jsonb)
-                     from (select * from public.messages where match_id = m.id
-                            order by created_at desc limit 30) x))
-      into v_snapshot
-      from public.profiles p where p.id = p_reported_id;
-
-    insert into public.reports (reporter_id, reported_id, context_type, context_id, reason, details, priority)
-    values (v_uid, p_reported_id, p_context_type, p_context_id, p_reason, coalesce(p_details, ''),
-            case when v_urgent then 'urgent' else 'normal' end)
-    returning id into v_report;
-    insert into private.report_evidence (report_id, snapshot, delete_after)
-    values (v_report, v_snapshot, now() + interval '180 days');
-
-    if v_urgent or (select count(distinct reporter_id) from public.reports
-                     where reported_id = p_reported_id and status = 'received') >= 3 then
-      update public.profiles set status = 'under_review' where id = p_reported_id and status = 'active';
-      update public.room_sessions set left_at = least(now(), expires_at)
-       where user_id = p_reported_id and left_at is null;
-    end if;
+  select id into v_report from public.reports
+   where reporter_id = v_uid and reported_id = p_reported_id and reason = p_reason and status = 'received';
+  if v_report is not null then
+    -- Reporting again adds what has happened since, without counting twice.
+    update public.reports
+       set details = left(btrim(details || E'\n' || coalesce(p_details, ''), E'\n'), 1000)
+     where id = v_report;
+    update private.report_evidence set snapshot = v_snapshot, delete_after = now() + interval '180 days'
+     where report_id = v_report;
+    return private.ok();
   end if;
 
-  if p_block then perform public.block_user(p_reported_id); end if;
+  if (select count(*) from public.reports
+       where reporter_id = v_uid and created_at > now() - interval '24 hours') >= 10 then
+    return private.err('rate_limited');
+  end if;
+  insert into public.reports (reporter_id, reported_id, context_type, context_id, reason, details, priority)
+  values (v_uid, p_reported_id, p_context_type, p_context_id, p_reason, coalesce(p_details, ''),
+          case when v_urgent then 'urgent' else 'normal' end)
+  returning id into v_report;
+  insert into private.report_evidence (report_id, snapshot, delete_after)
+  values (v_report, v_snapshot, now() + interval '180 days');
+
+  -- Hidden from everyone while a person looks. Their own screens do not change.
+  if v_urgent or (select count(distinct reporter_id) from public.reports
+                   where reported_id = p_reported_id and status = 'received') >= 3 then
+    update public.profiles set status = 'under_review' where id = p_reported_id and status = 'active';
+  end if;
   return private.ok();
 end $$;
 
@@ -307,13 +316,14 @@ begin
 end $$;
 
 create function public.admin_verification_queue()
-returns table (id uuid, user_id uuid, first_name text, pose_code text, selfie_path text, photo_paths text[], created_at timestamptz)
+returns table (id uuid, user_id uuid, first_name text, pose_code text, selfie_path text, photo_paths text[], photo_ids uuid[], created_at timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform private.require_admin();
   return query
     select v.id, v.user_id, p.first_name, v.pose_code, v.selfie_path,
            array(select ph.storage_path from public.profile_photos ph where ph.user_id = v.user_id order by ph.position),
+           array(select ph.id from public.profile_photos ph where ph.user_id = v.user_id order by ph.position),
            v.created_at
       from public.verification_requests v join public.profiles p on p.id = v.user_id
      where v.status = 'pending'
@@ -321,7 +331,9 @@ begin
      limit 50;
 end $$;
 
-create function public.admin_review_verification(p_id uuid, p_approve boolean, p_reason text default null) returns jsonb
+create function public.admin_review_verification(
+  p_id uuid, p_approve boolean, p_reason text default null, p_photo_ids uuid[] default '{}'
+) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_admin uuid := private.require_admin();
@@ -329,6 +341,13 @@ declare
 begin
   if p_approve is null then return private.err('invalid'); end if;
   if not p_approve and coalesce(btrim(p_reason), '') = '' then return private.err('reason_required'); end if;
+  -- The main photo must be one the reviewer was shown.
+  if p_approve and not exists (
+       select 1 from public.verification_requests r
+         join public.profile_photos ph on ph.user_id = r.user_id and ph.position = 1
+        where r.id = p_id and ph.id = any (p_photo_ids)) then
+    return private.err('photos_changed');
+  end if;
   update public.verification_requests
      set status = case when p_approve then 'approved' else 'rejected' end,
          reject_reason = case when p_approve then null else left(p_reason, 300) end,
@@ -339,7 +358,7 @@ begin
   update public.profiles set verification_status = v.status where id = v.user_id;
   if p_approve then
     update public.profile_photos set moderation_status = 'approved'
-     where user_id = v.user_id and moderation_status = 'pending';
+     where user_id = v.user_id and moderation_status = 'pending' and id = any (p_photo_ids);
   end if;
   perform private.log_action(v_admin, v.user_id, case when p_approve then 'selfie_approve' else 'selfie_reject' end, p_reason);
   perform private.signal('user:' || v.user_id::text);
@@ -417,6 +436,13 @@ declare
   v_target uuid;
 begin
   if coalesce(btrim(p_reason), '') = '' then return private.err('reason_required'); end if;
+  -- Closing the last report must not leave the account hidden with nothing left to review.
+  if exists (select 1 from public.reports r join public.profiles p on p.id = r.reported_id
+              where r.id = p_id and r.status = 'received' and p.status = 'under_review'
+                and not exists (select 1 from public.reports o
+                                 where o.reported_id = r.reported_id and o.status = 'received' and o.id <> r.id)) then
+    return private.err('decide_account_first');
+  end if;
   update public.reports set status = 'reviewed', reviewed_at = now()
    where id = p_id and status = 'received' returning reported_id into v_target;
   if v_target is null then return private.err('already_reviewed'); end if;
@@ -483,7 +509,7 @@ begin
   if coalesce(btrim(p_reason), '') = '' then return private.err('reason_required'); end if;
   select * into ph from public.profile_photos where id = p_photo_id;
   if ph.id is null then return private.err('unavailable'); end if;
-  insert into private.storage_deletions (bucket, path) values ('photos', ph.storage_path);
+  perform private.queue_photo_files(ph.user_id, ph.position);
   delete from public.profile_photos where id = ph.id;
   update public.profile_photos set position = position - 1 where user_id = ph.user_id and position > ph.position;
   if ph.position = 1 then perform private.require_new_selfie(ph.user_id); end if;
@@ -542,6 +568,10 @@ begin
      or p_capacity not between 1 and 5000 or p_max_session_minutes not between 15 and 1440 then
     return private.err('invalid');
   end if;
+  if p_status = 'live' and v_domain is null
+     and not exists (select 1 from private.app_settings where key = 'pilot_email_domain') then
+    return private.err('domain_required');
+  end if;
   if v_id is null then
     insert into public.events (short_code, name, venue_label, starts_at, ends_at, status, capacity,
                                join_mode, allowed_email_domain, max_session_minutes)
@@ -557,6 +587,9 @@ begin
     if not found then return private.err('unavailable'); end if;
     update public.room_sessions set expires_at = least(expires_at, p_ends_at)
      where event_id = v_id and left_at is null;
+    if p_status <> 'live' then
+      update public.room_sessions set left_at = least(now(), expires_at) where event_id = v_id and left_at is null;
+    end if;
   end if;
   perform private.log_action(v_admin, v_id, 'save_event', 'event saved');
   return private.ok(jsonb_build_object('id', v_id));
@@ -617,4 +650,65 @@ begin
   on conflict (term) do update set severity = excluded.severity;
   perform private.log_action(v_admin, null, 'add_filter_term', p_severity);
   return private.ok();
+end $$;
+
+create function public.admin_remove_host(p_event_id uuid, p_email text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_admin uuid := private.require_admin();
+  v_user uuid;
+begin
+  select id into v_user from auth.users where lower(email) = lower(btrim(p_email));
+  delete from private.event_hosts where event_id = p_event_id and user_id = v_user;
+  if not found then return private.err('no_such_account'); end if;
+  perform private.log_action(v_admin, v_user, 'remove_host', 'host removed');
+  return private.ok();
+end $$;
+
+-- Appeals and restores: find someone by email, or list everyone who is hidden or removed.
+create function public.admin_find_users(p_email text default null)
+returns table (id uuid, first_name text, status text, open_reports bigint)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.require_admin();
+  return query
+    select p.id, p.first_name, p.status,
+           (select count(*) from public.reports r where r.reported_id = p.id and r.status = 'received')
+      from public.profiles p join auth.users u on u.id = p.id
+     where case when coalesce(btrim(p_email), '') = '' then p.status in ('under_review', 'suspended', 'banned')
+                else lower(u.email) = lower(btrim(p_email)) end
+     order by p.status, p.first_name
+     limit 100;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Crash reports
+-- ---------------------------------------------------------------------------
+create function public.report_crash(p_platform text, p_version text, p_name text, p_place text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid := private.uid();
+begin
+  if (select count(*) from private.rate_events
+       where user_id = v_uid and kind = 'crash' and created_at > now() - interval '1 hour') >= 5 then
+    return private.ok();
+  end if;
+  insert into private.rate_events (user_id, kind) values (v_uid, 'crash');
+  delete from private.crash_reports where created_at < now() - interval '30 days';
+  insert into private.crash_reports (platform, version, name, place)
+  values (
+    case when p_platform in ('android', 'ios', 'web') then p_platform else 'other' end,
+    left(regexp_replace(coalesce(p_version, ''), '[^0-9A-Za-z.\-]', '', 'g'), 20),
+    left(regexp_replace(coalesce(p_name, ''), '[^A-Za-z]', '', 'g'), 40),
+    -- Component and function names only: anything with spaces, @ or digits runs is dropped.
+    left(regexp_replace(coalesce(p_place, ''), '[^A-Za-z_<>\n]', '', 'g'), 400));
+  return private.ok();
+end $$;
+
+create function public.admin_crashes()
+returns table (created_at timestamptz, platform text, version text, name text, place text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.require_admin();
+  return query select c.created_at, c.platform, c.version, c.name, c.place
+    from private.crash_reports c order by c.id desc limit 100;
 end $$;

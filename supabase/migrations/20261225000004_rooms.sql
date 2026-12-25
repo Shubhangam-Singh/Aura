@@ -93,21 +93,25 @@ begin
   if (select status from public.profiles where id = v_uid) = 'onboarding' then
     return private.err('finish_signup');
   end if;
-  if (select status from public.profiles where id = v_uid) <> 'active' then
+  -- Under review joins as usual and is simply not shown to anyone, so a report stays silent.
+  if (select status from public.profiles where id = v_uid) not in ('active', 'under_review') then
     return private.err('account_paused');
   end if;
-  if not private.is_live_account(v_uid) then return private.err('not_approved'); end if;
+  if not private.is_approved_account(v_uid) then return private.err('not_approved'); end if;
 
   -- Row lock serialises joins to this event, so capacity cannot be overshot.
   select * into e from public.events where id = t.event_id for update;
   if e.status <> 'live' or e.ends_at <= now() then return private.err('event_over'); end if;
+  if e.is_demo <> private.is_demo(v_uid) then return private.err('unavailable'); end if;
 
-  select email into v_email from auth.users where id = v_uid;
-  v_domain := lower(split_part(coalesce(v_email, ''), '@', 2));
-  select value into v_pilot from private.app_settings where key = 'pilot_email_domain';
-  if (v_pilot is not null and v_domain <> lower(v_pilot))
-     or (e.allowed_email_domain is not null and v_domain <> lower(e.allowed_email_domain)) then
-    return private.err('wrong_email_domain');
+  if not e.is_demo then
+    select email into v_email from auth.users where id = v_uid;
+    v_domain := lower(split_part(coalesce(v_email, ''), '@', 2));
+    select value into v_pilot from private.app_settings where key = 'pilot_email_domain';
+    if (v_pilot is not null and v_domain <> lower(v_pilot))
+       or (e.allowed_email_domain is not null and v_domain <> lower(e.allowed_email_domain)) then
+      return private.err('wrong_email_domain');
+    end if;
   end if;
 
   if (select count(*) from public.room_sessions s
@@ -163,10 +167,11 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 create function public.get_room_members(p_event_id uuid)
-returns table (user_id uuid, first_name text, age int, vibe_tags text[], photo_path text)
+returns table (user_id uuid, first_name text, age int, vibe_tags text[], photo_path text, thumb_path text)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.first_name, private.age_years(pp.date_of_birth), p.vibe_tags,
-         case when r.photo_visible then private.primary_photo(p.id) end
+         case when r.photo_visible then private.primary_photo(p.id) end,
+         case when r.photo_visible then private.primary_thumb(p.id) end
     from private.room_peers(private.uid()) r
     join public.profiles p on p.id = r.user_id
     join public.profile_private pp on pp.user_id = r.user_id
@@ -254,6 +259,11 @@ begin
               where sender_id = v_uid and receiver_id = p_receiver_id and event_id = s.event_id) then
     return private.err('already_sent');
   end if;
+  if exists (select 1 from public.matches m
+              where m.user_a = least(v_uid, p_receiver_id) and m.user_b = greatest(v_uid, p_receiver_id)
+                and private.is_open_match(m.id, v_uid)) then
+    return private.err('already_matched');
+  end if;
 
   v_allow := private.allowance(v_uid, s.event_id);
   if (v_allow->>'event_left')::int <= 0 then return private.err('event_limit'); end if;
@@ -301,7 +311,7 @@ create function public.get_inbox_compliments()
 returns table (id uuid, sender_id uuid, first_name text, age int, vibe_tags text[], photo_path text, text text)
 language sql stable security definer set search_path = '' as $$
   select c.id, p.id, p.first_name, private.age_years(pp.date_of_birth), p.vibe_tags,
-         private.primary_photo(p.id), c.template_text
+         private.primary_thumb(p.id), c.template_text
     from public.compliments c
     join public.profiles p on p.id = c.sender_id
     join public.profile_private pp on pp.user_id = p.id
@@ -309,6 +319,7 @@ language sql stable security definer set search_path = '' as $$
      and c.status = 'pending'
      and c.expires_at > now()
      and private.is_live_account(c.sender_id)
+     and private.is_live_account(c.receiver_id)
      and not private.blocked_between(c.sender_id, c.receiver_id)
      and not private.unmatched_between(c.sender_id, c.receiver_id)
    order by c.created_at desc
@@ -362,7 +373,7 @@ end $$;
 
 -- Sent is all a sender ever learns unless it became a match.
 create function public.get_sent_compliments()
-returns table (id uuid, receiver_id uuid, receiver_name text, text text, state text, match_id uuid)
+returns table (id uuid, receiver_id uuid, receiver_name text, text text, state text, match_id uuid, this_event boolean)
 language sql stable security definer set search_path = '' as $$
   select c.id, c.receiver_id, c.receiver_name, c.template_text,
          case when c.status = 'matched' then 'matched' else 'sent' end,
@@ -371,7 +382,8 @@ language sql stable security definer set search_path = '' as $$
              where m.user_a = least(c.sender_id, c.receiver_id)
                and m.user_b = greatest(c.sender_id, c.receiver_id)
                and private.is_open_match(m.id, c.sender_id))
-         end
+         end,
+         c.event_id is not distinct from (private.active_session(c.sender_id)).event_id and c.event_id is not null
     from public.compliments c
    where c.sender_id = private.uid()
    order by c.created_at desc
@@ -387,11 +399,11 @@ returns table (match_id uuid, other_id uuid, first_name text, age int, vibe_tags
 language sql stable security definer set search_path = '' as $$
   with me as (select private.uid() as id)
   select m.id, p.id, p.first_name, private.age_years(pp.date_of_birth), p.vibe_tags,
-         private.primary_photo(p.id),
+         private.primary_thumb(p.id),
          m.compliment_text, m.compliment_from = me.id,
          last.body, coalesce(last.created_at, m.created_at), last.sender_id = me.id,
          exists (select 1 from public.messages x
-                  where x.match_id = m.id and x.sender_id <> me.id
+                  where x.match_id = m.id and x.sender_id <> me.id and not x.held
                     and x.created_at > coalesce(
                       (select r.last_read_at from public.match_reads r
                         where r.match_id = m.id and r.user_id = me.id), '-infinity'))
@@ -401,7 +413,8 @@ language sql stable security definer set search_path = '' as $$
     join public.profile_private pp on pp.user_id = p.id
     left join lateral (
       select x.body, x.created_at, x.sender_id from public.messages x
-       where x.match_id = m.id order by x.created_at desc limit 1) last on true
+       where x.match_id = m.id and (not x.held or x.sender_id = me.id)
+       order by x.created_at desc limit 1) last on true
    where private.is_open_match(m.id, me.id)
    order by coalesce(last.created_at, m.created_at) desc
 $$;
@@ -433,7 +446,7 @@ begin
   if p_client_id is null then return private.err('invalid'); end if;
   perform private.user_lock('message:' || v_uid::text);
   if not private.is_open_match(p_match_id, v_uid)
-     or (select status from public.profiles where id = v_uid) <> 'active' then
+     or (select status from public.profiles where id = v_uid) not in ('active', 'under_review') then
     return private.err('unavailable');
   end if;
 
@@ -453,9 +466,14 @@ begin
   v_check := private.check_text(v_body);
   if v_check = 'block' then return private.err('not_allowed'); end if;
 
-  insert into public.messages (match_id, sender_id, client_id, body, flagged)
-  values (p_match_id, v_uid, p_client_id, v_body, v_check = 'flag')
+  -- While under review, a message looks sent but reaches nobody.
+  insert into public.messages (match_id, sender_id, client_id, body, flagged, held)
+  values (p_match_id, v_uid, p_client_id, v_body, v_check = 'flag',
+          (select status from public.profiles where id = v_uid) = 'under_review')
   returning * into msg;
+  if msg.held then
+    return private.ok(jsonb_build_object('id', msg.id, 'created_at', msg.created_at));
+  end if;
 
   select case when user_a = v_uid then user_b else user_a end into v_other
     from public.matches where id = p_match_id;

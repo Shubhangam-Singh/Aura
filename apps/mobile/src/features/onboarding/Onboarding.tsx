@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useApi } from '../../lib/context';
 import { useMe } from '../../lib/queries';
 import { Button, color, radius, space } from '../../ui';
+import { useAction } from '../common/useAction';
 import { nextStep, STEPS } from './steps';
 import { BirthDateStep, IntentStep, NameStep, PreferencesStep, TagsStep, TermsStep } from './BasicSteps';
 import { PhotosStep } from './PhotosStep';
@@ -12,6 +13,7 @@ export function Onboarding() {
   const api = useApi();
   const me = useMe();
   const [photosConfirmed, setPhotosConfirmed] = useState(false);
+  const leaving = useAction();
   if (!me.data) return null;
   const step = nextStep(me.data, photosConfirmed);
   const done = () => void me.refetch();
@@ -27,7 +29,7 @@ export function Onboarding() {
       ))}
     </View>
   );
-  const signOut = <Button title="Sign out" kind="quiet" onPress={() => void api.signOut()} />;
+  const signOut = <Button title="Sign out" kind="quiet" busy={leaving.busy} onPress={() => void leaving.run(() => api.signOut())} />;
   const props = { me: me.data, done, progress, signOut };
 
   switch (step) {

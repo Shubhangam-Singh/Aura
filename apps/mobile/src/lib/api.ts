@@ -36,7 +36,15 @@ export type RoomSession = {
   visibility: Visibility;
   photo_mode: PhotoMode;
 };
-export type Member = { user_id: string; first_name: string; age: number; vibe_tags: string[]; photo_path: string | null };
+export type Member = {
+  user_id: string;
+  first_name: string;
+  age: number;
+  vibe_tags: string[];
+  photo_path: string | null;
+  /** Small copy for the grid. */
+  thumb_path: string | null;
+};
 export type Template = { id: number; category: string; text: string };
 export type Allowance = { hour_left: number; event_left: number; next_at: string | null };
 export type InboxCompliment = {
@@ -55,6 +63,8 @@ export type SentCompliment = {
   text: string;
   state: 'sent' | 'matched';
   match_id: string | null;
+  /** Sent in the room you are in now. One per person per event. */
+  this_event: boolean;
 };
 export type Match = {
   match_id: string;
@@ -105,7 +115,8 @@ export interface Api {
   onAuthChange(listener: (userId: string | null) => void): () => void;
   sendCode(email: string): Promise<Result>;
   verifyCode(email: string, code: string): Promise<Result>;
-  signOut(): Promise<void>;
+  /** Leaves the room first. Fails if that cannot be done, because you would stay visible. */
+  signOut(): Promise<Result>;
   /** Store reviewers only: addresses ending in @review.invalid. */
   signInWithPassword(email: string, password: string): Promise<Result>;
   /** An error class and component names. Never a message or anything about a person. */

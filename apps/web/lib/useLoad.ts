@@ -19,3 +19,10 @@ export function useLoad<T>(load: () => Promise<T>, key = '') {
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { data, error, reload };
 }
+
+export function useEvery(ms: number, run: () => void) {
+  useEffect(() => {
+    const t = setInterval(run, ms);
+    return () => clearInterval(t);
+  }, [ms, run]);
+}

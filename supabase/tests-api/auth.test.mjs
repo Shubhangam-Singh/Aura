@@ -1,7 +1,7 @@
 // Only a code sent to the address may prove who you are.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { db, newClient, signUpWithCode, sql, uniqueEmail } from './helpers.mjs';
+import { db, newClient, serviceClient, signUpWithCode, sql, uniqueEmail } from './helpers.mjs';
 
 after(() => db.end());
 
@@ -23,4 +23,13 @@ test('a signed-in person cannot add a password to get another way in', async () 
   const me = await signUpWithCode(uniqueEmail('setter'));
   await me.client.auth.updateUser({ password: 'another-long-password-1' });
   assert.ok((await newClient().auth.signInWithPassword({ email: me.email, password: 'another-long-password-1' })).error);
+});
+
+test('an account cannot move to another address and shed its history', async () => {
+  const me = await signUpWithCode(uniqueEmail('mover'));
+  // The admin API writes as the auth service, the same way a confirmed email change would.
+  const changed = await serviceClient.auth.admin.updateUserById(me.id, { email: uniqueEmail('elsewhere') });
+  assert.ok(changed.error, 'refused by the database');
+  const [row] = await sql('select email from auth.users where id=$1', [me.id]);
+  assert.equal(row.email, me.email);
 });

@@ -15,7 +15,8 @@ begin
 
   return jsonb_build_object(
     'id', v_uid,
-    'state', case p.status when 'under_review' then 'paused' else p.status end,
+    -- A report is never announced: under review looks like any other day.
+    'state', case p.status when 'under_review' then 'active' else p.status end,
     'underage', exists (select 1 from private.age_blocks where user_id = v_uid),
     'first_name', p.first_name,
     'bio', p.bio,
@@ -76,15 +77,25 @@ begin
   if exists (select 1 from private.age_blocks where user_id = v_uid) then
     return private.err('underage');
   end if;
-  if v_name is not null then
+  if v_name is not null
+     and v_name is distinct from (select first_name from public.profiles where id = v_uid) then
+    -- A reviewer checks the name with the selfie. After that it cannot be used to send messages.
+    if exists (select 1 from public.profiles where id = v_uid
+                and (status <> 'onboarding' or verification_status in ('pending', 'approved'))) then
+      return private.err('name_locked');
+    end if;
     if char_length(v_name) not between 1 and 30 then return private.err('invalid_name'); end if;
-    if private.check_text(v_name) <> 'ok' or private.has_phone_number(v_name) then
+    -- Letters of any script, up to three words: no digits, symbols or emoji.
+    if v_name ~ '[0-9!"#$%&()*+,/:;<=>?@\[\]\\^_`{|}~]'
+       or v_name ~ '[\u200E-\u2BFF\U0001F000-\U0001FFFF]'
+       or cardinality(regexp_split_to_array(v_name, '\s+')) > 3
+       or private.check_text(v_name) <> 'ok' then
       return private.err('name_not_allowed');
     end if;
   end if;
   if v_bio is not null then
     if char_length(v_bio) > 120 then return private.err('bio_too_long'); end if;
-    if private.check_text(v_bio) = 'block' or private.has_phone_number(v_bio) then
+    if private.check_text(v_bio) <> 'ok' or private.has_phone_number(v_bio) then
       return private.err('bio_not_allowed');
     end if;
   end if;
@@ -204,7 +215,15 @@ begin
   update public.room_sessions set left_at = now() where user_id = p_user and left_at is null;
 end $$;
 
-create function public.service_add_photo(p_user uuid, p_path text, p_position int) returns jsonb
+create function private.queue_photo_files(p_user uuid, p_position int) returns void
+language sql set search_path = '' as $$
+  insert into private.storage_deletions (bucket, path)
+  select 'photos', f from public.profile_photos ph, unnest(array[ph.storage_path, ph.thumb_path]) f
+   where ph.user_id = p_user and ph.position = p_position and f is not null
+$$;
+
+create function public.service_add_photo(p_user uuid, p_path text, p_position int, p_thumb text default null)
+returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_count int;
@@ -212,18 +231,23 @@ declare
   v_id uuid;
 begin
   perform private.user_lock('photo:' || p_user::text);
-  if exists (select 1 from private.age_blocks where user_id = p_user) then
-    return private.err('underage');
+  if exists (select 1 from private.age_blocks where user_id = p_user)
+     or not exists (select 1 from public.profiles where id = p_user) then
+    return private.err('unavailable');
   end if;
+  if (select count(*) from private.rate_events
+       where user_id = p_user and kind = 'photo' and created_at > now() - interval '1 day') >= 30 then
+    return private.err('rate_limited');
+  end if;
+  insert into private.rate_events (user_id, kind) values (p_user, 'photo');
   select count(*) into v_count from public.profile_photos where user_id = p_user;
   v_position := least(greatest(coalesce(p_position, v_count + 1), 1), least(v_count + 1, 3));
 
-  insert into private.storage_deletions (bucket, path)
-  select 'photos', storage_path from public.profile_photos where user_id = p_user and position = v_position;
+  perform private.queue_photo_files(p_user, v_position);
   delete from public.profile_photos where user_id = p_user and position = v_position;
 
-  insert into public.profile_photos (user_id, storage_path, position)
-  values (p_user, p_path, v_position) returning id into v_id;
+  insert into public.profile_photos (user_id, storage_path, thumb_path, position)
+  values (p_user, p_path, p_thumb, v_position) returning id into v_id;
 
   if v_position = 1 and v_count > 0 then
     perform private.require_new_selfie(p_user);
@@ -243,7 +267,7 @@ begin
   if (select count(*) from public.profile_photos where user_id = v_uid) <= 1 then
     return private.err('last_photo');
   end if;
-  insert into private.storage_deletions (bucket, path) values ('photos', ph.storage_path);
+  perform private.queue_photo_files(v_uid, ph.position);
   delete from public.profile_photos where id = p_id;
   update public.profile_photos set position = position - 1
    where user_id = v_uid and position > ph.position;

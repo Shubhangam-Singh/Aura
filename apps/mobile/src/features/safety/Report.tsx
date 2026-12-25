@@ -17,6 +17,7 @@ export function Report() {
   const [details, setDetails] = useState('');
   const [block, setBlock] = useState(true);
   const [done, setDone] = useState(false);
+  const [blockedOnly, setBlockedOnly] = useState(false);
   const { busy, error, run } = useAction();
 
   async function send() {
@@ -30,7 +31,14 @@ export function Report() {
         block,
       }),
     );
-    if (!result?.ok) return;
+    if (!result?.ok) {
+      // The block is applied even when the report is refused. Say so.
+      if (result && block) {
+        await refresh('room', 'inbox', 'matches', 'sent', 'blocked');
+        setBlockedOnly(true);
+      }
+      return;
+    }
     await refresh('room', 'inbox', 'matches', 'sent', 'reports', 'blocked');
     setDone(true);
   }
@@ -50,6 +58,7 @@ export function Report() {
       footer={
         <>
           {error ? <T tone="danger" accessibilityRole="alert" center>{error}</T> : null}
+          {blockedOnly ? <T center>{`${params.name} is blocked. The report itself was not sent.`}</T> : null}
           <Button title="Send report" busy={busy} disabled={!reason} onPress={() => void send()} />
         </>
       }

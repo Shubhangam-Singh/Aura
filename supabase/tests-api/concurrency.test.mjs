@@ -60,3 +60,14 @@ test('retrying a message in parallel stores it once', async () => {
   const sends = await Promise.all(Array.from({ length: 10 }, () => rpc(a, 'send_message', { p_match_id: match_id, p_client_id: id, p_body: 'once' })));
   assert.equal(new Set(sends.map((s) => s.id)).size, 1);
 });
+
+test('three reports at the same moment are all counted', async () => {
+  for (let round = 0; round < 3; round++) {
+    const event = await newEvent();
+    const [target, ...reporters] = await many(4, `Rep${round}`);
+    for (const p of [target, ...reporters]) await join(p, event);
+    await Promise.all(reporters.map((r) => rpc(r, 'report_user', { p_reported_id: target.id, p_reason: 'harassment' })));
+    const [{ status }] = await sql('select status from public.profiles where id=$1', [target.id]);
+    assert.equal(status, 'under_review');
+  }
+});

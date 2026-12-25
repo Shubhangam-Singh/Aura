@@ -43,6 +43,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           'A selfie for the photo check, deleted within 7 days of the decision.',
           'While you use a room: when you joined, your visibility choices, compliments, matches, messages, blocks and reports.',
           'If you turn notifications on, a push token.',
+          'If the app breaks, the type of error and the screen it happened on, with nothing about you.',
           'We do not collect your location, contacts or advertising ID, and there are no ads or third-party trackers.',
         ],
       },

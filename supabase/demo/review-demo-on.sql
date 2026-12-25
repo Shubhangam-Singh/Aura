@@ -54,6 +54,11 @@ begin
       values (v_event, v_user, now() + interval '60 days', 'open', 'aura');
     end if;
   end loop;
+  -- One compliment waiting, so a reviewer can reach accept, chat, block and report.
+  insert into public.compliments (event_id, sender_id, receiver_id, receiver_name, template_id, template_text, expires_at)
+  select v_event, s.user_id, v_reviewer, 'Reviewer', t.id, t.text, now() + interval '60 days'
+    from (select user_id from public.room_sessions where event_id = v_event limit 1) s,
+         (select id, text from public.compliment_templates where active order by id limit 1) t;
   perform set_config('aura.demo_code', (select short_code from public.events where id = v_event) || v_token, true);
 end $$;
 select current_setting('aura.demo_code') as sample_qr_code;

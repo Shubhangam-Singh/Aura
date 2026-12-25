@@ -5,6 +5,9 @@ import {
 } from '../src';
 import { cleanJpeg } from '../../../supabase/functions/_shared/jpeg';
 import { PUSH_TEXT, pushProvider } from '../../../supabase/functions/_shared/push';
+import { thumbnail } from '../../../supabase/functions/_shared/thumbnail';
+import decode from '../../../supabase/functions/_shared/vendor/decoder.js';
+import encode from '../../../supabase/functions/_shared/vendor/encoder.js';
 
 const migrations = () => {
   const dir = new URL('../../../supabase/migrations/', import.meta.url);
@@ -111,5 +114,24 @@ describe('push', () => {
     expect(() => pushProvider('fake', '')).toThrow();
     expect(pushProvider('', '')).toBeNull();
     expect(pushProvider('fake', 'development')).not.toBeNull();
+  });
+});
+
+describe('thumbnails', () => {
+  const big = () => {
+    const width = 900;
+    const height = 1200;
+    const data = new Uint8Array(width * height * 4).map((_, i) => (i % 4 === 0 ? 255 : i % 4 === 3 ? 255 : 0));
+    return new Uint8Array(encode({ width, height, data }, 90).data);
+  };
+  it('is small, the same shape and the same colour', () => {
+    const made = thumbnail(cleanJpeg(big()).bytes);
+    expect(cleanJpeg(made)).toMatchObject({ width: 300, height: 400 });
+    const pixels = decode(made, { useTArray: true });
+    expect(pixels.data[0]).toBeGreaterThan(240);
+    expect(pixels.data[1]).toBeLessThan(20);
+  });
+  it('refuses a picture it cannot read', () => {
+    expect(() => thumbnail(jpeg(sof, scan))).toThrow('corrupt');
   });
 });

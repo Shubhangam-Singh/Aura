@@ -2,7 +2,10 @@ import { readConfig } from '../src/lib/config';
 import { chunked, type KeyValue } from '../src/lib/chunkedStorage';
 import { emptyMe, readyMe, demoApi, DEMO_CODE } from '../src/lib/demoApi';
 import { nextStep } from '../src/features/onboarding/steps';
-import { addPending, chatLines, dropPending, markFailed } from '../src/features/chat/outbox';
+import { addPending, chatLines, markFailed, markSent, restoreOutbox, settle } from '../src/features/chat/outbox';
+import { authResult } from '../src/lib/authResult';
+import { tabBarSize } from '../src/ui/tabBar';
+import { errorMessage } from '@aura/shared';
 import { splitRoom } from '../src/features/room/merge';
 import { crashPlace } from '../src/lib/crash';
 import { planMessage } from '../src/features/safety/Safety';
@@ -46,7 +49,15 @@ describe('message retry', () => {
     expect(box).toHaveLength(1);
     // The first try reached the server after all: show it once.
     expect(chatLines([stored], box, 'me')).toHaveLength(1);
-    expect(dropPending(box, 'c1')).toHaveLength(0);
+    expect(settle(box, [stored], 'me')).toHaveLength(0);
+  });
+  it('keeps a delivered message on screen until the list has it', () => {
+    const box = markSent(addPending([], 'c1', 'hi'), 'c1');
+    expect(chatLines([], box, 'me')).toMatchObject([{ body: 'hi', status: 'sent' }]);
+    expect(settle(box, [], 'me')).toBe(box);
+  });
+  it('offers an interrupted send again after the app is reopened', () => {
+    expect(restoreOutbox(addPending([], 'c1', 'hi'))).toMatchObject([{ client_id: 'c1', status: 'failed' }]);
   });
   it('does not confuse another person’s client id with mine', () => {
     expect(chatLines([{ ...stored, sender_id: 'them' }], addPending([], 'c1', 'yo'), 'me')).toHaveLength(2);
@@ -126,5 +137,21 @@ describe('crash reports', () => {
   it('keep component names only', () => {
     const stack = '\n    at Card (http://localhost/x.js?user=a@b.com:1:2)\n    in RoomView\n    at div\n';
     expect(crashPlace(stack)).toBe('Card\nRoomView');
+  });
+});
+
+describe('sign-in errors', () => {
+  it('talk about the email code, never the QR code', () => {
+    const result = authResult({ message: 'Token has expired', status: 403 }, 'wrong_email_code');
+    expect(result).toEqual({ ok: false, error: 'wrong_email_code' });
+    expect(errorMessage('wrong_email_code')).not.toMatch(/scan/i);
+    expect(authResult({ message: 'Failed to fetch' }, 'x')).toMatchObject({ error: 'offline' });
+    expect(authResult({ message: 'slow down', status: 429 }, 'x')).toMatchObject({ error: 'rate_limited' });
+  });
+});
+
+describe('tab bar', () => {
+  it('keeps its height above the phone’s own bar', () => {
+    for (const inset of [0, 34, 48]) expect(tabBarSize(inset).height - tabBarSize(inset).paddingBottom).toBe(64);
   });
 });
