@@ -1,8 +1,9 @@
-import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { IDENTITY, type IconName } from '@aura/shared';
 import type { Me } from '../../lib/api';
 import { sentence } from '../../lib/format';
+import { open } from '../../lib/open';
 import { useMe, useMediaUrls, useSession } from '../../lib/queries';
 import { Aura, Button, color, ErrorState, GridSkeleton, Icon, MainAction, Portrait, radius, Screen, space, T } from '../../ui';
 import { RoomView } from './RoomView';
@@ -28,7 +29,7 @@ export function nextThing(me: Me): Card {
     return { icon: 'photo', tint: color.danger, title: 'Your main photo needs replacing', body: 'A reviewer could not accept it. Choose one that clearly shows your face, without filters or other people.', action: 'Choose a new photo', to: '/edit' };
   }
   if (me.verification_status === 'rejected') {
-    return { icon: 'camera', tint: color.danger, title: 'Let’s try that selfie again', body: me.verification_note ? sentence(me.verification_note) : 'The last one could not be matched with your photos.', action: 'Take a new selfie', to: '/selfie' };
+    return { icon: 'camera', tint: color.danger, title: 'Let’s try that selfie again', body: `${me.verification_note ? sentence(me.verification_note) : 'The last one could not be matched with your photos.'} Use good light and face the camera.`, action: 'Take a new selfie', to: '/selfie' };
   }
   if (me.verification_status === 'none') {
     return { icon: 'camera', tint: color.marigold, title: 'One selfie to go', body: 'You changed your main photo, so we need a new selfie before you can join a room.', action: 'Take a selfie', to: '/selfie' };
@@ -45,7 +46,24 @@ export function Home() {
   const main = me.data?.photos.find((p) => p.position === 1);
   const urls = useMediaUrls([main?.path]);
 
-  if (session.data) return <RoomView session={session.data} />;
+  // When a room ends by itself, say so. Leaving on purpose needs no explanation.
+  const before = useRef<string | null>(null);
+  const left = useRef(false);
+  const [ended, setEnded] = useState<string | null>(null);
+  const inRoom = session.data?.name ?? null;
+  const known = session.isSuccess;
+  useEffect(() => {
+    if (inRoom) {
+      before.current = inRoom;
+      left.current = false;
+      setEnded(null);
+    } else if (known && before.current) {
+      if (!left.current) setEnded(before.current);
+      before.current = null;
+    }
+  }, [inRoom, known]);
+
+  if (session.data) return <RoomView session={session.data} onLeave={() => { left.current = true; }} />;
   if (session.isError || (me.isError && !me.data)) {
     return (
       <Screen edges={['top']}>
@@ -61,14 +79,17 @@ export function Home() {
     );
   }
 
-  const card = nextThing(me.data);
+  const next = nextThing(me.data);
+  const card: Card = ended && next.to === '/scan'
+    ? { ...next, icon: 'clock', tint: color.marigold, title: `Your time in ${ended} is up`, body: 'You are no longer visible to anyone there. Your chats are in your inbox. To go back in, scan the code again.' }
+    : next;
   return (
     <Screen
       edges={['top']}
       footer={
-        <MainAction title={card.action} missing={card.missing} onPress={() => router.push(card.to as '/scan')}>
+        <MainAction title={card.action} missing={card.missing} onPress={() => open(card.to as '/scan')}>
           {card.to === '/scan' ? (
-            <Button title="Type the code instead" kind="secondary" icon="keyboard" onPress={() => router.push({ pathname: '/scan', params: { mode: 'code' } })} />
+            <Button title="Type the code instead" kind="secondary" icon="keyboard" onPress={() => open({ pathname: '/scan', params: { mode: 'code' } })} />
           ) : null}
         </MainAction>
       }

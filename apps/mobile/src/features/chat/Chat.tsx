@@ -8,11 +8,12 @@ import { useApi, useUserId } from '../../lib/context';
 import { chatTipSeen, dismissChatTip, loadOutbox, saveOutbox } from '../../lib/prefs';
 import { useMatches, useMediaUrls, useMessages, useRefresh } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
-import { ChatSkeleton, color, Confirm, Empty, ErrorState, gutter, Icon, IconButton, Portrait, Screen, SendBar, space, T } from '../../ui';
+import { ChatSkeleton, HeaderSkeleton, color, Confirm, Empty, ErrorState, gutter, Icon, IconButton, Portrait, Screen, SendBar, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
+import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
 import { SafetyMenu } from '../safety/SafetyMenu';
-import { addPending, chatLines, markFailed, markSent, restoreOutbox, settle, type Pending } from './outbox';
+import { addPending, chatLines, drop, markFailed, markSent, restoreOutbox, settle, type Pending } from './outbox';
 import { chatRows } from './rows';
 
 export function Chat() {
@@ -59,7 +60,7 @@ export function Chat() {
     setBox((b) => addPending(b, clientId, body));
     try {
       const result = await api.sendMessage(id, clientId, body);
-      if (!result.ok) return setBox((b) => markFailed(b, clientId, errorMessage(result.error)));
+      if (!result.ok) return setBox((b) => markFailed(b, clientId, errorMessage(result.error), result.error === 'not_allowed' || result.error === 'too_long'));
       setBox((b) => markSent(b, clientId));
       void messages.refetch();
     } catch (e) {
@@ -74,11 +75,22 @@ export function Chat() {
     void deliver(randomUUID(), body);
   }
 
+  // Looked once more and it is still not there: it has ended, and later refreshes must not make the screen flicker.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (match) setSettled(false);
+    else if (matches.isFetched && !matches.isFetching) setSettled(true);
+  }, [match, matches.isFetched, matches.isFetching]);
+  // Nothing unsent stays on the phone for a chat that is over.
+  useEffect(() => {
+    if (settled && matches.isSuccess && restored) setBox((b) => (b.length ? [] : b));
+  }, [settled, matches.isSuccess, restored]);
+
   // Just matched: the list may still be catching up, which is not the same as ended.
-  if (!match && (matches.isPending || matches.isFetching)) {
+  if (!match && (matches.isPending || (matches.isFetching && !settled))) {
     return (
       <Screen scroll={false}>
-        <View style={{ paddingHorizontal: gutter }}><Header title="" /></View>
+        <View style={styles.top}><Header title="" before={<HeaderSkeleton />} /></View>
         <ChatSkeleton />
       </Screen>
     );
@@ -162,7 +174,13 @@ export function Chat() {
                   {/* Plain text: links are never tappable. */}
                   <T tone={line.mine ? 'ink' : 'bone'}>{line.body}</T>
                 </View>
-                {line.status === 'failed' ? (
+                {line.status === 'failed' && line.final ? (
+                  <View style={styles.retry}>
+                    <Icon name="alert" size={16} tint={color.danger} />
+                    <T variant="small" tone="danger" style={{ flexShrink: 1 }}>{`Not sent. ${line.error}`}</T>
+                    <TextLink title="Change it" onPress={() => { setDraft((d) => d || line.body); setBox((b) => drop(b, line.key)); }} />
+                  </View>
+                ) : line.status === 'failed' ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={`Not sent. ${line.error} Try again`} onPress={() => void deliver(line.key, line.body)} style={styles.retry}>
                     <Icon name="alert" size={16} tint={color.danger} />
                     <T variant="small" tone="danger" style={{ flexShrink: 1 }}>{`Not sent. ${line.error} Tap to try again.`}</T>

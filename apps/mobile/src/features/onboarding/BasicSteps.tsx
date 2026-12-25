@@ -36,7 +36,7 @@ export function BirthDateStep({ me, draft, edit, saved }: StepProps) {
   if (me.has_birth_date) {
     return (
       <StepScreen title="When were you born?" action={<MainAction title="Continue" onPress={() => void saved()} />}>
-        <Field label="Age" hideLabel value={`${me.age} years old`} editable={false} hint="This is saved and cannot be changed here." />
+        <Field label="Age" hideLabel value={`${me.age} years old`} editable={false} hint="This is saved and cannot be changed here. If it is wrong, write to support." />
       </StepScreen>
     );
   }

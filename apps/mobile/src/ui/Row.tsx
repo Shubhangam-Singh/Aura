@@ -64,6 +64,7 @@ export function Row({ icon, label, detail, value, danger, onPress, disabled, rig
   if (!onPress) return <View style={styles.row}>{inside}</View>;
   return (
     <Pressable accessibilityRole={isSwitch ? 'switch' : 'button'} accessibilityLabel={accessibilityLabel ?? [label, value, detail].filter(Boolean).join('. ')}
+      aria-checked={isSwitch ? on : undefined}
       accessibilityState={isSwitch ? { checked: on, disabled: !!disabled } : { disabled: !!disabled }} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.raised }]}>
       {inside}

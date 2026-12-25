@@ -264,7 +264,10 @@ export function demoApi(options: DemoOptions = {}): Api {
       session = { ...session, visibility, photo_mode };
       return ok();
     },
-    mySession: async () => session,
+    mySession: async () => {
+      if (session && Date.parse(session.expires_at) <= Date.now()) session = null;
+      return session;
+    },
     roomMembers: async () => (session ? members.filter((m) => !blocked.has(m.user_id)) : []),
     watchRoom: () => ok(),
 

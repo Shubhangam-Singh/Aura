@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import type { InboxCompliment, Match } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { shortWhen } from '../../lib/format';
 import { success } from '../../lib/haptics';
 import { useInbox, useMatches, useMediaUrls, useRefresh } from '../../lib/queries';
+import { open } from '../../lib/open';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
 import { Button, color, Empty, ErrorState, ListSkeleton, Portrait, radius, Row, Screen, Section, space, T, useToast } from '../../ui';
 import { vibes } from '../common/PersonCard';
@@ -97,7 +97,7 @@ function ComplimentCard({ item, url }: { item: InboxCompliment; url?: string }) 
     }
     if (accept && result.match_id) {
       success();
-      router.push(`/match/${result.match_id}`);
+      open(`/match/${result.match_id}`);
     }
   }
 
@@ -132,7 +132,7 @@ function ChatRow({ item, url }: { item: Match; url?: string }) {
   const when = shortWhen(item.last_at);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Chat with ${item.first_name}.${item.unread ? ' New message.' : ''} ${last}. ${when}`}
-      onPress={() => router.push(`/chat/${item.match_id}`)} style={({ pressed }) => [styles.chat, pressed && { backgroundColor: color.raised }]}>
+      onPress={() => open(`/chat/${item.match_id}`)} style={({ pressed }) => [styles.chat, pressed && { backgroundColor: color.raised }]}>
       <Portrait tags={item.vibe_tags} seed={item.other_id} path={item.photo_path} url={url} name={item.first_name} style={{ width: 52, height: 52, borderRadius: 26 }} />
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>

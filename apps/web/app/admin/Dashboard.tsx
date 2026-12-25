@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { waited } from '../../lib/logic';
 import { rpc } from '../../lib/supabase';
 import { Icon, Problem } from '../../lib/ui';
@@ -19,8 +19,15 @@ type Tab = { id: string; label: string; n?: number; oldest?: string | null };
 
 export function Dashboard() {
   const [tab, setTab] = useState('reports');
-  const counts = useLoad(() => rpc<Counts>('admin_counts'), tab);
+  const counts = useLoad(() => rpc<Counts>('admin_counts'));
+  const { reload } = counts;
+  useEffect(reload, [tab, reload]);
   useEvery(20_000, counts.reload);
+  const list = useRef<HTMLDivElement>(null);
+  // On a phone the row of tabs scrolls: keep the chosen one in view.
+  useEffect(() => {
+    void list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [tab]);
   const c = counts.data;
   const tabs: Tab[] = [
     { id: 'reports', label: 'Reports', n: c?.reports, oldest: c?.oldest_report },
@@ -41,7 +48,7 @@ export function Dashboard() {
           <button className="small" onClick={() => setTab('reports')}>Open reports</button>
         </div>
       ) : null}
-      <div className="tabs" role="tablist" aria-label="Queues and tools">
+      <div ref={list} className="tabs" role="tablist" aria-label="Queues and tools">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
             {t.label}

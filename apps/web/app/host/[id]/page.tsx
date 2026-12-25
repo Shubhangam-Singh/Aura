@@ -113,7 +113,7 @@ function Code({ eventId }: { eventId: string }) {
             <p className="code">{spacedCode(shown.code)}</p>
           </>
         )}
-        <p className="count noprint">{screen.count} in the room</p>
+        <p className={`count noprint ${error ? 'muted' : ''}`}>{screen.count} in the room{error ? ', last we knew' : ''}</p>
         <p className={`state noprint ${error ? 'error' : 'ok'}`} role={error ? 'alert' : undefined}>
           <Icon name={error ? 'offline' : 'check'} size={26} />
           {error ? 'Connection lost. Trying again…' : 'Connected'}

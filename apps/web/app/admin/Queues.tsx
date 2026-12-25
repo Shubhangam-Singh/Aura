@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { POSES } from '@aura/shared';
 import { useFeedback } from '../../lib/feedback';
 import { clampIndex, shortcut, waited } from '../../lib/logic';
@@ -62,13 +62,16 @@ function Queue<T extends { id: string; first_name: string; created_at: string }>
 }) {
   const items = useLoad(load);
   useEvery(20_000, items.reload);
-  const [index, setIndex] = useState(0);
+  // By person, not by position: someone else finishing an item must not change who is on screen.
+  const [chosen, setChosen] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const { said } = useFeedback();
-  const list = items.data ?? [];
-  const at = clampIndex(index, list.length);
+  const list = useMemo(() => items.data ?? [], [items.data]);
+  const found = list.findIndex((x) => x.id === chosen);
+  const at = found >= 0 ? found : 0;
+  const go = useCallback((to: number) => setChosen(list[clampIndex(to, list.length)]?.id ?? null), [list]);
   const item = list[at];
   const wanted = item ? paths(item) : [];
   const key = `${item?.id}:${wanted.join()}`;
@@ -76,7 +79,12 @@ function Queue<T extends { id: string; first_name: string; created_at: string }>
   const [loaded, setLoaded] = useState<Set<string>>(new Set());
   // Nothing can be approved until every picture is actually on screen.
   const seen = urls.data?.key === key && wanted.every((p) => loaded.has(`${key}:${p}`));
-  useEffect(() => setReason(''), [item?.id]);
+  useEffect(() => {
+    setReason('');
+    if (item) setChosen(item.id);
+    // Only when another person appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.id]);
 
   const decide = useCallback(async (approve: boolean) => {
     if (!item || busy) return;
@@ -105,18 +113,19 @@ function Queue<T extends { id: string; first_name: string; created_at: string }>
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
+      if (e.repeat) return; // a key held down must not decide about the next person too
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       const what = shortcut(e.key, typing, e.ctrlKey || e.metaKey || e.altKey);
       // The key must not also be typed into the reason field that a reject moves to.
       if (what) e.preventDefault();
       if (what === 'approve') void decide(true);
       if (what === 'reject') void decide(false);
-      if (what === 'next') setIndex((i) => clampIndex(i + 1, list.length));
-      if (what === 'previous') setIndex((i) => clampIndex(i - 1, list.length));
+      if (what === 'next') go(at + 1);
+      if (what === 'previous') go(at - 1);
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
-  }, [decide, list.length]);
+  }, [decide, go, at]);
 
   if (items.error) return <><Problem>{items.error}</Problem><button className="secondary" onClick={items.reload}>Try again</button></>;
   if (!items.data) return <Loading>Loading the queue…</Loading>;
@@ -140,8 +149,8 @@ function Queue<T extends { id: string; first_name: string; created_at: string }>
         <button className="danger" disabled={busy} onClick={() => void decide(false)}>Reject</button>
         {list.length > 1 && (
           <>
-            <button className="secondary" onClick={() => setIndex(clampIndex(at - 1, list.length))}>Previous</button>
-            <button className="secondary" onClick={() => setIndex(clampIndex(at + 1, list.length))}>Next</button>
+            <button className="secondary" onClick={() => go(at - 1)}>Previous</button>
+            <button className="secondary" onClick={() => go(at + 1)}>Next</button>
           </>
         )}
       </div>

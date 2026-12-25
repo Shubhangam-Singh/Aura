@@ -60,3 +60,9 @@ Looked at by hand at 390x844, 320x640, 430x932 and with text at 200% (390x844), 
 | Me, edit, safety centre, report | done | unsaved changes, delete, empty, offline, urgent, received |
 | Suspended, banned, under 18, legal, missing page | done | |
 | Website, host screen, moderator panel | done | 1280 px and phone, `apps/web/e2e/web-admin.mjs` |
+
+### Sections 3 to 5 review, round 1
+Two fresh agents. Bug and safety: 5 important, 9 minor. Design: 7 important, about 20 minor. No critical. All important ones are fixed
+with tests, among them: a held key approved several people, the confirm dialog had the dangerous button focused, a lost answer
+to Join left someone visible while the app said otherwise, and a room that ended by itself gave no explanation.
+Left as they are: hosts stay visible on event cards (few events in a pilot), and one line of vibes leaves a strip on some cards.

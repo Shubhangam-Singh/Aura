@@ -11,6 +11,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [text, setText] = useState('');
   const [question, setQuestion] = useState<Ask | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const said = useCallback((t: string) => setText(t), []);
   useEffect(() => {
     if (!text) return;
@@ -18,7 +19,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [text]);
   useEffect(() => {
-    if (question) dialog.current?.showModal();
+    if (!question) return;
+    dialog.current?.showModal();
+    // The safe answer has the focus, so Enter pressed twice does nothing.
+    cancel.current?.focus();
   }, [question]);
   return (
     <Feedback.Provider value={{ said, ask: setQuestion }}>
@@ -33,7 +37,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             <p className="muted">{question.body}</p>
             <div className="row">
               <button className="danger" onClick={question.run}>{question.action}</button>
-              <button className="secondary" autoFocus>Cancel</button>
+              <button ref={cancel} className="secondary">Cancel</button>
             </div>
           </form>
         )}

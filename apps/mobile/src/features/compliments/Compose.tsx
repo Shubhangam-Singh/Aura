@@ -25,6 +25,7 @@ export function Compose() {
   const urls = useMediaUrls([main?.path]);
   const [category, setCategory] = useState<string | null>(null);
   const [choice, setChoice] = useState<number | null>(null);
+  const [closed, setClosed] = useState(false);
   const [sentDone, setSentDone] = useState(false);
   const { busy, error, run } = useAction();
 
@@ -38,7 +39,11 @@ export function Compose() {
     void run(async () => {
       const result = await api.sendCompliment(id, choice!);
       void refresh('allowance');
-      if (!result.ok) return result;
+      if (!result.ok) {
+        // The same words whatever the reason: left, Quiet, blocked or removed must not be told apart.
+        if (result.error === 'unavailable') setClosed(true);
+        return result;
+      }
       success();
       void refresh('sent', 'inbox', 'matches', 'room');
       if (result.matched && result.match_id) router.replace(`/match/${result.match_id}`);
@@ -58,7 +63,7 @@ export function Compose() {
       </Screen>
     );
   }
-  if (session.isSuccess && room.isSuccess && !member) {
+  if (session.isSuccess && (!session.data || room.isSuccess) && !member) {
     return (
       <Screen>
         <Header title="Compliment" />
@@ -72,15 +77,18 @@ export function Compose() {
   const current = category ?? categories[0];
   const text = list.find((t) => t.id === choice)?.text;
   const left = allowance.data?.hour_left;
+  const loadError = templates.error ?? (!room.data && (room.error ?? session.error));
   const missing = left === 0
     ? allowance.data?.event_left === 0
       ? 'You have sent all your compliments for this event.'
-      : `Your next one unlocks at ${allowance.data?.next_at ? clock(allowance.data.next_at) : 'the next hour'}.`
+      : `You have sent all you can this hour. Next one ${allowance.data?.next_at ? `at ${clock(allowance.data.next_at)}` : 'soon'}.`
     : !choice ? `Pick a line.${left === undefined ? '' : ` You have ${left} left this hour.`}` : null;
 
   return (
     <Screen
-      footer={
+      footer={loadError ? null : closed ? (
+        <MainAction title="Back to the room" error={`You cannot send ${name} a compliment right now.`} onPress={() => router.dismissTo('/home')} />
+      ) : (
         <MainAction title="Send" busy={busy} error={error} missing={missing} onPress={send}>
           {choice && left !== 0 && !error ? (
             <T variant="small" center>
@@ -88,13 +96,13 @@ export function Compose() {
             </T>
           ) : null}
         </MainAction>
-      }
+      )}
     >
-      <Header title={`Compliment ${name}`} />
+      <Header title={member ? `Compliment ${name}` : 'Compliment'} />
       {templates.isPending ? (
         <Loading label="Loading compliments" />
-      ) : templates.isError ? (
-        <ErrorState what="compliments" error={templates.error} onRetry={() => void templates.refetch()} />
+      ) : loadError ? (
+        <ErrorState what="compliments" error={loadError} onRetry={() => void Promise.all([templates.refetch(), session.refetch(), room.refetch()])} />
       ) : !list.length ? (
         <Empty icon="info" title="Nothing to send" body="There are no compliments to choose from right now. Try again later." />
       ) : (
@@ -117,7 +125,7 @@ export function Compose() {
           </ScrollView>
           <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
             {list.filter((t) => t.category === current).map((t) => (
-              <Choice key={t.id} label={t.text} selected={choice === t.id} onPress={() => { tick(); setChoice(t.id); }} />
+              <Choice key={t.id} label={t.text} disabled={left === 0 || closed} selected={choice === t.id} onPress={() => { tick(); setChoice(t.id); }} />
             ))}
           </View>
         </>

@@ -138,7 +138,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
 
 const styles = StyleSheet.create({
   // Takes whatever height is left, so the pose, the whole frame and the button fit one small screen.
-  frame: { flex: 1, minHeight: 200, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.surface },
+  frame: { flex: 1, minHeight: 140, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.surface },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.lg },
   note: { flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg },
 });

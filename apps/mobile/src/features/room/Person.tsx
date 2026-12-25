@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { tagInfo } from '@aura/shared';
 import { useMatches, useMediaUrls, useRoom, useSent, useSession } from '../../lib/queries';
+import { open } from '../../lib/open';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
 import { Chip, color, Empty, ErrorState, Fade, gutter, Icon, Loading, MainAction, Portrait, radius, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
@@ -59,7 +60,7 @@ export function Person() {
             <T style={{ flex: 1 }}>You said: “{mine.text}”</T>
           </View>
         ) : (
-          <MainAction title={member.first_name.length > 14 ? 'Send a compliment' : `Compliment ${member.first_name}`} onPress={() => router.push(`/compliment/${member.user_id}`)} />
+          <MainAction title={member.first_name.length > 14 ? 'Send a compliment' : `Compliment ${member.first_name}`} onPress={() => open(`/compliment/${member.user_id}`)} />
         )
       }
     >

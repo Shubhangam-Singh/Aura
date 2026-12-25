@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
-import { BackHandler, Platform, View } from 'react-native';
-import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { View } from 'react-native';
+import { useNavigation, usePreventRemove } from 'expo-router';
 import { bioSchema, MAX_BIO } from '@aura/shared';
 import type { Me, Result } from '../../lib/api';
 import { useApi } from '../../lib/context';
+import { open } from '../../lib/open';
 import { useMe, useRefresh, useSession } from '../../lib/queries';
 import { Button, color, Confirm, ErrorState, Field, Icon, ListSkeleton, MainAction, radius, Screen, space, T, useToast } from '../../ui';
-import { goBack, Header } from '../common/Header';
+import { Header } from '../common/Header';
 import { useAction } from '../common/useAction';
 import { PhotoEditor } from '../onboarding/PhotoEditor';
 import { GenderPicker, IntentPicker, TagPicker } from '../onboarding/pickers';
@@ -31,6 +32,7 @@ function Form({ me }: { me: Me }) {
   const refresh = useRefresh();
   const toast = useToast();
   const session = useSession();
+  const navigation = useNavigation();
   const inRoom = !!session.data;
   const [bio, setBio] = useState(me.bio);
   const [tags, setTags] = useState(me.vibe_tags);
@@ -57,12 +59,12 @@ function Form({ me }: { me: Me }) {
       return result;
     });
 
-  const back = () => (changed ? setLeaving(true) : goBack());
-  useEffect(() => {
-    if (Platform.OS !== 'android' || !changed) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setLeaving(true); return true; });
-    return () => sub.remove();
-  }, [changed]);
+  // Header, Android Back, the iPhone swipe and the browser: every way out asks first.
+  const leaveNow = useRef<(() => void) | null>(null);
+  usePreventRemove(changed && !busy, ({ data }) => {
+    leaveNow.current = () => navigation.dispatch(data.action);
+    setLeaving(true);
+  });
 
   const touch = <A extends unknown[]>(set: (...a: A) => void) => (...a: A) => { setError(null); set(...a); };
   const heading = (text: string, note?: string) => (
@@ -74,7 +76,7 @@ function Form({ me }: { me: Me }) {
 
   return (
     <Screen footer={<MainAction title="Save changes" busy={busy} error={error} missing={missing} onPress={save} />}>
-      <Header title="Edit profile" onBack={back} />
+      <Header title="Edit profile" />
       <PhotoEditor me={me} onChange={() => void refresh('me')} />
       {me.verification_status === 'none' || me.verification_status === 'rejected' ? (
         <View style={{ backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg, gap: space.md }}>
@@ -82,7 +84,7 @@ function Form({ me }: { me: Me }) {
             <Icon name="camera" tint={color.marigold} />
             <T style={{ flex: 1 }}>Your new main photo needs a new selfie before you can join a room.</T>
           </View>
-          <Button title="Take a selfie" kind="secondary" onPress={() => router.push('/selfie')} />
+          <Button title="Take a selfie" kind="secondary" onPress={() => open('/selfie')} />
         </View>
       ) : null}
       <Field label="First name" value={me.first_name ?? ''} editable={false} hint="A person checked it with your selfie. Write to support to change it." />
@@ -95,7 +97,7 @@ function Form({ me }: { me: Me }) {
       {heading('Who you see', inRoom ? 'Private. Leave the room to change this.' : 'Private. You can change this once a day.')}
       <GenderPicker gender={gender} showMe={showMe} disabled={inRoom} onGender={touch(setGender)} onShowMe={touch(setShowMe)} />
       <Confirm visible={leaving} title="Leave without saving?" body="Your changes will be lost." action="Leave without saving"
-        onClose={() => setLeaving(false)} onConfirm={() => { setLeaving(false); goBack(); }} />
+        onClose={() => setLeaving(false)} onConfirm={() => { setLeaving(false); leaveNow.current?.(); }} />
     </Screen>
   );
 }

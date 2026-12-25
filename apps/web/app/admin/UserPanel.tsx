@@ -76,9 +76,10 @@ export function UserPanel({ userId, reportId }: { userId: string; reportId?: str
       </label>
       {error && <Problem>{error}</Problem>}
       <div className="row">
-        <button className="danger" onClick={() => act('suspend')}>Suspend</button>
-        <button className="danger" onClick={() => act('ban')}>Ban</button>
-        <button className="secondary" onClick={() => act('restore')}>Restore</button>
+        {/* Only what would change something. */}
+        {u?.status !== 'suspended' && <button className="danger" onClick={() => act('suspend')}>Suspend</button>}
+        {u?.status !== 'banned' && <button className="danger" onClick={() => act('ban')}>Ban</button>}
+        {(!u || ['suspended', 'banned', 'under_review'].includes(u.status)) && <button className="secondary" onClick={() => act('restore')}>Restore</button>}
         {reportId && u && (
           <button className="secondary" onClick={() => withReason(() => void run(async () => {
             setSecret(await rpc<{ date_of_birth: string; gender: string }>('admin_reveal_private', { p_user_id: userId, p_report_id: reportId, p_reason: reason }));
