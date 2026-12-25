@@ -22,6 +22,7 @@ const params = useLocalSearchParams as jest.Mock;
 let emailDomain = '';
 const clients: QueryClient[] = [];
 afterEach(() => {
+  onlineManager.setOnline(true);
   clients.splice(0).forEach((c) => c.clear());
   params.mockReturnValue({});
   jest.clearAllMocks();
@@ -54,8 +55,8 @@ test('sign in validates the email before sending anything', async () => {
 
 test('inbox: empty states', async () => {
   await show(<Inbox />, member());
-  expect(await screen.findByText('No compliments waiting.')).toBeTruthy();
-  expect(screen.getByText('No chats yet')).toBeTruthy();
+  expect(await screen.findByText('Quiet so far')).toBeTruthy();
+  expect(screen.getByText(/Compliments you receive land here/)).toBeTruthy();
 });
 
 test('inbox: offline says so and offers a retry', async () => {
@@ -63,14 +64,22 @@ test('inbox: offline says so and offers a retry', async () => {
     throw new OfflineError();
   };
   await show(<Inbox />, member({ inboxCompliments: offline, matches: offline }));
-  expect(await screen.findAllByText('No connection')).toHaveLength(2);
-  expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
+  expect(await screen.findByText('No connection')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
+test('inbox: when only the compliments fail, the chats are still there', async () => {
+  const api = member();
+  await matched(api);
+  await show(<Inbox />, { ...api, inboxCompliments: async () => { throw new OfflineError(); } });
+  expect(await screen.findByRole('button', { name: /Could not load your compliments/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Chat with/ })).toBeTruthy();
 });
 
 test('home: not in a room offers scan and code entry', async () => {
   await show(<Home />, member());
   expect(await screen.findByRole('button', { name: 'Scan to join' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Enter code instead' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Type the code instead' })).toBeTruthy();
 });
 
 test('room: a small room says it is filling up, and Leave works at once', async () => {
@@ -92,7 +101,7 @@ test('join: nothing is preselected the first time', async () => {
   expect(join.props.accessibilityState).toMatchObject({ disabled: true });
   for (const radio of screen.getAllByRole('radio')) expect(radio.props.accessibilityState).toMatchObject({ checked: false });
   await fireEvent.press(screen.getByRole('radio', { name: /^Quiet/ }));
-  await fireEvent.press(screen.getByRole('radio', { name: 'Show my photo' }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Show my photo/ }));
   expect(screen.getByText(/Only people you compliment can see you, until/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Join' }));
   await waitFor(() => expect(joinEvent).toHaveBeenCalledWith('t', 'quiet', 'photo'));
@@ -109,7 +118,7 @@ test('a person who left shows a clear message', async () => {
   const api = member();
   await api.joinEvent('t', 'open', 'photo');
   await show(<Person />, api);
-  expect(await screen.findByText('This person is no longer in the room.')).toBeTruthy();
+  expect(await screen.findByText('This person is not in the room any more.')).toBeTruthy();
 });
 
 test('block is two taps from a profile', async () => {
@@ -154,7 +163,7 @@ test('chat: a failed message can be retried with the same id', async () => {
 test('chat: an ended chat says so', async () => {
   params.mockReturnValue({ id: 'gone' });
   await show(<Chat />, member());
-  expect(await screen.findByText('This chat has ended.')).toBeTruthy();
+  expect(await screen.findByText('This chat has ended')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
   expect(router.back).toHaveBeenCalled();
 });
@@ -188,7 +197,7 @@ test('choosing Quiet and then Aura only stays Quiet', async () => {
     return real(v, p);
   };
   await show(<Home />, api);
-  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open · Change' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open. Change how you appear.' }));
   await fireEvent.press(screen.getByRole('radio', { name: /^Quiet/ }));
   await waitFor(() => expect(screen.getByRole('radio', { name: /^Aura only/ }).props.accessibilityState.disabled).toBe(false));
   await fireEvent.press(screen.getByRole('radio', { name: /^Aura only/ }));
@@ -205,7 +214,7 @@ test('with the phone offline a screen says so instead of spinning', async () => 
   client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });
   clients.push(client);
   await show(<Inbox />, member({ inboxCompliments: offline, matches: offline }), client);
-  expect(await screen.findAllByText('No connection')).toHaveLength(2);
+  expect(await screen.findByText('No connection')).toBeTruthy();
   onlineManager.setOnline(true);
 });
 
@@ -258,7 +267,8 @@ test('room: no promise of a notification that cannot be sent', async () => {
   await api.joinEvent('t', 'open', 'photo');
   await show(<Home />, api);
   await fireEvent.press(await screen.findByRole('button', { name: 'Tell me when more join' }));
-  expect(await screen.findByText(/Notifications are not available here/)).toBeTruthy();
+  expect(await screen.findByText('New people appear here by themselves.')).toBeTruthy();
+  expect(screen.queryByText(/let you know/)).toBeNull();
   expect(watch).not.toHaveBeenCalled();
 });
 
@@ -285,10 +295,10 @@ test('a switch to Quiet that fails does not claim to be Quiet', async () => {
     throw new OfflineError();
   };
   await show(<Home />, api);
-  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open · Change' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'You are Open. Change how you appear.' }));
   await fireEvent.press(screen.getByRole('radio', { name: /^Quiet/ }));
   await waitFor(() => expect(screen.getByRole('radio', { name: /^Open/ }).props.accessibilityState.checked).toBe(true));
-  expect(screen.getByRole('button', { name: 'You are Open · Change' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'You are Open. Change how you appear.' })).toBeTruthy();
 });
 
 test('chat: opening a chat marks it read once, not on every redraw', async () => {

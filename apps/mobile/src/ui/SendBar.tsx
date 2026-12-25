@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { noRing } from './Field';
 import { IconButton } from './IconButton';
 import { T } from './Text';
 import { color, control, font, gutter, space } from './theme';
+
+/** A browser field does not grow with its text unless told to. */
+const grows = Platform.OS === 'web' ? ({ fieldSizing: 'content' } as object) : null;
 
 /** One neat bar: the field and the round send button share a height, and grow together. */
 export function SendBar({ value, onChange, onSend, max }: { value: string; onChange: (text: string) => void; onSend: () => void; max: number }) {
@@ -16,7 +19,7 @@ export function SendBar({ value, onChange, onSend, max }: { value: string; onCha
       <View style={[styles.bar, focused && { borderColor: color.marigold }]}>
         <TextInput accessibilityLabel="Message" value={value} onChangeText={onChange} maxLength={max} multiline placeholder="Message"
           placeholderTextColor={color.muted} selectionColor={color.marigold} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-          style={[styles.input, noRing]} />
+          rows={1} style={[styles.input, noRing, grows]} />
         <IconButton icon="send" label="Send" disabled={!ready} tint={color.ink} onPress={onSend}
           style={[styles.send, { backgroundColor: ready ? color.marigold : color.muted }]} />
       </View>

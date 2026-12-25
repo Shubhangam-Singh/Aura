@@ -58,7 +58,7 @@ export function readyMe(): Me {
   return {
     ...emptyMe(),
     state: 'active',
-    first_name: 'You',
+    first_name: 'Asha',
     vibe_tags: ['music', 'chai', 'film'],
     intent: 'open',
     has_birth_date: true,
@@ -396,6 +396,7 @@ export function demoApi(options: DemoOptions = {}): Api {
     },
     registerPushToken: () => ok(),
     removePushTokens: () => ok(),
+    hasPushToken: async () => false,
     subscribe(_topic, onChange) {
       topics.add(onChange);
       return () => topics.delete(onChange);

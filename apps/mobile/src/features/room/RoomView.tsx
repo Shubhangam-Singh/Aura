@@ -3,14 +3,16 @@ import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
-import { FEW_PEOPLE, tagInfo, VIBE_TAGS } from '@aura/shared';
-import type { Member, PhotoMode, RoomSession, Visibility } from '../../lib/api';
+import { FEW_PEOPLE, VIBE_TAGS } from '@aura/shared';
+import type { PhotoMode, RoomSession, Visibility } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { clock, timeLeft } from '../../lib/format';
+import { tick } from '../../lib/haptics';
 import { enablePush } from '../../lib/push';
 import { useMediaUrls, useRefresh, useRoom, useSent } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
-import { Button, Chip, Choice, color, Empty, ErrorState, Loading, OfflineBanner, Portrait, radius, Sheet, space, T } from '../../ui';
+import { Button, Chip, Choice, color, Empty, ErrorState, GridSkeleton, gutter, Icon, OfflineBanner, radius, Sheet, space, T, touch } from '../../ui';
+import { PersonCard } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { splitRoom } from './merge';
 
@@ -25,16 +27,19 @@ export function RoomView({ session }: { session: RoomSession }) {
   const [tag, setTag] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [watchNote, setWatchNote] = useState<string | null>(null);
-  const [, tick] = useState(0);
+  const [, redraw] = useState(0);
   const { busy, error, run } = useAction();
 
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    const t = setInterval(() => redraw((n) => n + 1), 30_000);
     return () => clearInterval(t);
   }, []);
   // When the session runs out, find out from the server and leave the room screen.
   useEffect(() => {
-    const t = setTimeout(() => void refresh('session'), Math.max(0, Date.parse(session.expires_at) - (Date.now() + (session.clock_offset ?? 0))) + 1000);
+    const t = setTimeout(() => {
+      redraw((n) => n + 1);
+      void refresh('session');
+    }, Math.max(0, Date.parse(session.expires_at) - (Date.now() + (session.clock_offset ?? 0))) + 1000);
     return () => clearTimeout(t);
   }, [session.expires_at, session.clock_offset, refresh]);
 
@@ -47,10 +52,12 @@ export function RoomView({ session }: { session: RoomSession }) {
   const urls = useMediaUrls(latest.map((m) => m.thumb_path));
   const sentTo = new Set((sent.data ?? []).filter((s) => s.this_event).map((s) => s.receiver_id));
   const present = VIBE_TAGS.filter((t) => visible.some((m) => m.vibe_tags.includes(t.id)));
+  const quiet = session.visibility === 'quiet';
 
   // Each change starts from the newest choice (not from what this screen was drawn with),
   // so choosing "Aura only" straight after "Quiet" cannot put someone back to Open.
   function change(patch: { visibility?: Visibility; photo_mode?: PhotoMode }) {
+    tick();
     const before = client.getQueryData<RoomSession>(['session']) ?? session;
     const next = { ...before, ...patch };
     client.setQueryData(['session'], next);
@@ -68,120 +75,126 @@ export function RoomView({ session }: { session: RoomSession }) {
       return refresh('session');
     });
   }
-  const leave = () => void run(() => api.leaveEvent()).then(() => refresh('session', 'room'));
+  const leave = () => void run(() => api.leaveEvent()).then((r) => (r?.ok ? refresh('session', 'room') : undefined));
 
   async function watch() {
     const state = await enablePush(api);
     if (state === 'denied') return setWatchNote('Notifications are blocked. Allow them in your phone’s settings.');
-    if (state !== 'on') return setWatchNote('Notifications are not available here. New people appear on this screen.');
+    if (state !== 'on') return setWatchNote('New people appear here by themselves.');
     if ((await run(() => api.watchRoom()))?.ok) setWatchNote('We will let you know when more people join.');
   }
 
+  const bar = (
+    <View style={styles.bar}>
+      <View style={{ flex: 1 }}>
+        <T variant="strong" accessibilityRole="header" numberOfLines={1}>{session.name}</T>
+        <T variant="small" numberOfLines={1} accessibilityLabel={`${timeLeft(session.expires_at, now)}, until ${clock(session.expires_at)}`}>
+          {timeLeft(session.expires_at, now)}
+        </T>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`You are ${quiet ? 'Quiet' : 'Open'}. Change how you appear.`}
+        onPress={() => setSettings(true)} style={({ pressed }) => [styles.pill, pressed && { opacity: 0.7 }]}>
+        <Icon name={quiet ? 'quiet' : 'open'} size={18} tint={quiet ? color.muted : color.seaglass} />
+        <T variant="small" tone="bone">{quiet ? 'Quiet' : 'Open'}</T>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Leave" accessibilityState={{ busy, disabled: busy }} disabled={busy} onPress={leave}
+        style={({ pressed }) => [styles.pill, pressed && { opacity: 0.7 }]}>
+        <Icon name="leave" size={18} tint={color.danger} />
+        <T variant="small" tone="danger">Leave</T>
+      </Pressable>
+    </View>
+  );
+
   const header = (
     <View style={{ gap: space.md, paddingBottom: space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <View style={{ flex: 1 }}>
-          <T variant="heading" numberOfLines={2}>{session.name}</T>
-          <T variant="small">{`Until ${clock(session.expires_at)} · ${timeLeft(session.expires_at, now)}`}</T>
-        </View>
-        <Button title="Leave" kind="danger" busy={busy} onPress={leave} />
-      </View>
-      <Button title={session.visibility === 'open' ? 'You are Open · Change' : 'You are Quiet · Change'} kind="secondary"
-        onPress={() => setSettings(true)} />
-      {session.visibility === 'quiet' ? (
-        <T variant="small">You can browse. Someone sees you only if you compliment them.</T>
-      ) : null}
-      {error ? <T tone="danger">{error}</T> : null}
+      {error ? <T variant="small" tone="danger" accessibilityRole="alert">{error}</T> : null}
+      {room.isError && room.data ? <T variant="small">Could not refresh. This is the last list we had.</T> : null}
+      {quiet ? <T variant="small">You are Quiet. Someone sees you only if you compliment them.</T> : null}
       {present.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -gutter }}
+          contentContainerStyle={{ gap: space.sm, paddingHorizontal: gutter }}>
           <Chip label="Everyone" selected={!tag} onPress={() => setTag(null)} />
           {present.map((t) => (
             <Chip key={t.id} label={t.label} dot={t.color} selected={tag === t.id} onPress={() => setTag(tag === t.id ? null : t.id)} />
           ))}
         </ScrollView>
       ) : null}
-      {room.data && visible.length < FEW_PEOPLE ? (
+      {room.data && visible.length > 0 && visible.length < FEW_PEOPLE ? (
         <View style={styles.note}>
           <T variant="strong">The room is just filling up</T>
           {watchNote ? (
             <T variant="small" accessibilityLiveRegion="polite">{watchNote}</T>
           ) : (
-            <Button title="Tell me when more join" kind="secondary" onPress={() => void watch()} />
+            <Button title="Tell me when more join" kind="secondary" icon="bell" onPress={() => void watch()} />
           )}
         </View>
       ) : null}
-      {room.isError && room.data ? <T variant="small">Could not refresh. Showing the last list.</T> : null}
     </View>
+  );
+
+  const nobody = room.isPending ? (
+    <GridSkeleton />
+  ) : room.isError ? (
+    <ErrorState what="the room" error={room.error} onRetry={() => void room.refetch()} />
+  ) : expired ? (
+    <Empty icon="clock" title="Your time in this room is up" body="You are no longer visible. Scan the code again to go back in." />
+  ) : tag ? (
+    <Empty icon="search" title="Nobody with that vibe yet" body="Try another one, or see everyone." action="Show everyone" onAction={() => setTag(null)} />
+  ) : (
+    <Empty icon="room" title="You are early" body={watchNote ?? 'People appear here as they join.'}
+      action={watchNote ? undefined : 'Tell me when more join'} onAction={() => void watch()} />
   );
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <OfflineBanner />
+      {bar}
       <FlatList
         data={people}
         keyExtractor={(m) => m.user_id}
         numColumns={2}
         columnWrapperStyle={{ gap: space.md }}
-        contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1 }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: space.sm, paddingBottom: waiting ? 96 : space.xl, gap: space.md, flexGrow: 1 }}
         ListHeaderComponent={header}
         windowSize={5}
         initialNumToRender={6}
-        ListEmptyComponent={
-          room.isPending ? (
-            <Loading label="Finding people" />
-          ) : room.isError ? (
-            <ErrorState what="the room" error={room.error} onRetry={() => void room.refetch()} />
-          ) : tag ? (
-            <Empty title="No one with that vibe yet" body="Try another, or show everyone." action="Show everyone" onAction={() => setTag(null)} />
-          ) : (
-            <Empty title="Nobody to show yet" body="People appear here as they join." action="Refresh" onAction={() => void room.refetch()} />
-          )
-        }
+        maxToRenderPerBatch={8}
+        ListEmptyComponent={nobody}
         renderItem={({ item }) => (
-          <Card member={item} url={item.thumb_path ? urls[item.thumb_path] : undefined} sent={sentTo.has(item.user_id)} />
+          <View style={styles.cell}>
+            <PersonCard name={item.first_name} age={item.age} tags={item.vibe_tags} seed={item.user_id} path={item.thumb_path}
+              url={item.thumb_path ? urls[item.thumb_path] : undefined} sent={sentTo.has(item.user_id)} onPress={() => router.push(`/person/${item.user_id}`)} />
+          </View>
         )}
       />
       {waiting > 0 ? (
-        <View style={styles.pill} pointerEvents="box-none">
-          <Button title={`New people (${waiting})`} onPress={() => setShown(new Set(latest.map((m) => m.user_id)))} />
+        <View style={styles.floating} pointerEvents="box-none">
+          <Button title="New people" icon="refresh" accessibilityLabel="Show new people" onPress={() => setShown(new Set(latest.map((m) => m.user_id)))} />
         </View>
       ) : null}
       <Sheet visible={settings} title="How you appear" onClose={() => setSettings(false)}>
-        <Choice label="Open" detail="You appear in the room." selected={session.visibility === 'open'} disabled={busy} onPress={() => change({ visibility: 'open' })} />
-        <Choice label="Quiet" detail="Someone sees you only if you compliment them." selected={session.visibility === 'quiet'}
-          disabled={busy} onPress={() => change({ visibility: 'quiet' })} />
-        <Choice label="Show my photo" selected={session.photo_mode === 'photo'} disabled={busy} onPress={() => change({ photo_mode: 'photo' })} />
-        <Choice label="Aura only" detail="Your photo appears after a match, or to someone you compliment."
+        <T variant="small">Who can see you</T>
+        <Choice icon="open" label="Open" detail="You appear in the room." selected={!quiet} disabled={busy} onPress={() => change({ visibility: 'open' })} />
+        <Choice icon="quiet" label="Quiet" detail="Only people you compliment see you." selected={quiet} disabled={busy}
+          onPress={() => change({ visibility: 'quiet' })} />
+        <T variant="small">What they see</T>
+        <Choice icon="photo" label="Show my photo" detail="Photo, first name, age and vibes." selected={session.photo_mode === 'photo'} disabled={busy} onPress={() => change({ photo_mode: 'photo' })} />
+        <Choice icon="aura" label="Aura only" detail="Your aura instead. Your photo shows after a match, or to someone you compliment."
           selected={session.photo_mode === 'aura'} disabled={busy} onPress={() => change({ photo_mode: 'aura' })} />
-        {error ? <T tone="danger">{error}</T> : null}
+        {error ? <T tone="danger" accessibilityRole="alert">{error}</T> : null}
       </Sheet>
     </SafeAreaView>
   );
 }
 
-function Card({ member, url, sent }: { member: Member; url?: string; sent: boolean }) {
-  const tags = member.vibe_tags.map((t) => tagInfo(t)?.label ?? t).join(', ');
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${member.first_name}, ${member.age}. ${tags}.${sent ? ' Compliment sent.' : ''}`}
-      onPress={() => router.push(`/person/${member.user_id}`)}
-      style={styles.card}
-    >
-      <Portrait tags={member.vibe_tags} seed={member.user_id} path={member.thumb_path} url={url} name={member.first_name}
-        style={{ width: '100%', aspectRatio: 3 / 4 }} />
-      <View style={{ padding: space.md }}>
-        <T variant="strong" numberOfLines={1}>{`${member.first_name}, ${member.age}`}</T>
-        <T variant="small" numberOfLines={2}>{tags}</T>
-        {sent ? <T variant="small" tone="seaglass">✓ Sent</T> : null}
-      </View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.ink, width: '100%', maxWidth: 560, alignSelf: 'center' },
-  card: { flex: 1, maxWidth: '48.5%', backgroundColor: color.surface, borderRadius: radius.md, overflow: 'hidden' },
-  note: { backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg, gap: space.sm },
-  pill: { position: 'absolute', left: 0, right: 0, bottom: space.lg, alignItems: 'center' },
+  bar: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: gutter, paddingRight: space.md, paddingVertical: space.sm,
+    borderBottomWidth: 1, borderBottomColor: color.line,
+  },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch, paddingHorizontal: space.sm, borderRadius: radius.pill },
+  cell: { flex: 1, maxWidth: '48.5%' },
+  note: { backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg, gap: space.md },
+  floating: { position: 'absolute', left: 0, right: 0, bottom: space.lg, alignItems: 'center' },
 });

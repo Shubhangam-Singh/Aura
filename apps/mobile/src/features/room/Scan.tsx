@@ -1,10 +1,13 @@
-import { useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useIsFocused } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseJoinCode } from '@aura/shared';
-import { Button, Field, radius, Screen, T } from '../../ui';
-import { Header } from '../common/Header';
+import { success } from '../../lib/haptics';
+import { Button, color, Field, gutter, IconButton, Icon, MainAction, Screen, space, T } from '../../ui';
+import { goBack, Header } from '../common/Header';
 
 export function Scan() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
@@ -19,50 +22,94 @@ export function Scan() {
   function open(raw: string) {
     if (done.current) return;
     const parsed = parseJoinCode(raw);
-    if (!parsed) return setError('That is not an event code.');
+    if (!parsed) return setError(typing ? 'That is not an event code. It has 10 letters and numbers.' : 'That is a different kind of code. Look for the one on the host’s screen.');
     done.current = true;
+    success();
     router.replace({ pathname: '/join', params: { code: parsed } });
   }
 
+  if (typing) {
+    return (
+      <Screen
+        footer={
+          <MainAction title="Continue" error={error} missing={code.trim() ? null : 'Type the code from the host’s screen.'} onPress={() => open(code)}>
+            {canScan ? <Button title="Scan instead" kind="secondary" icon="scan" onPress={() => { setTyping(false); setError(null); }} /> : null}
+          </MainAction>
+        }
+      >
+        <Header title="Type the code" />
+        <Field label="Event code" value={code} onChangeText={(v) => { setCode(v); setError(null); }} autoCapitalize="characters" autoCorrect={false}
+          autoFocus hint="It is under the QR code on the host’s screen. Spaces do not matter." returnKeyType="go" onSubmitEditing={() => code.trim() && open(code)} />
+      </Screen>
+    );
+  }
+
+  if (!permission?.granted) {
+    const refused = !!permission && !permission.canAskAgain;
+    return (
+      <Screen
+        footer={
+          <MainAction title={refused ? 'Open phone settings' : 'Allow the camera'} onPress={() => void (refused ? Linking.openSettings() : requestPermission())}>
+            <Button title="Type the code instead" kind="secondary" icon="keyboard" onPress={() => setTyping(true)} />
+          </MainAction>
+        }
+      >
+        <Header title="Scan to join" />
+        <View style={styles.center}>
+          <Icon name="scan" size={48} tint={color.marigold} />
+          <T variant="heading" center>{refused ? 'The camera is blocked' : 'The camera reads the event code'}</T>
+          <T tone="muted" center>{refused ? 'Allow it in your phone’s settings, or type the code.' : 'It is only on while this screen is open. Nothing is recorded.'}</T>
+        </View>
+      </Screen>
+    );
+  }
+  return <Viewfinder error={error} onCode={open} onType={() => { setTyping(true); setError(null); }} />;
+}
+
+function Viewfinder({ error, onCode, onType }: { error: string | null; onCode: (raw: string) => void; onType: () => void }) {
+  const [torch, setTorch] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const focused = useIsFocused();
+  useEffect(() => { if (!focused) setTorch(false); }, [focused]);
   return (
-    <Screen
-      footer={
-        typing ? (
-          <>
-            <Button title="Continue" disabled={!code.trim()} onPress={() => open(code)} />
-            {canScan ? <Button title="Scan instead" kind="quiet" onPress={() => { setTyping(false); setError(null); }} /> : null}
-          </>
-        ) : (
-          <>
-            {permission?.granted ? null : permission?.canAskAgain === false ? (
-              <Button title="Open settings to allow the camera" onPress={() => void Linking.openSettings()} />
-            ) : (
-              <Button title="Allow the camera" onPress={() => void requestPermission()} />
-            )}
-            <Button title="Enter code instead" kind="secondary" onPress={() => { setTyping(true); setError(null); }} />
-          </>
-        )
-      }
-    >
-      <Header title={typing ? 'Enter code' : 'Scan to join'} />
-      {typing ? (
-        <Field label="Event code" value={code} onChangeText={(v) => { setCode(v); setError(null); }} autoCapitalize="characters"
-          autoCorrect={false} autoFocus error={error} hint="It is shown under the QR code on the host screen."
-          onSubmitEditing={() => open(code)} />
-      ) : (
-        <>
-          <T tone="muted">The camera is used to read the event code.</T>
-          {permission?.granted ? (
-            <View style={{ width: '100%', aspectRatio: 1, borderRadius: radius.lg, overflow: 'hidden' }}>
-              <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                onBarcodeScanned={({ data }) => open(data)} />
-            </View>
-          ) : permission ? (
-            <T>Without the camera you can still type the code.</T>
-          ) : null}
-          {error ? <T tone="danger" accessibilityRole="alert">{error}</T> : null}
-        </>
-      )}
-    </Screen>
+    <View style={{ flex: 1, backgroundColor: color.ink }}>
+      {focused ? (
+        <CameraView style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={({ data }) => onCode(data)} onMountError={() => setBroken(true)} />
+      ) : null}
+      <SafeAreaView style={{ flex: 1 }}>
+        <View style={[styles.shade, styles.bar]}>
+          <IconButton icon="back" label="Back" onPress={goBack} />
+          <T variant="heading" style={{ flex: 1 }}>Scan to join</T>
+          <IconButton icon={torch ? 'torchOff' : 'torch'} label={torch ? 'Turn the light off' : 'Turn the light on'} onPress={() => setTorch(!torch)} />
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          <View style={[styles.shade, { width: 40 }]} />
+          <View style={styles.window} accessible accessibilityLabel="Point the camera at the event code">
+            {(['tl', 'tr', 'bl', 'br'] as const).map((c) => <View key={c} style={[styles.corner, styles[c]]} />)}
+          </View>
+          <View style={[styles.shade, { width: 40 }]} />
+        </View>
+        <View style={[styles.shade, styles.below]}>
+          <T center accessibilityLiveRegion="polite" tone={error || broken ? 'danger' : 'bone'}>
+            {broken ? 'The camera could not start. Type the code instead.' : (error ?? 'Point at the code on the host’s screen.')}
+          </T>
+          <Button title="Type the code instead" kind="secondary" icon="keyboard" onPress={onType} style={{ alignSelf: 'stretch' }} />
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.md },
+  shade: { backgroundColor: 'rgba(20,17,15,0.78)' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.md, paddingBottom: space.xxl },
+  window: { flex: 1, aspectRatio: 1, maxHeight: 480 },
+  below: { flex: 1, paddingHorizontal: gutter, paddingTop: space.xl, paddingBottom: space.lg, justifyContent: 'space-between', alignItems: 'center' },
+  corner: { position: 'absolute', width: 44, height: 44, borderColor: color.marigold },
+  tl: { left: 0, top: 0, borderLeftWidth: 5, borderTopWidth: 5, borderTopLeftRadius: 18 },
+  tr: { right: 0, top: 0, borderRightWidth: 5, borderTopWidth: 5, borderTopRightRadius: 18 },
+  bl: { left: 0, bottom: 0, borderLeftWidth: 5, borderBottomWidth: 5, borderBottomLeftRadius: 18 },
+  br: { right: 0, bottom: 0, borderRightWidth: 5, borderBottomWidth: 5, borderBottomRightRadius: 18 },
+});

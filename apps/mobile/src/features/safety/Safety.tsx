@@ -4,9 +4,9 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { EMERGENCY_NUMBER, REPORT_REASONS } from '@aura/shared';
 import { useApi } from '../../lib/context';
-import { clock } from '../../lib/format';
+import { clock, shortWhen } from '../../lib/format';
 import { useRefresh, useSession } from '../../lib/queries';
-import { Button, color, ErrorState, Loading, radius, Screen, space, T } from '../../ui';
+import { Button, ErrorState, ListSkeleton, Row, Screen, Section, Sheet, space, T, useToast } from '../../ui';
 import { Header } from '../common/Header';
 import { useAction } from '../common/useAction';
 
@@ -16,67 +16,80 @@ export function planMessage(event: { name: string; venue_label: string; expires_
   return `I am at ${event.name} (${event.venue_label}) until about ${clock(event.expires_at)}. I may meet someone new. Check in with me later?`;
 }
 
+type Person = { id: string; name: string };
+
 export function Safety() {
   const api = useApi();
   const refresh = useRefresh();
+  const toast = useToast();
   const session = useSession();
   const blocked = useQuery({ queryKey: ['blocked'], queryFn: () => api.blocked() });
   const past = useQuery({ queryKey: ['past'], queryFn: () => api.pastMatches() });
   const reports = useQuery({ queryKey: ['reports'], queryFn: () => api.myReports() });
   const { busy, error, run } = useAction();
   const [shareError, setShareError] = useState(false);
+  const [open, setOpen] = useState<Person | null>(null);
 
-  const section = (title: string, children: React.ReactNode) => (
-    <View style={{ gap: space.sm, backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg }}>
-      <T variant="heading">{title}</T>
-      {children}
-    </View>
-  );
+  const report = (userId: string, name: string, contextType: 'profile' | 'chat', contextId = '') =>
+    router.push({ pathname: '/report', params: { userId, name, contextType, contextId } });
+  const failed = blocked.error ?? past.error ?? reports.error;
   const loading = blocked.isPending || past.isPending || reports.isPending;
-  const failed = blocked.isError || past.isError || reports.isError;
 
   return (
     <Screen>
       <Header title="Safety centre" />
-      <Button title={`Call emergency (${EMERGENCY_NUMBER})`} kind="danger" accessibilityHint="Opens the phone dialler. It does not call by itself."
-        onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />
-      <Button title="Share my plan" kind="secondary"
-        onPress={() => void Share.share({ message: planMessage(session.data) }).catch(() => setShareError(true))} />
-      {shareError ? <T variant="small">Sharing is not available here. Tell a friend where you are.</T> : null}
-      {section('Stay safe', <T tone="muted">Meet in a public spot, tell a friend, keep your own way home, and leave whenever you like.</T>)}
+      <Section>
+        <Row icon="phone" label={`Call ${EMERGENCY_NUMBER}`} detail="Opens your phone’s dialler. You press call." danger accessibilityLabel={`Call emergency (${EMERGENCY_NUMBER})`}
+          onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />
+        <Row icon="share" label="Share my plan" detail="Tell a friend where you are, and until when."
+          onPress={() => void Share.share({ message: planMessage(session.data) }).catch(() => setShareError(true))} />
+      </Section>
+      {shareError ? <T variant="small" accessibilityRole="alert">Sharing is not available on this device. Send a friend a message yourself.</T> : null}
+      <Section title="Meeting someone">
+        <Row icon="room" label="Stay where there are people" />
+        <Row icon="share" label="Tell a friend before you go" />
+        <Row icon="leave" label="Leave whenever you like" detail="You never owe anyone a reason." />
+      </Section>
 
-      {loading ? <Loading label="Loading your safety history" /> : null}
-      {failed ? (
-        <ErrorState what="your safety history" error={blocked.error ?? past.error ?? reports.error}
-          onRetry={() => void refresh('blocked', 'past', 'reports')} />
+      {loading && !failed ? <ListSkeleton label="Loading your safety history" rows={2} /> : null}
+      {failed ? <ErrorState what="your safety history" error={failed} onRetry={() => void refresh('blocked', 'past', 'reports')} /> : null}
+
+      {past.data?.length ? (
+        <Section title="Chats that ended in the last 30 days">
+          {past.data.map((p) => (
+            <Row key={p.match_id} icon="report" label={p.first_name} detail="Report" accessibilityLabel={`Report ${p.first_name}`} onPress={() => report(p.other_id, p.first_name, 'chat', p.match_id)} />
+          ))}
+        </Section>
       ) : null}
-
-      {blocked.data ? section('Blocked people', blocked.data.length ? (
-        blocked.data.map((p) => (
-          <View key={p.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-            <T style={{ flex: 1 }}>{p.first_name}</T>
-            <Button title="Report" accessibilityLabel={`Report ${p.first_name}`} kind="danger"
-              onPress={() => router.push({ pathname: '/report', params: { userId: p.user_id, name: p.first_name, contextType: 'profile' } })} />
-            <Button title="Unblock" accessibilityLabel={`Unblock ${p.first_name}`} kind="secondary" disabled={busy}
-              onPress={() => void run(() => api.unblock(p.user_id)).then(() => refresh('blocked', 'room'))} />
-          </View>
-        ))
-      ) : <T tone="muted">You have not blocked anyone.</T>) : null}
-
-      {past.data?.length ? section('Ended chats (last 30 days)', past.data.map((p) => (
-        <View key={p.match_id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <T style={{ flex: 1 }}>{p.first_name}</T>
-          <Button title="Report" accessibilityLabel={`Report ${p.first_name}`} kind="danger"
-            onPress={() => router.push({ pathname: '/report', params: { userId: p.other_id, name: p.first_name, contextType: 'chat', contextId: p.match_id } })} />
+      {blocked.data ? (
+        <Section title="Blocked people">
+          {blocked.data.length ? blocked.data.map((p) => (
+            <Row key={p.user_id} icon="block" label={p.first_name} accessibilityLabel={`${p.first_name}, blocked. Unblock or report`} onPress={() => setOpen({ id: p.user_id, name: p.first_name })} />
+          )) : <Row icon="block" label="You have not blocked anyone." />}
+        </Section>
+      ) : null}
+      {reports.data ? (
+        <Section title="Your reports">
+          {reports.data.length ? reports.data.map((r) => (
+            <Row key={r.id} icon={r.status === 'reviewed' ? 'check' : 'clock'} label={REPORT_REASONS.find((x) => x.id === r.reason)?.label ?? r.reason}
+              detail={shortWhen(r.created_at)} value={r.status === 'reviewed' ? 'Reviewed' : 'Received'} />
+          )) : <Row icon="report" label="You have not reported anyone." />}
+        </Section>
+      ) : null}
+      <Sheet visible={!!open} title={open?.name ?? ''} onClose={() => setOpen(null)}>
+        <T tone="muted">If you unblock them, you may see each other again in a room. An ended chat does not come back.</T>
+        {error ? <T tone="danger" accessibilityRole="alert">{error}</T> : null}
+        <View style={{ gap: space.sm }}>
+          <Button title="Report" kind="danger" icon="report" accessibilityLabel={`Report ${open?.name}`} onPress={() => { const p = open!; setOpen(null); report(p.id, p.name, 'profile'); }} />
+          <Button title="Unblock" kind="secondary" accessibilityLabel={`Unblock ${open?.name}`} busy={busy}
+            onPress={() => void run(() => api.unblock(open!.id)).then((r) => {
+              if (!r?.ok) return;
+              toast(`${open!.name} is unblocked`);
+              setOpen(null);
+              void refresh('blocked', 'room');
+            })} />
         </View>
-      ))) : null}
-
-      {reports.data ? section('Your reports', reports.data.length ? (
-        reports.data.map((r) => (
-          <T key={r.id}>{`${REPORT_REASONS.find((x) => x.id === r.reason)?.label ?? r.reason}: ${r.status}`}</T>
-        ))
-      ) : <T tone="muted">No reports.</T>) : null}
-      {error ? <T tone="danger">{error}</T> : null}
+      </Sheet>
     </Screen>
   );
 }

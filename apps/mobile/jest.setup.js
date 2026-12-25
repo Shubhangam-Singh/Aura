@@ -5,6 +5,7 @@ jest.mock('expo-network', () => ({ useNetworkState: () => ({ isConnected: true }
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
+  useIsFocused: () => true,
 }));
 // Animation is not what these tests are about.
 jest.mock('react-native-reanimated', () => {

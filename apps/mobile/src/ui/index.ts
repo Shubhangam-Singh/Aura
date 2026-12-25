@@ -1,4 +1,5 @@
 export * from './theme';
+
 export { T } from './Text';
 export { Button } from './Button';
 export { Field } from './Field';
@@ -17,3 +18,4 @@ export { ToastProvider, useToast } from './Toast';
 export { GridSkeleton, ListSkeleton, ChatSkeleton } from './Skeleton';
 export { SendBar } from './SendBar';
 export { matchCircle, MATCH_OVERLAP } from './geometry';
+export { Fade } from './Fade';

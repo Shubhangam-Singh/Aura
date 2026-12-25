@@ -177,6 +177,11 @@ export function supabaseApi(url: string, key: string): Api {
     },
     registerPushToken: (p_token, p_platform) => call('register_push_token', { p_token, p_platform }),
     removePushTokens: () => call('remove_push_tokens'),
+    async hasPushToken() {
+      const { count, error } = await db.from('push_tokens').select('token', { count: 'exact', head: true });
+      if (error) fail(error);
+      return !!count;
+    },
 
     subscribe(topic, onChange) {
       let channel: ReturnType<typeof db.channel> | null = null;

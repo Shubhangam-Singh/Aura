@@ -173,6 +173,7 @@ export interface Api {
   deleteAccount(): Promise<Result>;
   registerPushToken(token: string, platform: 'android' | 'ios'): Promise<Result>;
   removePushTokens(): Promise<Result>;
+  hasPushToken(): Promise<boolean>;
 
   /** Calls back when something changed. Signals carry no data. */
   subscribe(topic: string, onChange: () => void): () => void;

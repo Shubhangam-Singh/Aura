@@ -1,7 +1,7 @@
 import type { Message } from '../../lib/api';
 
 export type Pending = { client_id: string; body: string; status: 'sending' | 'sent' | 'failed'; error?: string };
-export type Line = { key: string; body: string; mine: boolean; status: 'sent' | 'sending' | 'failed'; error?: string };
+export type Line = { key: string; body: string; mine: boolean; status: 'sent' | 'sending' | 'failed'; error?: string; at?: string };
 
 /** A retry keeps its client_id, and the server stores each client_id once, so nothing is duplicated. */
 export const addPending = (box: Pending[], client_id: string, body: string): Pending[] => [
@@ -26,7 +26,7 @@ export const restoreOutbox = (saved: Pending[]): Pending[] =>
 export function chatLines(messages: Message[], box: Pending[], myId: string): Line[] {
   const stored = new Set(messages.filter((m) => m.sender_id === myId).map((m) => m.client_id));
   return [
-    ...messages.map((m): Line => ({ key: m.client_id, body: m.body, mine: m.sender_id === myId, status: 'sent' })),
+    ...messages.map((m): Line => ({ key: m.client_id, body: m.body, mine: m.sender_id === myId, status: 'sent', at: m.created_at })),
     ...box
       .filter((p) => !stored.has(p.client_id))
       .map((p): Line => ({ key: p.client_id, body: p.body, mine: true, status: p.status, error: p.error })),

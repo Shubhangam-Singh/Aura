@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { REPORT_REASONS, type ReportReason } from '@aura/shared';
 import type { ReportInput } from '../../lib/api';
 import { useApi } from '../../lib/context';
+import { tick } from '../../lib/haptics';
 import { useRefresh } from '../../lib/queries';
-import { Button, Choice, Field, Screen, space, T } from '../../ui';
+import { Choice, color, Field, Icon, MainAction, radius, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { useAction } from '../common/useAction';
+
+const URGENT: ReportReason[] = ['under_18', 'threats', 'intimate_images'];
 
 export function Report() {
   const api = useApi();
@@ -31,44 +34,50 @@ export function Report() {
         block,
       }),
     );
-    if (!result?.ok) {
-      // The block is applied even when the report is refused. Say so.
-      if (result && block) {
-        await refresh('room', 'inbox', 'matches', 'sent', 'blocked');
-        setBlockedOnly(true);
-      }
-      return;
-    }
+    if (!result) return;
+    // The block is applied even when the report is refused. Say so.
+    if (!result.ok) setBlockedOnly(block);
+    else setDone(true);
     await refresh('room', 'inbox', 'matches', 'sent', 'reports', 'blocked');
-    setDone(true);
   }
 
   if (done) {
     return (
-      <Screen footer={<Button title="Done" onPress={() => (block ? router.dismissTo('/home') : goBack())} />}>
-        <T variant="title">Report received</T>
-        <T>A person will review it. {params.name} is not told that you reported them.</T>
-        <T tone="muted">If you are in danger, call 112.</T>
+      <Screen footer={<MainAction title="Done" onPress={() => (block ? router.dismissTo('/home') : goBack())} />}>
+        <View style={styles.done}>
+          <Icon name="shield" size={44} tint={color.seaglass} />
+          <T variant="title" center>Report received</T>
+          <T center>{`Thank you. A person will read it. ${params.name} is never told who reported them${block ? ', and you will not see each other again' : ''}.`}</T>
+          <T tone="muted" center>If you are in danger now, call 112 or find event staff.</T>
+        </View>
       </Screen>
     );
   }
 
   return (
-    <Screen
-      footer={
-        <>
-          {error ? <T tone="danger" accessibilityRole="alert" center>{error}</T> : null}
-          {blockedOnly ? <T center>{`${params.name} is blocked. The report itself was not sent.`}</T> : null}
-          <Button title="Send report" busy={busy} disabled={!reason} onPress={() => void send()} />
-        </>
-      }
-    >
+    <Screen footer={
+      <MainAction title="Send report" busy={busy} error={blockedOnly ? `${params.name} is blocked, but the report was not sent. ${error ?? ''}` : error}
+        missing={reason ? null : 'Choose what is wrong.'} onPress={() => void send()}>
+        {reason && URGENT.includes(reason) ? (
+          <View style={styles.urgent} accessibilityLiveRegion="polite">
+            <Icon name="shield" tint={color.seaglass} />
+            <T variant="small" tone="bone" style={{ flex: 1 }}>This goes to the front of the queue. In danger now? Call 112 or find event staff first.</T>
+          </View>
+        ) : null}
+      </MainAction>
+    }>
       <Header title={`Report ${params.name}`} />
-      <View style={{ gap: space.sm }}>
-        {REPORT_REASONS.map((r) => <Choice key={r.id} label={r.label} selected={reason === r.id} onPress={() => setReason(r.id)} />)}
+      <T tone="muted">Only the people who review reports see this.</T>
+      <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+        {REPORT_REASONS.map((r) => <Choice key={r.id} label={r.label} selected={reason === r.id} onPress={() => { tick(); setReason(r.id); }} />)}
       </View>
-      <Field label="What happened? (optional)" value={details} onChangeText={setDetails} multiline maxLength={1000} />
-      <Choice label={`Also block ${params.name}`} multiple selected={block} onPress={() => setBlock(!block)} />
+      <Field label="What happened? (optional)" value={details} onChangeText={setDetails} multiline maxLength={1000} style={{ minHeight: 96, textAlignVertical: 'top' }} />
+      <Choice label={`Also block ${params.name}`} detail="You disappear from each other at once." multiple selected={block} onPress={() => setBlock(!block)} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  done: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg },
+  urgent: { flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md, padding: space.md },
+});

@@ -1,15 +1,16 @@
-import { View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { tagInfo } from '@aura/shared';
 import { useMatches, useMediaUrls, useRoom, useSent, useSession } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
-import { Button, Chip, Empty, ErrorState, Loading, Portrait, radius, Screen, space, T } from '../../ui';
+import { Chip, color, Empty, ErrorState, Fade, gutter, Icon, Loading, MainAction, Portrait, radius, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { SafetyMenu } from '../safety/SafetyMenu';
 
 export function Person() {
   const { id } = useLocalSearchParams<{ id: string }>();
   useNoScreenshots();
+  const focused = useIsFocused();
   const session = useSession();
   const room = useRoom(session.data?.event_id);
   const sent = useSent();
@@ -20,7 +21,8 @@ export function Person() {
   if (session.isPending || (session.data && room.isPending)) {
     return (
       <Screen>
-        <Loading label="Loading" />
+        <Header title="" />
+        <Loading label="Opening profile" />
       </Screen>
     );
   }
@@ -35,8 +37,8 @@ export function Person() {
   if (!member) {
     return (
       <Screen>
-        <Header title="Gone" />
-        <Empty title="No longer here" body="This person is no longer in the room." action="Back to the room" onAction={goBack} />
+        <Header title="Profile" />
+        <Empty icon="room" title="No longer here" body="This person is not in the room any more." action="Back to the room" onAction={goBack} />
       </Screen>
     );
   }
@@ -46,25 +48,41 @@ export function Person() {
   const matchId = matches.data?.find((m) => m.other_id === id)?.match_id;
   return (
     <Screen
+      scroll={false}
       footer={
         matchId ? (
-          <Button title="Open chat" onPress={() => router.replace(`/chat/${matchId}`)} />
+          <MainAction title="Open chat" onPress={() => router.replace(`/chat/${matchId}`)} />
         ) : mine ? (
-          <Button title="Sent" disabled onPress={() => undefined} />
+          <View style={styles.sent}>
+            <Icon name="check" tint={color.seaglass} />
+            <T style={{ flex: 1 }}>You said: “{mine.text}”</T>
+          </View>
         ) : (
-          <Button title="Compliment" onPress={() => router.push(`/compliment/${member.user_id}`)} />
+          <MainAction title={`Compliment ${member.first_name}`} onPress={() => router.push(`/compliment/${member.user_id}`)} />
         )
       }
     >
-      <Header title={`${member.first_name}, ${member.age}`}
-        right={<SafetyMenu userId={member.user_id} name={member.first_name} contextType="profile" onBlocked={goBack} />} />
-      <Portrait tags={member.vibe_tags} seed={member.user_id} path={member.photo_path}
-        url={member.photo_path ? urls[member.photo_path] : undefined} name={member.first_name} animated
-        style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg }} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {member.vibe_tags.map((t) => <Chip key={t} label={tagInfo(t)?.label ?? t} dot={tagInfo(t)?.color} />)}
+      <View style={styles.top}>
+        <Header title="" right={<SafetyMenu userId={member.user_id} name={member.first_name} contextType="profile" onBlocked={goBack} />} />
       </View>
-      {mine && !matchId ? <T tone="muted">You said: “{mine.text}”</T> : null}
+      <View style={styles.picture}>
+        <Portrait tags={member.vibe_tags} seed={member.user_id} path={member.photo_path} url={member.photo_path ? urls[member.photo_path] : undefined}
+          name={member.first_name} animated={focused} style={StyleSheet.absoluteFill} />
+        <View style={styles.words}>
+          <Fade />
+          <T variant="title" numberOfLines={3}>{`${member.first_name}, ${member.age}`}</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {member.vibe_tags.map((t) => <Chip key={t} label={tagInfo(t)?.label ?? t} dot={tagInfo(t)?.color} />)}
+          </View>
+        </View>
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  top: { paddingHorizontal: gutter },
+  picture: { flex: 1, marginHorizontal: gutter, marginBottom: space.sm, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end' },
+  words: { padding: space.lg, paddingTop: 72, gap: space.md },
+  sent: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg },
+});

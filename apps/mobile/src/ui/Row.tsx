@@ -33,7 +33,7 @@ type RowProps = {
   danger?: boolean;
   onPress?: () => void;
   disabled?: boolean;
-  /** Anything else on the right, in place of the arrow. */
+  /** Anything else on the right, in place of the arrow. Null: no arrow, for a row that acts at once. */
   right?: ReactNode;
   /** Makes the whole row one switch. */
   on?: boolean;
@@ -47,16 +47,16 @@ export function Row({ icon, label, detail, value, danger, onPress, disabled, rig
     <>
       {icon ? <Icon name={icon} size={20} tint={danger ? color.danger : color.muted} /> : null}
       <View style={{ flex: 1 }}>
-        <T variant="strong" style={{ color: tint }}>{label}</T>
+        <T variant="strong" style={[{ color: tint }, disabled && styles.off]}>{label}</T>
         {detail ? <T variant="small">{detail}</T> : null}
       </View>
       {value ? <T variant="small" style={{ flexShrink: 1, textAlign: 'right' }}>{value}</T> : null}
       {right}
       {isSwitch ? (
-        <View pointerEvents="none">
+        <View pointerEvents="none" style={disabled && styles.off}>
           <Switch value={on} disabled={disabled} trackColor={{ false: color.edge, true: color.marigold }} thumbColor={color.bone} aria-hidden importantForAccessibility="no" />
         </View>
-      ) : onPress && !right ? (
+      ) : onPress && right === undefined ? (
         <Icon name="next" size={18} tint={color.muted} />
       ) : null}
     </>
@@ -65,13 +65,15 @@ export function Row({ icon, label, detail, value, danger, onPress, disabled, rig
   return (
     <Pressable accessibilityRole={isSwitch ? 'switch' : 'button'} accessibilityLabel={accessibilityLabel ?? [label, value, detail].filter(Boolean).join('. ')}
       accessibilityState={isSwitch ? { checked: on, disabled: !!disabled } : { disabled: !!disabled }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.raised }, disabled && { opacity: 0.45 }]}>
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.raised }]}>
       {inside}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  // Only the control is dimmed: the line that says why must stay readable.
+  off: { opacity: 0.45 },
   title: { paddingLeft: space.xs },
   card: { backgroundColor: color.surface, borderRadius: radius.md, overflow: 'hidden' },
   line: { height: 1, backgroundColor: color.line, marginLeft: space.lg },

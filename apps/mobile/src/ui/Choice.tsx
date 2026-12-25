@@ -43,15 +43,15 @@ export function Choice({
   );
 }
 
-export function Chip({ label, selected, onPress, dot }: { label: string; selected?: boolean; onPress?: () => void; dot?: string }) {
+export function Chip({ label, selected, onPress, dot, disabled }: { label: string; selected?: boolean; onPress?: () => void; dot?: string; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityState={onPress ? { selected: !!selected } : undefined}
+      accessibilityState={onPress ? { selected: !!selected, disabled: !!disabled } : undefined}
       accessibilityLabel={label}
-      disabled={!onPress}
+      disabled={!onPress || disabled}
       onPress={onPress}
-      style={[styles.chip, onPress && { minHeight: touch }, selected && styles.on]}
+      style={[styles.chip, onPress && { minHeight: touch }, selected && styles.on, disabled && { opacity: 0.45 }]}
     >
       {selected ? <Icon name="check" size={14} tint={dot ?? color.marigold} /> : dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
       <T variant="small" tone="bone">{label}</T>

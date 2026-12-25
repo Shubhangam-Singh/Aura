@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { sentence } from '../../lib/format';
 import { Linking, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
@@ -85,7 +86,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
       {me.verification_status === 'rejected' ? (
         <View style={styles.note}>
           <Icon name="alert" tint={color.danger} />
-          <T style={{ flex: 1 }}>{`Your last selfie was not approved${me.verification_note ? `: ${me.verification_note}` : '.'} Try again below.`}</T>
+          <T style={{ flex: 1 }}>{`Your last selfie was not approved. ${me.verification_note ? `${sentence(me.verification_note)} ` : ''}Try again below.`}</T>
         </View>
       ) : null}
       {!request ? (

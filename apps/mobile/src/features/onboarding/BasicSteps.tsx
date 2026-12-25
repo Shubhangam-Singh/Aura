@@ -108,7 +108,7 @@ export function NameStep({ me, draft, edit, saved }: StepProps) {
 export function PreferencesStep({ draft, edit, saved }: StepProps) {
   const api = useApi();
   const { busy, error, save } = useSave(saved);
-  const missing = !draft.gender ? 'Choose what you are.' : !draft.showMe.length ? 'Choose who you want to see.' : null;
+  const missing = !draft.gender ? 'Choose the one that fits you.' : !draft.showMe.length ? 'Choose who you want to see.' : null;
   return (
     <StepScreen title="Who you want to see" note="This is private. It only decides who appears, and nobody is ever told."
       action={<MainAction title="Continue" missing={missing} error={error} busy={busy} onPress={() => save(() => api.setPreferences(draft.gender!, draft.showMe))} />}>

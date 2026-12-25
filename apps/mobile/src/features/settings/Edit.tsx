@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { BackHandler, Platform, View } from 'react-native';
 import { router } from 'expo-router';
 import { bioSchema, MAX_BIO } from '@aura/shared';
+import type { Me, Result } from '../../lib/api';
 import { useApi } from '../../lib/context';
-import type { Me } from '../../lib/api';
-import { useMe, useRefresh } from '../../lib/queries';
-import { Button, Field, Loading, Screen, T } from '../../ui';
-import { Header } from '../common/Header';
+import { useMe, useRefresh, useSession } from '../../lib/queries';
+import { Button, color, Confirm, ErrorState, Field, Icon, ListSkeleton, MainAction, radius, Screen, space, T, useToast } from '../../ui';
+import { goBack, Header } from '../common/Header';
 import { useAction } from '../common/useAction';
 import { PhotoEditor } from '../onboarding/PhotoEditor';
 import { GenderPicker, IntentPicker, TagPicker } from '../onboarding/pickers';
@@ -15,67 +16,86 @@ export function Edit() {
   if (!me.data) {
     return (
       <Screen>
-        <Loading label="Loading your profile" />
+        <Header title="Edit profile" />
+        {me.isError ? <ErrorState what="your profile" error={me.error} onRetry={() => void me.refetch()} /> : <ListSkeleton label="Loading your profile" />}
       </Screen>
     );
   }
   return <Form me={me.data} />;
 }
 
+const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
 function Form({ me }: { me: Me }) {
   const api = useApi();
   const refresh = useRefresh();
+  const toast = useToast();
+  const session = useSession();
+  const inRoom = !!session.data;
   const [bio, setBio] = useState(me.bio);
   const [tags, setTags] = useState(me.vibe_tags);
   const [intent, setIntent] = useState(me.intent);
   const [gender, setGender] = useState(me.gender);
   const [showMe, setShowMe] = useState(me.show_me);
-  const [saved, setSaved] = useState(false);
-  const profile = useAction();
-  const prefs = useAction();
+  const [leaving, setLeaving] = useState(false);
+  const { busy, error, setError, run } = useAction();
 
-  async function save() {
-    setSaved(false);
-    const b = bioSchema.safeParse(bio);
-    if (!b.success) return profile.setError(b.error.issues[0]!.message);
-    const result = await profile.run(() => api.updateProfile({ bio: b.data, vibe_tags: tags, intent: intent ?? undefined }));
-    if (!result?.ok) return;
-    await refresh('me');
-    setSaved(true);
-  }
+  const profileChanged = bio.trim() !== me.bio || !same(tags, me.vibe_tags) || intent !== me.intent;
+  const seeChanged = gender !== me.gender || !same(showMe, me.show_me);
+  const changed = profileChanged || seeChanged;
+  const parsed = bioSchema.safeParse(bio);
+  const missing = tags.length !== 3 ? `Pick ${3 - tags.length} more ${tags.length === 2 ? 'vibe' : 'vibes'}.`
+    : !parsed.success ? 'Your bio is too long.' : !showMe.length ? 'Choose who you want to see.' : !changed ? 'Nothing to save yet.' : null;
+
+  const save = () =>
+    void run(async () => {
+      let result: Result = { ok: true };
+      if (profileChanged) result = await api.updateProfile({ bio: parsed.data!, vibe_tags: tags, intent: intent ?? undefined });
+      if (result.ok && seeChanged) result = await api.setPreferences(gender!, showMe);
+      await refresh('me', 'room');
+      if (result.ok) toast('Saved');
+      return result;
+    });
+
+  const back = () => (changed ? setLeaving(true) : goBack());
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !changed) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setLeaving(true); return true; });
+    return () => sub.remove();
+  }, [changed]);
+
+  const touch = <A extends unknown[]>(set: (...a: A) => void) => (...a: A) => { setError(null); set(...a); };
+  const heading = (text: string, note?: string) => (
+    <View style={{ gap: 2, marginTop: space.sm }}>
+      <T variant="heading">{text}</T>
+      {note ? <T variant="small">{note}</T> : null}
+    </View>
+  );
 
   return (
-    <Screen
-      footer={
-        <>
-          {profile.error ? <T tone="danger" accessibilityRole="alert" center>{profile.error}</T> : null}
-          {saved ? <T tone="seaglass" center accessibilityLiveRegion="polite">Saved</T> : null}
-          <Button title="Save profile" busy={profile.busy} disabled={tags.length !== 3} onPress={() => void save()} />
-        </>
-      }
-    >
-      <Header title="Edit profile" />
-      <Field label="First name" value={me.first_name ?? ''} editable={false}
-        hint="A reviewer checked your name with your selfie. Contact support to change it." />
-      <Field label="Bio" value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline hint="Shown only to matches." />
-      <T variant="strong">Three vibes</T>
-      <TagPicker tags={tags} onChange={setTags} />
-      <T variant="strong">Open to</T>
-      <IntentPicker intent={intent} onChange={setIntent} />
-
-      <T variant="heading">Photos</T>
-      <T variant="small">Changing your main photo means a new selfie check before you can join rooms.</T>
+    <Screen footer={<MainAction title="Save changes" busy={busy} error={error} missing={missing} onPress={save} />}>
+      <Header title="Edit profile" onBack={back} />
       <PhotoEditor me={me} onChange={() => void refresh('me')} />
       {me.verification_status === 'none' || me.verification_status === 'rejected' ? (
-        <Button title="Take a new selfie" kind="secondary" onPress={() => router.push('/selfie')} />
+        <View style={{ backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg, gap: space.md }}>
+          <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'center' }}>
+            <Icon name="camera" tint={color.marigold} />
+            <T style={{ flex: 1 }}>Your new main photo needs a new selfie before you can join a room.</T>
+          </View>
+          <Button title="Take a selfie" kind="secondary" onPress={() => router.push('/selfie')} />
+        </View>
       ) : null}
-
-      <T variant="heading">Who you see</T>
-      <T variant="small">Private. Locked while you are in a room, and can change once a day.</T>
-      <GenderPicker gender={gender} showMe={showMe} onGender={setGender} onShowMe={setShowMe} />
-      {prefs.error ? <T tone="danger" accessibilityRole="alert">{prefs.error}</T> : null}
-      <Button title="Save who you see" kind="secondary" busy={prefs.busy} disabled={!gender || !showMe.length}
-        onPress={() => void prefs.run(() => api.setPreferences(gender!, showMe)).then(() => refresh('me', 'room'))} />
+      <Field label="First name" value={me.first_name ?? ''} editable={false} hint="A person checked it with your selfie. Write to support to change it." />
+      <Field label="Bio" value={bio} onChangeText={touch(setBio)} maxLength={MAX_BIO} multiline placeholder="Something easy to ask you about"
+        hint={`Only your matches see this. ${MAX_BIO - bio.length} left.`} style={{ minHeight: 88, textAlignVertical: 'top' }} />
+      {heading('Your three vibes', tags.length < 3 ? `${tags.length} of 3` : undefined)}
+      <TagPicker tags={tags} onChange={touch(setTags)} />
+      {heading('What you are open to', 'Only your matches see this.')}
+      <IntentPicker intent={intent} onChange={touch(setIntent)} />
+      {heading('Who you see', inRoom ? 'Private. Leave the room to change this.' : 'Private. You can change this once a day.')}
+      <GenderPicker gender={gender} showMe={showMe} disabled={inRoom} onGender={touch(setGender)} onShowMe={touch(setShowMe)} />
+      <Confirm visible={leaving} title="Leave without saving?" body="Your changes will be lost." action="Leave without saving"
+        onClose={() => setLeaving(false)} onConfirm={() => { setLeaving(false); goBack(); }} />
     </Screen>
   );
 }
