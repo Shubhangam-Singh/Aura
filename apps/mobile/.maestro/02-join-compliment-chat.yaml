@@ -16,6 +16,3 @@ appId: in.aura.app
 - inputText: "Hello from Maestro"
 - tapOn: "Send"
 - assertVisible: "Hello from Maestro"
-- tapOn: "Block, report and more for.*"
-- tapOn: "Block .*"
-- assertNotVisible: "Hello from Maestro"

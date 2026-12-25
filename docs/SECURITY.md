@@ -14,6 +14,9 @@ allow, so every rule is in the database or an edge function.
   read or write. Links are signed for 5 minutes after `authorize_media`.
 - Admin functions need the allowlist **and** MFA (`aal2`), checked on every call. Actions are logged, append-only.
 - Realtime: private channels, receive only, empty payloads.
+- A report is never announced. An account under review can sign in, join and type as usual, but sees nobody,
+  is seen by nobody, and its messages are held on the server.
+- Suspended and banned accounts lose every read. Their victims keep them in the Safety centre to report.
 
 ## Threats (spec 8.1)
 | Threat | Defence | Proven by |
@@ -39,11 +42,13 @@ Test numbers are files in `supabase/tests`; "journey", "concurrency" and "auth" 
 - [ ] A lock-screen notification shows only "You have something new".
 
 ## Known limits
-- A new email address gets around an underage or ban flag. Approval and the door check are the backstop.
+- A new email address (not a `+tag` of the old one) gets around an underage or ban flag. Approval and the door check are the backstop.
 - A live rotating code relayed in real time (a video call) still works. Approval, domain and door checks limit it.
 - A signed photo link already issued stays valid up to 5 minutes after a block, and a viewed photo can stay in
   the device cache.
 - Screenshots on iOS and photos of a screen cannot be prevented.
 - A harasser who deletes their account removes their chat messages; only already-filed evidence remains.
+- A person under review could guess it, because the room stays empty. They are not told, or by whom.
+- A bio can change after review. It is filtered and shown only to matches.
 - Someone can notice that a person has disappeared from a room. It looks the same as leaving.
 - Database and server logs at the hosting provider include IP addresses; check retention there.

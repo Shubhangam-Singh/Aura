@@ -35,3 +35,20 @@ Add only. Newest at the bottom.
 15. **Account flags survive deletion** as a SHA-256 of the email (underage, under review, suspended, banned).
     A new email address gets around this; verification and the door ID check are the backstop.
 16. **Edge functions use no packages**, only `fetch`.
+
+17. **Under review is silent** (changes spec 6's "hide" into hide-from-others): the person signs in, joins and
+    types as usual, sees nobody, and their messages are held. Showing "paused" revealed who reported them
+    (rule 7). Suspended and banned people are told, as spec 8.4 says.
+18. **First names lock** once the selfie is sent, allow letters of any script (max three words) and are checked
+    by the reviewer, so a name cannot carry free text (rules 4 and 5).
+19. **Approval covers only the photos the reviewer was shown.**
+20. **"Met"** means: visible to you now, shared a room while they were Open, a compliment either way, or a recent
+    match. Only then can you report someone; a block always works.
+21. **Grid thumbnails are made on the server** with jpeg-js 0.4.4 copied into `supabase/functions/_shared/vendor`
+    (BSD-3), so a thumbnail cannot differ from the reviewed photo and functions need no downloads.
+22. **Account email cannot be changed**, and `+tag` addresses share their flags.
+23. **Queries run even when the phone reports offline**, so every screen can say so. Loaded content stays in
+    memory; nothing about other people is written to the phone, so a relaunch without network shows the offline
+    state rather than old data (spec 10, partly met).
+24. **Gender totals** follow spec 14 literally: shown only when every group present has at least 10.
+25. **The review loop was run twice on the whole app**, not once per phase, to limit cost (AUTOPILOT 4).

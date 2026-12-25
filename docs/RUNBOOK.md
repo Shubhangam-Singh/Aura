@@ -15,7 +15,8 @@
 5. SQL editor, set the pilot domain (without this, only each event's own domain is enforced):
    `insert into private.app_settings values ('pilot_email_domain', 'your.college.domain');`
 6. Function secrets: `APP_ENV=production`, and `PUSH_PROVIDER=expo` only if you want notifications. That sends
-   push tokens and the text "You have something new" to Expo.
+   push tokens and the text "You have something new" to Expo. Notifications also need `EAS_PROJECT_ID` in the
+   app build (README).
 7. Schedule the maintenance function every minute (files are only removed from storage by it). In the SQL
    editor, with `pg_net` enabled and the key kept in Vault:
    `select vault.create_secret('<secret key>', 'service_key');`
@@ -46,12 +47,14 @@
 | Campus security / student welfare contact | ________ | ________ |
 
 - Door staff check ID and do not record or photograph it.
-- Moderator keeps `/admin` open. Urgent reports: act within minutes, all reports within 1 hour.
+- Moderator keeps `/admin` open (it refreshes every 20 s; there is no sound). Urgent reports: act within
+  minutes, all reports within 1 hour.
 - Nobody shares screenshots of the admin panel.
 
 ## If something goes wrong
 | Situation | Do |
 |---|---|
+| Someone appeals or was hidden by mistake | `/admin` > People: find them, then Restore with a reason. |
 | Someone is in danger | Call 112 and campus security first. Then suspend in `/admin`. |
 | "Seems under 18" | The account is already hidden. Find them with event staff, check ID, ban if under 18. |
 | Intimate images or child abuse material | Do not copy or forward. Ban, preserve the report, contact cybercrime.gov.in or 1930. |

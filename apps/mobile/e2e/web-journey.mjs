@@ -119,7 +119,7 @@ try {
 
   const mod = await signUpAdmin();
   for (const item of await rpc(mod, 'admin_verification_queue')) {
-    if ([a.id, v.id].includes(item.user_id)) await rpc(mod, 'admin_review_verification', { p_id: item.id, p_approve: true });
+    if ([a.id, v.id].includes(item.user_id)) await rpc(mod, 'admin_review_verification', { p_id: item.id, p_approve: true, p_photo_ids: item.photo_ids });
   }
   const event = await newEvent();
 
@@ -200,6 +200,7 @@ try {
   await vik.goto(APP);
   await visible(vik.getByText('Inbox', { exact: true })).click();
   await button(vik, /^Chat with Asha/).click();
+  await visible(vik.getByLabel('Message', { exact: true })).waitFor();
   await tap(vik, 'Block, report and more for Asha');
   await tap(vik, 'Report Asha');
   await choose(vik, 'radio', 'Harassment');

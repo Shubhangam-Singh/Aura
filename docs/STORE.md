@@ -20,4 +20,5 @@
 
 ## Notes for reviewers
 - Demo sign-in: type the `@review.invalid` address and a password field appears.
-- The demo event contains only invented profiles; demo accounts cannot reach real people.
+- The demo event contains only invented profiles, with one compliment waiting; demo accounts cannot reach real
+  people.

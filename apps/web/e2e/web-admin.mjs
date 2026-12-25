@@ -89,8 +89,11 @@ try {
   await admin.keyboard.press('r');
   await admin.getByText('Write a reason first.').waitFor();
   await admin.locator('h1').click();
+  const ready = () => admin.locator('button:not([disabled])', { hasText: 'Approve (A)' }).waitFor();
+  await ready();
   await admin.keyboard.press('a');
   await admin.getByText(/1 of 1 waiting/).waitFor();
+  await ready();
   await admin.keyboard.press('a');
   await admin.getByText('Nothing waiting.').waitFor();
 
@@ -137,7 +140,7 @@ try {
   assert.equal(preview2.ok, true);
   assert.equal((await rpc(asha, 'report_user', { p_reported_id: vik.id, p_reason: 'threats', p_details: 'Said something scary', p_block: false })).ok, true);
   await admin.getByRole('tab', { name: /Reports/ }).click();
-  await admin.getByText('URGENT').waitFor();
+  await admin.getByRole('cell', { name: 'URGENT' }).waitFor();
   await shot(admin, 'report-queue');
   await admin.getByRole('button', { name: 'Review' }).click();
   await admin.getByText('“Said something scary”').waitFor();
@@ -148,6 +151,11 @@ try {
   await admin.getByLabel('What you decided').fill('Suspended');
   await admin.getByRole('button', { name: 'Mark reviewed' }).click();
   await admin.getByText('No open reports.').waitFor();
+
+  // The suspended account can be found again.
+  await admin.getByRole('tab', { name: 'People' }).click();
+  await admin.getByText(/Vik · suspended/).waitFor();
+  await shot(admin, 'people');
 
   // Deleting an account from the web.
   const bye = await tab();
