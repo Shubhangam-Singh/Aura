@@ -33,13 +33,16 @@ async function mailCode(email) {
 }
 
 let failed = 0;
-/** What a person would want to know first: the words on screen, the app's own log, and what the code server said. */
-function explain() {
+function sayScreen() {
   try {
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
     const words = [...adb('shell', 'cat', '/sdcard/ui.xml').matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
     say(`on screen: ${[...new Set(words)].join(' | ').slice(0, 900) || 'no words'}`);
   } catch (e) { say(`could not read the screen: ${String(e.message).split('\n')[0]}`); }
+}
+/** What a person would want to know first: the words on screen, the app's own log, and what the code server said. */
+function explain() {
+  sayScreen();
   try {
     const lines = adb('logcat', '-d', '-t', '4000').split('\n').filter((l) => /ReactNative|AndroidRuntime|ExpoModules|unknown:|SoLoader|ANR in|E \/?.*aura/.test(l));
     say(`app log:\n${lines.slice(-18).map((l) => l.slice(0, 260)).join('\n')}`);
@@ -117,11 +120,14 @@ try {
     if (!flow('02-onboarding', { CODE: await mailCode(email) })) return;
     // The system photo picker: the newest picture, then "Done" or "Crop".
     await sleep(3000);
+    sayScreen();
     if (!tapText(/photo taken|^Photo|aura-photo/i)) adb('shell', 'input', 'tap', '180', '1100');
     await sleep(2500);
     tapText(/^(Done|Add|Select).*\||\|(Done|Add|Select)/i);
     await sleep(2500);
     tapText(/crop|done|✓/i);
+    await sleep(1500);
+    sayScreen();
     if (!flow('03-after-photo')) return;
 
     const [{ id }] = await sql('select id from auth.users where email=$1', [email]);

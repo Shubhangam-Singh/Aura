@@ -129,4 +129,6 @@ Workflow: `.github/workflows/android.yml`, started by hand only, included runner
 | Demo APK | built in 33 minutes (run 51859580259), 61 MB, 28 MB as a zip. The check found the right name and bundle ID and no server address or key. No location, microphone or overlay permission. Not yet installed on a phone |
 | Attaching it to a release | **not done**: `HTTP 403: Resource not accessible by integration`. It is downloaded from the run's page |
 | App for the emulator | built in 16 minutes, same run |
+| Emulator run 1 and 2 | stopped by the setup: disk full (`No space left on device`), then the first load of the code took too long |
+| Emulator run 3 | the app runs and Welcome is complete; the development warning bar about reduced motion covered "Get started" |
 | Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach |

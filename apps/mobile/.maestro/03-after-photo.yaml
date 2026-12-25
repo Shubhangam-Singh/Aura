@@ -23,7 +23,7 @@ appId: ${APP_ID}
 - extendedWaitUntil: { visible: "Selfie.check", timeout: 20000 }
 - tapOn: { text: "Allow the camera", optional: true }
 - tapOn: { text: "While using the app", optional: true }
-- extendedWaitUntil: { visible: "Take selfie", enabled: true, timeout: 40000 }
+- extendedWaitUntil: { visible: { text: "Take selfie", enabled: true }, timeout: 40000 }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: 07-selfie-camera
 - tapOn: "Take selfie"

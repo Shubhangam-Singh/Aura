@@ -115,6 +115,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disk-size: 4G
+          disable-animations: false # off means "reduced motion", whose development warning covers the main button
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
           script: node apps/mobile/e2e/android.mjs apk/app-debug.apk
       - if: always()
