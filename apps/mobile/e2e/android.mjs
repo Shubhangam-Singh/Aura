@@ -1,5 +1,7 @@
 // Runs the Maestro flows on a connected emulator or phone against local Supabase, and plays everyone else.
-// Run: node apps/mobile/e2e/android.mjs <debug.apk>     Results: apps/mobile/test-results/android
+// Run: node apps/mobile/e2e/android.mjs --prepare        once, before the emulator starts: compiling and booting together is too
+//                                                         much for a small machine. Leaves the code server running.
+//      node apps/mobile/e2e/android.mjs <debug.apk>     Results: apps/mobile/test-results/android
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, openSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -80,11 +82,32 @@ function tapText(pattern) {
 }
 
 // The app loads its code from this computer, as in development.
-const out = openSync(METRO_LOG, 'w');
-const metro = spawn('pnpm', ['exec', 'expo', 'start', '--port', '8081'], {
-  cwd: app, stdio: ['ignore', out, out], detached: true,
-  env: { ...process.env, CI: '1', EXPO_OFFLINE: '1', DO_NOT_TRACK: '1', EXPO_PUBLIC_SUPABASE_URL: API, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON, EXPO_PUBLIC_DEMO_MODE: '' },
-});
+const running = await fetch('http://localhost:8081/status').then((r) => r.ok).catch(() => false);
+let metro = null;
+if (!running) {
+  const out = openSync(METRO_LOG, 'w');
+  metro = spawn('pnpm', ['exec', 'expo', 'start', '--port', '8081'], {
+    cwd: app, stdio: ['ignore', out, out], detached: true,
+    env: { ...process.env, CI: '1', EXPO_OFFLINE: '1', DO_NOT_TRACK: '1', EXPO_PUBLIC_SUPABASE_URL: API, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON, EXPO_PUBLIC_DEMO_MODE: '' },
+  });
+  metro.unref();
+}
+/** Compiles the app once, with the address the app itself uses, so that no test waits for it. */
+async function compile() {
+  await until('the development server', async () => (await fetch('http://localhost:8081/status')).ok, 90_000);
+  const manifest = await (await fetch('http://localhost:8081/', { headers: { 'expo-platform': 'android', accept: 'application/json' } })).json().catch(() => null);
+  const code = manifest?.launchAsset?.url?.replace(/^https?:\/\/[^/]+/, 'http://localhost:8081') ?? 'http://localhost:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=true&minify=false';
+  const begun = Date.now();
+  const res = await fetch(code);
+  const size = (await res.arrayBuffer()).byteLength;
+  say(`the app code: ${res.status}, ${(size / 1e6).toFixed(1)} MB, ${Math.round((Date.now() - begun) / 1000)} s`);
+  if (!res.ok) throw new Error('the app code does not compile');
+}
+if (process.argv[2] === '--prepare') {
+  await compile();
+  await db.end();
+  process.exit(0);
+}
 let filming = true;
 const film = (async () => {
   // Android records three minutes at a time.
@@ -104,15 +127,10 @@ try {
   adb('reverse', `tcp:${port}`, `tcp:${port}`);
   adb('push', `${app}e2e/photo.jpg`, '/sdcard/Pictures/aura-photo.jpg');
   adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Pictures/aura-photo.jpg');
-  await until('the development server', async () => (await fetch('http://localhost:8081/status')).ok, 90_000);
-  say('building the app code');
-  // Once before the clock runs, with the address the app itself uses.
-  const manifest = await (await fetch('http://localhost:8081/', { headers: { 'expo-platform': 'android', accept: 'application/json' } })).json().catch(() => null);
-  const code = manifest?.launchAsset?.url?.replace(/^https?:\/\/[^/]+/, 'http://localhost:8081') ?? 'http://localhost:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=true&minify=false';
-  const begun = Date.now();
-  const res = await fetch(code);
-  const size = (await res.arrayBuffer()).byteLength;
-  say(`the app code: ${res.status}, ${(size / 1e6).toFixed(1)} MB, ${Math.round((Date.now() - begun) / 1000)} s`);
+  await compile();
+  // Android's own parts may be slow on a small machine. Their dialogs must not cover the app; the app's own are counted below.
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
+  await until('a calm phone', async () => Number(adb('shell', 'cat', '/proc/loadavg').split(' ')[0]) < 3, 120_000).catch(() => say('the phone is still busy'));
 
   const email = uniqueEmail('maya');
   const steps = async () => {
@@ -155,7 +173,7 @@ try {
     }
   };
   await steps();
-  const bad = adb('logcat', '-d', '-t', '20000').split('\n').filter((l) => /FATAL EXCEPTION|ReactNativeJS: .*(Error|Exception)/.test(l));
+  const bad = adb('logcat', '-d', '-t', '20000').split('\n').filter((l) => /FATAL EXCEPTION|ReactNativeJS: .*(Error|Exception)/.test(l) || l.includes(`ANR in ${APP_ID}`));
   if (bad.length) {
     failed++;
     say(`FAIL crashes or errors in the phone's log:\n${[...new Set(bad.map((l) => l.replace(/^.*?: /, '').slice(0, 200)))].slice(0, 12).join('\n')}`);
@@ -173,7 +191,7 @@ try {
   for (const f of readdirSync(OUT)) if (/^\d\d-.*\.png$/.test(f)) { mkdirSync(`${OUT}/screens`, { recursive: true }); renameSync(`${OUT}/${f}`, `${OUT}/screens/${f}`); }
   writeFileSync(`${OUT}/summary.txt`, `${log.join('\n')}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`\n${log.join('\n')}\n\`\`\`\n`, { flag: 'a' });
-  try { process.kill(-metro.pid); } catch { /* gone */ }
+  try { if (metro) process.kill(-metro.pid); } catch { /* gone */ }
   await db.end();
 }
 say(failed ? `${failed} failed` : 'all flows passed');

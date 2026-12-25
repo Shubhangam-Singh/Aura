@@ -107,6 +107,8 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Compile the app code
+        run: node apps/mobile/e2e/android.mjs --prepare
       - name: Emulator and flows
         uses: reactivecircus/android-emulator-runner@v2
         with:
