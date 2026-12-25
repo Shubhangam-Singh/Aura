@@ -27,3 +27,6 @@ Design: 17 findings. Fixed here: 1, 2, 7, 8, 9, 12, 13, 14, 15. The shared parts
 
 Round 2 (bug and safety): 7 important, 11 minor, no critical. All 18 fixed; the reporting rule was replaced by a simpler one
 (`docs/DECISIONS.md`). Tests: db/110 (50 checks), app sign-in.
+
+Round 3 (bug and safety): no critical, nothing that blocks a merge, one borderline and five minor. All fixed except one that
+needs a report left unread for 180 days (its evidence is then gone, and a hidden account must be restored from the People tab).

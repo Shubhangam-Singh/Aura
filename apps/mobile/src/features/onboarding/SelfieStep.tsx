@@ -7,7 +7,7 @@ import type { Me } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { sentence } from '../../lib/format';
 import { prepareImage } from '../../lib/files';
-import { Aura, color, ErrorState, Icon, Loading, MainAction, radius, Sheet, space, T } from '../../ui';
+import { Aura, color, Empty, Icon, Loading, MainAction, radius, Sheet, space, T } from '../../ui';
 import { TextLink } from '../common/TextLink';
 import { useAction } from '../common/useAction';
 import { StepScreen } from './StepScreen';
@@ -102,7 +102,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
         </View>
       ) : null}
       {!request ? (
-        error ? <ErrorState what="the selfie check" error={null} onRetry={() => setAttempt((a) => a + 1)} /> : <Loading label="Getting your pose" />
+        error ? <Empty title="The selfie check did not open" body={error} action="Try again" onAction={() => setAttempt((a) => a + 1)} /> : <Loading label="Getting your pose" />
       ) : (
         <>
           <T variant="strong" accessibilityLiveRegion="polite">{shot ? 'Is your face clear, and the pose in the picture?' : `${POSES[request.pose_code] ?? 'Look at the camera'}.`}</T>

@@ -78,14 +78,16 @@ begin
     select r.*, coalesce(e.reporter_hash, r.reporter_id::text) as who
       from public.reports r left join private.report_evidence e on e.report_id = r.id
      where r.reported_id = p_target
+        -- What was decided about their earlier account still protects them.
+        or e.reported_hash = (select private.email_hash(u.email) from auth.users u where u.id = p_target)
   ), pasts as (
     select r.id, bool_or(x.used_alone) as used_alone, bool_or(x.used_voice) as used_voice, bool_or(x.unfounded) as unfounded
       from every r join every x on x.who = r.who or x.reporter_id = r.reporter_id group by r.id
   ), valid as (
-    select r.id, r.who,
+    select r.id, r.who, r.reporter_id,
            r.priority = 'urgent' and not past.used_alone as alone, not past.used_voice as voice
       from every r join pasts past using (id)
-     where r.status = 'received' and r.counts and not r.spent and not r.hid
+     where r.reported_id = p_target and r.status = 'received' and r.counts and not r.spent and not r.hid
        and not past.unfounded
        -- Someone hidden or removed since then cannot hide others, with or without their old account.
        and not exists (select 1 from public.profiles p where p.id = r.reporter_id
@@ -94,7 +96,7 @@ begin
             or not exists (select 1 from private.email_flags f where f.email_hash = r.who and f.flag <> 'underage'))
   )
   select coalesce(array_agg(id) filter (where alone),
-                  case when count(distinct who) filter (where voice) >= 3 then array_agg(id) filter (where voice) end)
+                  case when least(count(distinct who) filter (where voice), count(distinct reporter_id) filter (where voice)) >= 3 then array_agg(id) filter (where voice) end)
     into v_ids from valid;
   if v_ids is null then return; end if;
 
@@ -261,18 +263,37 @@ begin
   return private.ok();
 end $$;
 
+-- Someone is visible again: what they reported while hidden was only queued, or an abuser could silence them by
+-- reporting first. Now it counts.
+create function private.hear_again(p_user uuid) returns void
+language plpgsql set search_path = '' as $$
+declare v_other uuid;
+begin
+  if (select status from public.profiles where id = p_user) is distinct from 'active' then return; end if;
+  update public.reports set counts = true, waiting = false where reporter_id = p_user and waiting;
+  for v_other in select distinct reported_id from public.reports
+                  where reporter_id = p_user and status = 'received' and not spent order by 1 loop
+    perform private.hide_if_reported(v_other);
+  end loop;
+end $$;
+
 -- An address stays under review only while some report about it is still open. When the last one about a deleted
 -- account is closed, nobody signing up with it again may stay hidden with nothing left for anyone to look at.
 create function private.release_address(p_hash text) returns void
 language plpgsql set search_path = '' as $$
+declare v_free uuid;
 begin
   if p_hash is null or exists (select 1 from public.reports r join private.report_evidence e on e.report_id = r.id
                                 where e.reported_hash = p_hash and r.status = 'received') then
     return;
   end if;
   delete from private.email_flags where email_hash = p_hash and flag = 'under_review';
-  update public.profiles p set status = 'active' from auth.users u
-   where u.id = p.id and p.status = 'under_review' and private.email_hash(u.email) = p_hash;
+  for v_free in
+    update public.profiles p set status = 'active' from auth.users u
+     where u.id = p.id and p.status = 'under_review' and private.email_hash(u.email) = p_hash returning p.id
+  loop
+    perform private.hear_again(v_free);
+  end loop;
 end $$;
 
 create or replace function public.admin_user_action(p_user_id uuid, p_action text, p_reason text) returns jsonb
@@ -288,6 +309,8 @@ begin
   if p_action is null or p_action not in ('suspend', 'ban', 'restore') then return private.err('invalid'); end if;
   if coalesce(btrim(p_reason), '') = '' then return private.err('reason_required'); end if;
   perform private.user_lock('moderation');
+  -- A report this person is sending right now is either seen here, or sees what was decided.
+  perform private.user_lock('report:' || p_user_id::text);
   perform private.user_lock('reported:' || p_user_id::text);
 
   select status into v_was from public.profiles where id = p_user_id;
@@ -312,8 +335,12 @@ begin
 
   if p_action = 'restore' then
     update public.profiles p set status = case
-        when exists (select 1 from public.profile_private x where x.user_id = p.id and x.terms_accepted_at is not null)
-          then 'active' else 'onboarding' end
+        when not exists (select 1 from public.profile_private x where x.user_id = p.id and x.terms_accepted_at is not null)
+          then 'onboarding'
+        -- Somebody reported the account they have now, and nobody has looked at that yet.
+        when v_was is null and exists (select 1 from public.reports r
+                                        where r.reported_id = p.id and r.status = 'received' and not r.spent) then 'under_review'
+        else 'active' end
      where p.id = any (v_accounts) returning status into v_status;
     -- What was held while they were hidden is delivered. Lifting a suspension or ban delivers nothing.
     if coalesce(v_was, 'under_review') = 'under_review' then
@@ -326,19 +353,18 @@ begin
     update public.profiles set status = v_status where id = any (v_accounts);
     update public.room_sessions set left_at = least(now(), expires_at) where user_id = any (v_accounts) and left_at is null;
     insert into private.email_flags as f (email_hash, flag, about) values (v_hash, v_status, p_user_id)
-    on conflict (email_hash) do update set flag = excluded.flag, about = excluded.about
+    on conflict (email_hash) do update set flag = excluded.flag,
+         -- A decision already made about the account the address has now is not taken over by this older one.
+         about = case when v_was is not null or f.flag = 'under_review' then excluded.about else f.about end
       where v_was is not null or f.flag <> 'banned';
   end if;
   update public.reports
      set spent = true, used_alone = used_alone or priority = 'urgent', used_voice = used_voice or hid
    where reported_id = p_user_id;
 
-  if p_action = 'restore' and v_was is not null then
-    -- What they reported while hidden was only queued, or an abuser could silence them by reporting first.
-    update public.reports set counts = true, waiting = false where reporter_id = p_user_id and waiting;
-    for v_other in select distinct reported_id from public.reports
-                    where reporter_id = p_user_id and status = 'received' and not spent order by 1 loop
-      perform private.hide_if_reported(v_other);
+  if p_action = 'restore' then
+    for v_other in select unnest(v_accounts) loop
+      perform private.hear_again(v_other);
     end loop;
   end if;
 
@@ -506,5 +532,5 @@ $$;
 -- Functions made here follow the same rule as the rest: nothing is callable unless it is on the list.
 revoke execute on all functions in schema private from public, anon;
 revoke execute on function private.hide_if_reported(uuid), private.open_match_between(uuid, uuid), private.remember_open(),
-  private.release_address(text), private.forget_old(), private.remember_removal()
+  private.release_address(text), private.hear_again(uuid), private.forget_old(), private.remember_removal()
   from authenticated, service_role;

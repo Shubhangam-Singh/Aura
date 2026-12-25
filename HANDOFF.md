@@ -4,7 +4,7 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/foundation   Phase: FINAL_POLISH section 3   Pull request: https://github.com/Shubhangam-Singh/Aura/pull/2 (section 2, waiting for its review)
 
 ## Next step
-Section 2 (`fix/confirmed-bugs`, pull request 2): review rounds 1 and 2 are fixed; merge it when round 3 is clean and CI is green.
+Section 2 (`fix/confirmed-bugs`, pull request 2): reviewed three times and fixed; merge it when CI is green.
 This branch holds sections 3 to 5: finish the web app, then look at every state with `apps/mobile/e2e/capture.mjs`, review, merge.
 
 ## Status
@@ -16,9 +16,9 @@ This branch holds sections 3 to 5: finish the web app, then look at every state 
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 24, web 3, mobile 45) | pass | 2026-12-25, fresh clone |
-| Database tests (pgTAP, local Supabase) | 298 pass | 2026-12-25, fresh clone |
-| API tests (journey, races, sign-in, cleanup) | 10 pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 4, mobile 66) | pass | 2026-12-25, fresh clone |
+| Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
+| API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | Browser walkthroughs (app, admin) | pass | 2026-12-25, fresh clone |
 | Android JavaScript bundle | compiles in CI | 2026-12-25 |
 | Load test, 300 joins in 5 minutes, local | p95 join 34 ms, no errors | 2026-12-25 |
