@@ -4,7 +4,6 @@ export const VIBE_TAGS = [
   { id: 'dance', label: 'Dance', color: '#FFB22E' },
   { id: 'foodie', label: 'Foodie', color: '#F2784B' },
   { id: 'chai', label: 'Chai', color: '#C9833F' },
-  { id: 'outdoors', label: 'Outdoors', color: '#5E9E6E' },
   { id: 'gamer', label: 'Gaming', color: '#4FA8E8' },
   { id: 'bookish', label: 'Books', color: '#8FBF6A' },
   { id: 'sporty', label: 'Sports', color: '#6FD6C0' },
@@ -12,6 +11,7 @@ export const VIBE_TAGS = [
   { id: 'techie', label: 'Tech', color: '#35B7B1' },
   { id: 'film', label: 'Films', color: '#D9A441' },
   { id: 'comedy', label: 'Comedy', color: '#F4D35E' },
+  { id: 'outdoors', label: 'Outdoors', color: '#5E9E6E' },
 ] as const;
 
 export type VibeTag = (typeof VIBE_TAGS)[number]['id'];

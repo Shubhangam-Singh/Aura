@@ -25,7 +25,9 @@ export function Dashboard() {
   useEvery(20_000, counts.reload);
   const list = useRef<HTMLDivElement>(null);
   // On a phone the row of tabs scrolls: keep the chosen one in view.
-  useEffect(() => list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }), [tab]);
+  useEffect(() => {
+    void list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [tab]);
   const c = counts.data;
   const tabs: Tab[] = [
     { id: 'reports', label: 'Reports', n: c?.reports, oldest: c?.oldest_report },
