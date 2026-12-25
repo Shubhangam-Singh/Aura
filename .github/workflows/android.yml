@@ -130,22 +130,3 @@ jobs:
         with: { name: emulator-run, path: apps/mobile/test-results/android, retention-days: 14 }
       - if: always()
         run: pnpm db:stop
-
-  results:
-    name: Pictures and video of the emulator run
-    needs: emulator
-    if: ${{ always() && needs.emulator.result != 'skipped' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: { contents: write, actions: read } # to attach them to a pre-release of this private repository
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: emulator-run, path: emulator-run }
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          tar -czf emulator-run.tgz emulator-run
-          gh release delete emulator-run --cleanup-tag --yes 2>/dev/null || true
-          gh release create emulator-run emulator-run.tgz --prerelease --target "$GITHUB_SHA" --title "Last emulator run" \
-            --notes "Screenshots, video and logs of the last run of the Android workflow. Invented people only."

@@ -7,6 +7,10 @@ Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 
 Get the Android workflow green (`.github/workflows/android.yml`, started by hand with `gh api`), look at its screenshots, fix what
 they show, check the demo APK, then the last review, the stop list in `FINAL_POLISH.md` section 9, and the final report.
 
+Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
+session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
+download `emulator-run` from the run's page, or allow the host. A job that copied them to a release was removed for this reason.
+
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
 - Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
