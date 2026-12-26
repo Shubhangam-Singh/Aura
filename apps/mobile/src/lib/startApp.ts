@@ -12,6 +12,7 @@ const HINTS = {
   event: 'This is the demo. The code is PARTY NGHT7.',
   photos: 'This is the demo. Any picture works. It stays on this phone, and nobody checks it.',
   selfie: 'This is the demo. The picture stays on this phone, and nobody checks it.',
+  report: 'This is the demo. Nobody reads this. In the real app a person does.',
 };
 
 /** The real server, unless the configuration says demo. A bad configuration stops here: no screen can be reached. */

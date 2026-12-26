@@ -44,9 +44,9 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
           <Aura tags={me.vibe_tags} seed={me.id} style={{ width: 160, height: 160, borderRadius: 80 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             <Icon name="check" tint={color.seaglass} />
-            <T variant="heading">Sent</T>
+            <T variant="heading">{api.demoHints ? 'Done' : 'Sent'}</T>
           </View>
-          <T tone="muted" center>A person checks it before you can join a room.</T>
+          <T tone="muted" center>{api.demoHints?.selfie ?? 'A person checks it before you can join a room.'}</T>
         </View>
       </StepScreen>
     );
@@ -85,7 +85,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
       <MainAction title="Allow the camera" onPress={() => void requestPermission()} />
     )
   ) : shot ? (
-    <MainAction title="Send for checking" busy={busy || taking} error={error} onPress={send} />
+    <MainAction title={api.demoHints ? 'Use this picture' : 'Send for checking'} busy={busy || taking} error={error} onPress={send} />
   ) : (
     <MainAction title="Take selfie" busy={taking} error={error} missing={ready ? null : 'Starting the camera…'} onPress={() => void take()} />
   );

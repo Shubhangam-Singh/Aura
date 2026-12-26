@@ -17,7 +17,12 @@ const LINES: [string, string][] = [
 ];
 
 const LONG_NAMES = ['Venkatanarasimharajuvaripeta', 'Anne-Marie Christabel Jo', 'Sri Lakshmi Priyadarshini', 'मेघनाप्रियदर्शिनी'];
-const REPLIES = ['Hey! Glad you said hi.', 'I am near the food stalls. You?', 'This next set is supposed to be good.', 'Ha, same here.'];
+/** What the made-up people write. Enough lines that a chat does not repeat itself. */
+const REPLIES = [
+  'Hey! Glad you said hi.', 'I am near the food stalls. You?', 'This next set is supposed to be good.', 'Ha, same here.',
+  'Did you catch the opening act?', 'The queue for chai is endless.', 'What do you study?', 'I came for the last band, mostly.',
+  'That bass was loud!', 'My friends are all at the front.', 'I will be here till the end.',
+];
 
 /** About two thirds show a drawn portrait; the rest are there as Aura only. */
 const face = (i: number) => (i % 3 === 2 ? null : `demo/${i}`);
@@ -162,7 +167,7 @@ export function demoApi(options: DemoOptions = {}): Api {
     for (let k = 0; k < count; k++) {
       // Spread over yesterday and today, so day headings and groups can be seen.
       const at = new Date(Date.now() - (count - k) * (k < count / 2 ? 9 : 2) * 60_000 - (k < count / 2 ? 86400e3 : 0));
-      say(id, k % 5 < 2 ? 'me' : who.user_id, k % 7 === 3 ? 'I was at the front for the whole of the second set, right by the speakers. My ears are still ringing!' : REPLIES[k % REPLIES.length]!, at);
+      say(id, k % 5 < 2 ? 'me' : who.user_id, k === count - 5 ? 'I was at the front for the whole of the second set, right by the speakers. My ears are still ringing!' : REPLIES[(k + i * 3) % REPLIES.length]!, at);
     }
     const m = matches.find((x) => x.match_id === id)!;
     const last = messages.get(id)!.at(-1);
@@ -347,7 +352,7 @@ export function demoApi(options: DemoOptions = {}): Api {
       m.last_body = body.trim();
       m.last_from_me = true;
       later(2500, () => {
-        const reply = REPLIES[list.length % REPLIES.length]!;
+        const reply = REPLIES[(list.length - 1) % REPLIES.length]!;
         say(matchId, m.other_id, reply);
         Object.assign(m, { last_body: reply, last_from_me: false, last_at: new Date().toISOString(), unread: true });
       });

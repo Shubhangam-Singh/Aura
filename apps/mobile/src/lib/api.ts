@@ -117,7 +117,7 @@ export class OfflineError extends Error {
 /** Everything the app can ask the server for. The server enforces every rule. */
 export interface Api {
   /** Only in the separate demo app: what to type, because there is no email and no host screen. */
-  demoHints?: { email: string; code: string; event: string; photos: string; selfie: string };
+  demoHints?: { email: string; code: string; event: string; photos: string; selfie: string; report: string };
   userId(): Promise<string | null>;
   onAuthChange(listener: (userId: string | null) => void): () => void;
   sendCode(email: string): Promise<Result>;

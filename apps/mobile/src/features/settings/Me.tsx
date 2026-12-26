@@ -97,7 +97,7 @@ export function Me() {
       </Section>
 
       <Sheet visible={defaultsOpen} title="When I join a room" onClose={() => { setDefaultsOpen(false); if (defaults !== opened.current) toast('Saved'); }}>
-        <T variant="small">Picked for you on the join screen. You can always change it there.</T>
+        <T variant="small">Already chosen when you join, and you can change it there. Choose nothing, and we ask each time.</T>
         <T variant="strong">Who can see you</T>
         <Choice icon="open" label="Open" selected={defaults?.visibility === 'open'} onPress={() => setDefault({ visibility: 'open' })} />
         <Choice icon="quiet" label="Quiet" selected={defaults?.visibility === 'quiet'} onPress={() => setDefault({ visibility: 'quiet' })} />

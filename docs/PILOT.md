@@ -29,8 +29,10 @@ Start with the demo app (`README.md`, "Try it on an Android phone"): it needs no
 - [ ] Replace a photo on an iPhone: the picker opens after the sheet closes.
 
 ## Five questions for friends who try the prototype
-Send them the file `aura-demo.apk` yourself, because they cannot open this private repository, with steps 2 to 4 of "Try it on an
-Android phone" in `README.md`. The event code is PARTY NGHT7.
+Send them the file `aura-demo.apk` yourself, for example in a chat: they cannot open this private repository. Android phones only.
+They tap the file, allow the installation when Android asks, and tap **Install** (if Play Protect warns: **More details**, then
+**Install anyway**; it is signed with a test key). In **Aura Demo** the screens say what to type: any email, any six digits, and the
+event code PARTY NGHT7. Then ask:
 1. What did you think would happen when you tapped Join? Was anything a surprise?
 2. Would you stay Open, switch to Quiet, or use Aura only? Why?
 3. Was there any moment you felt watched, judged or unsafe?

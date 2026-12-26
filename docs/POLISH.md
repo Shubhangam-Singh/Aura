@@ -147,3 +147,7 @@ Review: bug and safety found 5 important and 9 minor, design 3 important and 10 
 had never been started; the crash check missed native crashes and most errors, and read only the end of the log; Back was not checked
 from tabs; safe areas were neither checked nor listed; a test would fail once the real identity is filled in; friends could not reach
 the demo; the demo promised a reviewer it does not have. Run 9's "no crash" was therefore only as strong as the old check.
+
+Second round, design: nothing critical, 4 important, 5 minor, all fixed. The demo still said "Send for checking" and "Checked"; steps
+for friends started with a zip they do not have; a sheet on a small phone was cut off above an empty strip; two of the pictures for
+the final report did not compare like with like.

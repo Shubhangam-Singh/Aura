@@ -1,7 +1,7 @@
 # After the photo, in the demo: it approves everything by itself and says what to type.
 appId: ${APP_ID}
 ---
-- extendedWaitUntil: { visible: "Main photo\\. Checked.*", timeout: 60000 }
+- extendedWaitUntil: { visible: "Main photo\\. Added.*", timeout: 60000 }
 - assertVisible: "This is the demo.*"
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Pick.three.vibes", timeout: 20000 }
@@ -22,9 +22,9 @@ appId: ${APP_ID}
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: demo-selfie
 - tapOn: "Take selfie"
-- extendedWaitUntil: { visible: "Send for checking", timeout: 20000 }
+- extendedWaitUntil: { visible: "Use this picture", timeout: 20000 }
 - waitForAnimationToEnd: { timeout: 2000 }
-- tapOn: "Send for checking"
+- tapOn: "Use this picture"
 - extendedWaitUntil: { visible: "Before.you.join.in", timeout: 60000 }
 - waitForAnimationToEnd
 - tapOn: "I agree"

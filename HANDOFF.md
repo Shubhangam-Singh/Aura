@@ -4,10 +4,11 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Pull request 5. Emulator run 11 passes every flow. Still to do: read the newest "Emulator test" (types the code like a person, checks the
-keyboard at the birth date and the first name) and the newest "Demo app" run. The demo APK crashed on the emulator only because the
-file had no x86_64 code (`docs/POLISH.md` section 7); now it has. Give nobody a link before `android-demo.mjs` passes. Then put the
-new link and size in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a fresh clone, and send the final report.
+Pull request 5. Second review: design done and fixed (the demo no longer promises a check, sheets scroll to the edge), code review
+pending. Still to do: read "Emulator test" 51886079446 (types the code like a person) and "Demo app" 51886064791 (first walk through
+the exact file), then **build the demo once more**, because its wording changed after 51886064791. Give nobody a link before
+`android-demo.mjs` passes. Then put the new link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a fresh clone,
+and send the final report. The demo's crash on the emulator (no x86_64 code) is fixed, see `docs/POLISH.md` section 7.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
