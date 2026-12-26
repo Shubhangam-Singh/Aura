@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { DemoHint } from '../../demo/DemoHint';
 import type { Me, Photo } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { prepareImage } from '../../lib/files';
 import { useMediaUrls } from '../../lib/queries';
-import { color, Confirm, Icon, Portrait, radius, Row, Section, Sheet, space, T } from '../../ui';
+import { color, Confirm, Icon, Portrait, radius, Row, Section, Sheet, space, Spinner, T } from '../../ui';
 import { useAction } from '../common/useAction';
 
 const STATUS: Record<Photo['status'], { icon: 'approved' | 'wait' | 'alert'; tint: string; text: string }> = {
@@ -25,10 +25,10 @@ export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) 
   const { busy, error, setError, run } = useAction();
   const [slot, setSlot] = useState<number | null>(null);
   const [open, setOpen] = useState<Photo | null>(null);
-  // Changing the main photo takes you out of rooms until a new selfie is checked, so ask first.
+  // Changing the main photo takes you out of rooms until a new selfie is checked, so ask first. The demo does neither.
   const [ask, setAsk] = useState<(() => void) | null>(null);
   const guard = (position: number, action: () => void) =>
-    position === 1 && me.state === 'active' && me.photos.length ? setAsk(() => action) : action();
+    position === 1 && me.state === 'active' && me.photos.length && !api.demoHints ? setAsk(() => action) : action();
 
   async function pick(position: number) {
     setError(null);
@@ -45,7 +45,7 @@ export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) 
     const photo = me.photos.find((p) => p.position === position);
     const name = position === 1 ? 'main photo' : `photo ${position}`;
     const free = !photo && position > me.photos.length + 1;
-      const status = photo ? { ...STATUS[photo.status], ...(api.demoHints && photo.status === 'approved' ? { text: 'Added' } : {}) } : null; // the demo checks nothing
+    const status = photo ? { ...STATUS[photo.status], ...(api.demoHints && photo.status === 'approved' ? { text: 'Added' } : {}) } : null; // the demo checks nothing
     return (
       <Pressable key={position} accessibilityRole="button" disabled={busy || free} accessibilityState={{ disabled: busy || free, busy: slot === position }}
         accessibilityLabel={photo ? `${name[0]!.toUpperCase()}${name.slice(1)}. ${status!.text}. Replace or remove` : `Add ${name}`}
@@ -53,7 +53,7 @@ export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) 
         style={({ pressed }) => [styles.tile, style, !photo && styles.blank, free && { opacity: 0.45 }, pressed && { opacity: 0.75 }]}>
         {photo ? <Portrait tags={me.vibe_tags} seed={me.id} path={photo.path} url={urls[photo.path]} name="you" style={StyleSheet.absoluteFill} /> : null}
         {slot === position ? (
-          <View style={styles.shade}><ActivityIndicator color={color.marigold} /></View>
+          <View style={styles.shade}><Spinner tint={color.marigold} /></View>
         ) : status ? (
           <View style={styles.status}>
             <Icon name={status.icon} size={14} tint={status.tint} />

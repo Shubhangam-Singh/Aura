@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { IDENTITY, LEGAL_PAGES } from '@aura/shared';
 import { useApi, useUserId } from '../../lib/context';
@@ -37,7 +38,10 @@ export function Me() {
   const { busy, error, run } = useAction();
   const { download, saving, failed } = useDownload();
 
-  useEffect(() => void loadJoinDefaults(userId).then(setDefaults), [userId]);
+  // Read again on every return: joining a room saves a choice too, while this tab stays in memory. An old choice shown here
+  // could be saved again, and turn Quiet back into Open.
+  const focused = useIsFocused();
+  useEffect(() => { if (focused) void loadJoinDefaults(userId).then(setDefaults); }, [userId, focused]);
   if (!me.data) {
     return (
       <Screen edges={['top']}>
@@ -63,8 +67,9 @@ export function Me() {
     setSwitching(false);
   }
 
-  const visibility = [defaults?.visibility === 'open' ? 'Open' : defaults?.visibility === 'quiet' ? 'Quiet' : null,
-    defaults?.photo === 'photo' ? 'photo' : defaults?.photo === 'aura' ? 'aura only' : null].filter(Boolean).join(', ') || 'Ask me';
+  // What the next join starts with. With nothing chosen yet, that will be the choice of the first join.
+  const visibility = defaults?.ask ? 'Ask me' : [defaults?.visibility === 'open' ? 'Open' : defaults?.visibility === 'quiet' ? 'Quiet' : null,
+    defaults?.photo === 'photo' ? 'photo' : defaults?.photo === 'aura' ? 'aura only' : null].filter(Boolean).join(', ') || 'Last choice';
 
   return (
     <Screen edges={['top']}>

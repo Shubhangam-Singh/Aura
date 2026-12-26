@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactElement } from 'react';
 import { BackHandler, Linking, Platform } from 'react-native';
@@ -11,6 +12,7 @@ import { Account } from '../src/features/settings/Account';
 import { MESSAGE_PAGE, OfflineError, type Api } from '../src/lib/api';
 import { ApiProvider } from '../src/lib/context';
 import { demoApi, DEMO_CODE, readyMe } from '../src/demo/demoApi';
+import { loadJoinDefaults, rememberJoin } from '../src/lib/prefs';
 import { newQueryClient } from '../src/lib/queries';
 import { SignIn } from '../src/features/auth/SignIn';
 import { Inbox } from '../src/features/compliments/Inbox';
@@ -139,6 +141,30 @@ test('join: the last choice is remembered, and "Ask me each time" lasts for ever
     expect(chosen()).toEqual([]);
     await joinAs(visibility);
   }
+});
+
+test('me: a tab kept in memory shows what the last join saved, and changing one thing keeps the other', async () => {
+  const focused = jest.spyOn(jest.requireMock<{ useIsFocused: () => boolean }>('expo-router'), 'useIsFocused');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const api = member();
+  const row = (name: RegExp) => screen.findByRole('button', { name });
+  const look = async (inFront: boolean) => {
+    focused.mockReturnValue(inFront);
+    await screen.rerender(<QueryClientProvider client={client}><ApiProvider api={api} emailDomain="" onUserChange={() => client.clear()}><Me /></ApiProvider></QueryClientProvider>);
+  };
+  await AsyncStorage.clear();
+  focused.mockReturnValue(true);
+  await show(<Me />, api, client);
+  await row(/^When I join a room\. Last choice/);
+  // They leave the tab, and join a room as Quiet, with the aura only.
+  await look(false);
+  await rememberJoin('me', { visibility: 'quiet', photo: 'aura' });
+  await look(true);
+  await fireEvent.press(await row(/^When I join a room\. Quiet, aura only/));
+  // Now only what people see is changed. Quiet must stay Quiet.
+  await fireEvent.press(screen.getByRole('radio', { name: 'Show my photo' }));
+  expect(await loadJoinDefaults('me')).toMatchObject({ visibility: 'quiet', photo: 'photo' });
+  focused.mockRestore();
 });
 
 test('join: a bad code explains itself', async () => {

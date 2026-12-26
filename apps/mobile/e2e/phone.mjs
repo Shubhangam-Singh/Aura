@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 export const app = fileURLToPath(new URL('..', import.meta.url));
 export const OUT = `${app}test-results/${process.env.RESULTS ?? 'android'}`;
 mkdirSync(OUT, { recursive: true });
-export const APP_ID = process.env.APP_ID ?? 'com.example.aura';
+// The same file the app is built with, so filling in the real identity does not break the runs.
+const identity = JSON.parse(readFileSync(new URL('../../../packages/shared/src/identity.json', import.meta.url), 'utf8'));
+export const APP_ID = process.env.APP_ID ?? (process.env.APP_VARIANT === 'demo' ? `${identity.bundleId}.demo` : identity.bundleId);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A frozen phone must not freeze the run: then nothing would say what happened.
 export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: args[0] === 'install' ? 400_000 : 90_000 });
@@ -101,15 +103,25 @@ function inFront() {
 }
 /** Nothing with words may be under the status bar at the top or the phone's own bar at the bottom. */
 export function expectInside(screen) {
-  const frames = adb('shell', 'dumpsys', 'window');
-  const bar = (type) => new RegExp(`type=${type}[^\\n]*?frame=\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`).exec(frames)?.slice(1).map(Number);
-  const [top, bottom] = [bar('statusBars'), bar('navigationBars')];
-  if (!top || !bottom) return result(false, `safe areas on ${screen}: the phone did not say where its bars are`);
   let all;
-  try { all = nodes(); } catch (e) { return result(false, `safe areas on ${screen}: could not read the screen (${String(e.message).split('\n')[0]})`); }
-  if (!all.some((n) => n.app === APP_ID)) return result(false, `safe areas on ${screen}: the app is not on the screen`);
-  const under = all.filter((n) => n.app === APP_ID && n.box && (n.text || n.label) && n.box[3] > n.box[1] && (n.box[1] < top[3] || n.box[3] > bottom[1]));
-  return result(!under.length, `safe areas on ${screen}: ${under.length ? under.slice(0, 5).map((n) => `${n.label || n.text} ${n.box}`).join('; ') : `everything is between ${top[3]} and ${bottom[1]}`}`);
+  try { all = nodes().filter((n) => n.app === APP_ID && n.box && (n.text || n.label) && n.box[3] > n.box[1]); } catch (e) {
+    return result(false, `safe areas on ${screen}: could not read the screen (${String(e.message).split('\n')[0]})`);
+  }
+  if (!all.length) return result(false, `safe areas on ${screen}: the app is not on the screen`);
+  // The last line counts: "Override size" stands below "Physical size". Android also lists bars from before the size was
+  // changed, so only those that fit the size of now may be compared with what the app shows.
+  const [width, height] = adb('shell', 'wm', 'size').trim().split('\n').at(-1).match(/(\d+)x(\d+)/).slice(1).map(Number);
+  const bars = [...adb('shell', 'dumpsys', 'window').matchAll(/type=(statusBars|navigationBars)[^\n]*?frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]/g)]
+    .map(([, type, ...box]) => ({ type, box: box.map(Number) }));
+  const top = bars.filter((b) => b.type === 'statusBars' && b.box[1] === 0 && b.box[2] === width && b.box[3] > 0).map((b) => b.box[3]);
+  const bottom = bars.filter((b) => b.type === 'navigationBars' && b.box[2] === width && b.box[3] === height && b.box[1] < height).map((b) => b.box[1]);
+  if (!top.length || !bottom.length || all.some((n) => n.box[2] > width || n.box[3] > height)) {
+    return result(false, `safe areas on ${screen}: the bars do not fit the screen of ${width} x ${height}: ${[...new Set(bars.map((b) => `${b.type} ${b.box}`))].slice(0, 8).join('; ') || 'none found'}`);
+  }
+  const [from, to] = [Math.max(...top), Math.min(...bottom)];
+  const under = all.filter((n) => n.box[1] < from || n.box[3] > to);
+  return result(!under.length, `safe areas on ${screen}, ${width} x ${height}: ${under.length ? `outside ${from} to ${to}: ${under.slice(0, 5).map((n) => `${n.label || n.text} ${n.box}`).join('; ')}`
+    : `the bars end at ${from} and begin at ${to}, the app's words are between ${Math.min(...all.map((n) => n.box[1]))} and ${Math.max(...all.map((n) => n.box[3]))}`}`);
 }
 /** Android refuses a picture of a protected screen, or makes it black. Our darkest colour is not black, so neither can be mixed up. */
 export function expectScreenshots(allowed, screen) {

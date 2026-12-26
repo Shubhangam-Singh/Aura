@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import { join, newEvent, quickMember } from '../../../../supabase/tests-api/helpers.mjs';
-import { assert, currentCode, done, journey, person, phone, rpc, sql, until } from './lib.mjs';
+import { assert, currentCode, done, joinRoom, journey, person, phone, rpc, sql, until } from './lib.mjs';
 after(done);
 
 const ROUTES = ['/', '/sign-in', '/onboarding', '/home', '/inbox', '/me', '/scan', '/join', '/join?code=ABCDEFGHJK', '/person/nobody', '/compliment/nobody',
@@ -148,6 +148,20 @@ test('going back while a request is on its way', { timeout: 90_000 }, journey('b
   await until('the account to be gone', async () => (await count('auth.users where id=$1', h.id)) === 0);
   await h.open('/');
   await h.button('Get started').waitFor();
+}));
+
+test('the Me tab knows the choice made while joining', { timeout: 60_000 }, journey('choices', async () => {
+  const event = await newEvent();
+  const h = await person('Kim');
+  await h.tab('Me'); // stays in memory from here on
+  await h.button(/^When I join a room\. Last choice/).waitFor();
+  await h.tab('Room');
+  await joinRoom(h, event, { visibility: 'Quiet', photo: 'Aura only' });
+  await h.tab('Me');
+  await h.button(/^When I join a room\. Quiet, aura only/).click();
+  await h.pick('radio', 'Show my photo');
+  await h.tap('Close When I join a room');
+  await h.button(/^When I join a room\. Quiet, photo/).waitFor(); // and not Open
 }));
 
 test('words from everywhere, too long, and only spaces', { timeout: 90_000 }, journey('words', async () => {

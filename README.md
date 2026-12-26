@@ -55,7 +55,7 @@ The seeded "Demo Fest" admits only `@college.test` addresses, so sign up as `you
 4. Open **Aura Demo**. The screens tell you what to type: any email, any six digits, and the event code `PARTY NGHT7`.
 
 To build it again: **Actions > Android > Run workflow**, choose `demo` and leave the second box empty. The run is called **Demo app**
-and takes about 45 minutes of GitHub's free time. The file is at the bottom of its page, under **Artifacts**. Use it only when
+and takes about an hour of GitHub's free time. The file is at the bottom of its page, under **Artifacts**. Use it only when
 **Start the demo app** is green too: that job opens the very file on an emulator and walks through it.
 
 ## On your phone, with your own computer
@@ -82,7 +82,7 @@ Android credentials when EAS asks, and set the function secret `PUSH_PROVIDER=ex
     pnpm secrets:scan
     # These need Playwright once: npm install -g playwright && playwright install chromium
     pnpm e2e 3                                  # all 12 journeys and the break-it list, three times, real local server
-    AXE=1 node apps/mobile/e2e/capture.mjs /tmp/shots 390x844,320x640   # pictures and accessibility of 98 states (demo server on 8082)
+    AXE=1 node apps/mobile/e2e/capture.mjs /tmp/shots 390x844,320x640   # pictures and accessibility of 99 states (demo server on 8082)
     node apps/mobile/e2e/perf.mjs               # 300 people on a slow processor
     node scripts/load-test.mjs 300 300          # 300 people over 5 minutes, server side
 

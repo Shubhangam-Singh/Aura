@@ -112,7 +112,7 @@ Performance, 300 people, processor slowed 4 times, demo release build in Chromiu
 A real phone is **not measured**. Off screen: a room that is not in front asks for nothing (measured by the reviewer: 0 requests in
 22 seconds), a chat follows the same rule, and the turning aura stops (0 changes to the page in 4 seconds).
 
-Accessibility: axe finds nothing on 17 website screens at 1280 px, sign-in and authenticator included, nor in 98 app states at 390
+Accessibility: axe finds nothing on 17 website screens at 1280 px, sign-in and authenticator included, nor in 99 app states at 390
 and 320 px (contrast included). For the app five rules are off, with the reasons in `capture.mjs`: three about headings and
 landmarks of web pages, one about names that add punctuation to the visible words, one about scrolling with Tab.
 Words over pictures measure 9:1 or more. By hand: a sheet keeps the focus, Escape closes it, and focus goes back.
@@ -140,9 +140,13 @@ Workflow: `.github/workflows/android.yml`, started by hand only, included runner
 | Emulator run 10 (51879889327), stricter checks | everything passes up to the room, safe areas and the whole phone log included. At the birth date the keyboard was closed (see run 11). The screenshot check expected a black picture, but the phone gives none |
 | Emulator run 11 (51882541264) | **every flow passes**, with Back from a chat, Me and Inbox, safe areas on Home, the room and a chat, screenshots blocked in the room and a chat, and no crash or error in the whole phone log. Two checks failed, both the test's own doing: the code screen counts down every second and could not be read, and typed key presses look like a plugged-in keyboard, so Android opens none on the next screen (`ReactEditText.kt`, `isInTouchMode`). Now the last digit is touched on the on-screen keyboard. React Native's source does show that a field that goes closes the keyboard, so `useFirstFocus` lets the next field wait for that |
 | First start of the exact demo APK (51879873273) | **crashed at once**, while loading React Native's own native code (`SoLoader`). The emulator, not the app (confirmed by run 51883975562: `couldn't find DSO to load: libreactnative.so`, looked for in `lib/x86_64`, installed as `arm64-v8a`): `SoLoader` looks only in the folder of the first processor type a device lists, the emulator lists x86_64 first, and the file held only code for phones. Now it holds x86_64 too, so the emulator runs the very file people download, and the build checks that every folder has its code. The phones' own part of that code has still never run anywhere |
-| Emulator run 12 (51886079446, commit ef3a488) | **every flow and every check passes**: the last digit of the code touched on the on-screen keyboard, cursor and keyboard ready for the code, the birth date, the first name and the event code; Back from a chat, Me and Inbox; safe areas on Home, the room and a chat; screenshots possible at the birth date, blocked in the room and a chat; 82,391 lines of the phone's log without a crash or an error of the app |
+| Emulator run 12 (51886079446, commit ef3a488) | **every flow and every check passes**: the last digit of the code touched on the on-screen keyboard, cursor and keyboard ready for the code, the birth date, the first name and the event code; Back from a chat, Me and Inbox; screenshots possible at the birth date, blocked in the room and a chat; 82,391 lines of the phone's log without a crash or an error of the app |
 | First walk through an exact demo file (51886064791) | **it opens and works**: sign-up, code, birth date and name with the keyboard open, photo picker, selfie camera, scan view, no crash or error in 84,567 lines of the phone's log. It stopped at the event code because the flow looked for an ordinary space where the app has a no-break one |
 | Second walk (51892462351), the **final demo file** (build 51888219632, artifact 17889408966) | passes up to and with the room: event code, joining, safe areas, screenshots blocked, no crash or error in 67,604 lines of the phone's log. It stopped after the compliment because the flow looked for "You said", which the demo replaces by "Open chat" after five seconds; the flow now waits for that |
+| Third walk (51894347451), the **final demo file** | **passes every flow from sign-up to two chats**: the compliment, Kabir's hi and his answer, Riya's compliment; no crash or error in 66,521 lines of the phone's log. The safe area check failed by its own mistake: Android also lists bars from before the screen size was changed, and the check took the first. Its passes in run 12 and in the second walk were measured against such old bars and count for nothing; those in runs 10 and 11 fit the screen. It now compares only bars that fit |
+| Fourth walk (51896369093), the **final demo file**, corrected check | **everything passes**: every flow from sign-up to two chats, cursor and keyboard for the code, the birth date and the first name, safe areas in the room and a chat (720 x 1600, bars at 42 and 1558), screenshots blocked, no crash or error in 72,739 lines of the phone's log |
+| Last emulator run (51896872487, commit 5a1bad1) | **everything passes**: every flow; cursor and keyboard for the code, the birth date, the first name and the event code; safe areas on Home, the room and a chat (720 x 1600, bars at 42 and 1558); screenshots possible at the birth date, blocked in the room and a chat; Back from a chat, Me and Inbox; the account gone from the server; no crash or error in 101,709 lines of the phone's log |
+| Two runs without a result | 51895275222 was stopped because its safe area check was wrong; 51896367377 never started the phone, because another connection on GitHub's machine had the database's port (`address already in use`). The workflows now keep those ports free |
 | Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach. The app blocks screenshots of the room, profiles, Inbox and chats, so those frames are black for the owner too |
 | **Not verified by any run** | how fonts, icon and splash look on Android; scanning a real QR code; haptics; notifications; TalkBack; a real phone |
 
@@ -164,3 +168,33 @@ Second round, code: nothing critical, 4 important, 6 minor, all fixed. Two were 
 tests: the crash check passed when the phone's log stopped early (now it must reach an end marker), and a website test would have
 failed once the real identity is filled in. Limit: in the demo, a release build, React Native does not report rejected promises, so
 its walk cannot see those; the emulator test, a development build, can.
+
+Third round, one fresh agent for code and wording: all eight important findings of round 2 are fixed. One new important one, older than
+this section: the Me tab stays in memory and went on showing the choice from before a join, and changing one thing there could save
+*Open* over *Quiet*. It now reads the choice again on every return (app test, journey 13). Minor and fixed: the demo warned of leaving
+the room when a photo is replaced, which it does not do; the Android scripts had the placeholder bundle ID written into them.
+
+Found by the last accessibility run: the turning circle in a busy button had no name for screen readers, seen only when a picture fell
+into that half second. Every spinner is now skipped by them, because what it stands in already says that it is busy (`Spinner.tsx`), and
+a busy button is one of the photographed states (`email-busy`; it fails without the fix).
+
+## Section 9: the stop list
+Checked on 2026-12-26 on a fresh clone of commit a0cdcc4. After it, only documents changed.
+
+| Item | Result |
+|---|---|
+| Every bug in section 2 fixed, with a test | done, table in section 2 |
+| Every screen and every state | done, tables in sections 4 and 5; 99 states photographed at two sizes |
+| All 12 journeys, three times in a row | pass: 22 tests, 66 of 66, and the website journey 3 of 3 |
+| Typecheck, lint, secret scan | pass |
+| Unit tests | pass: 129 (shared 25, website 5, app 99) |
+| Database and server tests, in any order | pass: 371 and 11; on the data the journeys left behind, after a reset, and in turns |
+| Accessibility rules | pass: 99 app states at 390 and 320 px, 17 website screens |
+| Android emulator | passes: run 51896872487 on commit 5a1bad1. After it, only what a screen reader hears of a busy button changed |
+| Demo APK | can be downloaded (link in `README.md`); run 51896369093 opened that very file and passed. It is older than the last two small fixes |
+| Reviewers | nothing critical or important open. The last important finding was fixed after the third and last round: tested, not reviewed again |
+| Placeholders, icons, console | none left by us. On purpose: the support address and the legal drafts, which are the owner's; a store build refuses the placeholder address |
+| Documents | `README.md`, `HANDOFF.md`, `docs/REVIEW.md`, `docs/PILOT.md` match the app |
+
+**Not verified:** any real phone or iPhone, real email and notifications, a hosted server, scanning a printed or projected QR code, TalkBack,
+haptics, and how it looks on Android (the emulator's pictures could not be opened from the coding session).

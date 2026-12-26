@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps } from 'react-native';
+import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 import type { IconName } from '@aura/shared';
 import { Icon } from './Icon';
+import { Spinner } from './Spinner';
 import { T } from './Text';
 import { color, control, radius, space, touch } from './theme';
 
@@ -32,7 +33,7 @@ export function Button({ title, kind = 'primary', icon, busy, disabled, style, .
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={tint} />
+        <Spinner tint={tint} />
       ) : (
         <View style={styles.inside}>
           {icon ? <Icon name={icon} size={20} tint={tint} /> : null}

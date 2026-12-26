@@ -38,6 +38,7 @@ const SHOTS = [
   ['welcome', '/'],
   ['email', '/sign-in'],
   ['email-wrong', '/sign-in', async (h) => h.type('Email', 'asha@')],
+  ['email-busy', '/sign-in?net=slow', async (h) => { await h.type('Email', 'asha@college.test'); await h.tap('Send me a code'); await h.wait(300); }],
   ['code', '/sign-in', code],
   ['code-wrong', '/sign-in?refuse=verifyCode:wrong_email_code', async (h) => { await code(h); await h.type('Code', '123456'); }],
   ['birth-locked', '/onboarding?demo=part-way', async (h) => { for (let i = 0; i < 2; i++) { await h.wait(400); await h.tap('Back'); } }],
