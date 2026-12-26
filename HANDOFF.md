@@ -7,7 +7,7 @@ Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 
 Pull request 5. Both second reviews are fixed, and the full emulator test passes (run 51886079446, commit ef3a488; run it once more on
 `main` at the end, because the app's JavaScript changed a little after it). The **final demo build is run 51888219632** (commit
 a28ad47). It is built (artifact 17889408966), and run 51892462351 walked
-through that very file up to the room; the rest runs again with a corrected flow (`what=demo`, `build_from=51888219632`). Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a
+through that very file up to the room; the rest runs again with a corrected flow (run 51894347451). Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a
 fresh clone, and send the final report. The owner has the untested build of run 51879873273 and knows it.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
@@ -28,7 +28,7 @@ First fields on Android: the lost cursor came from `Settle` (`collapsable={false
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 5, mobile 96) | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 5, mobile 98) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | All 12 journeys and the break-it list, real local server | pass, 3 times in a row | 2026-12-25 |

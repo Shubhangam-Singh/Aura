@@ -155,6 +155,9 @@ Second round, design: nothing critical, 4 important, 5 minor, all fixed. The dem
 for friends started with a zip they do not have; a sheet on a small phone was cut off above an empty strip; two of the pictures for
 the final report did not compare like with like.
 
+Found by the second walk: a person's aura kept turning behind their photo, unseen, for as long as the profile was open. Now it turns
+only when it is what people see (`Portrait.tsx`, app test). The final demo file is older than this one line.
+
 Second round, code: nothing critical, 4 important, 6 minor, all fixed. Two were flaws of the app and the website, made on the same day:
 "Ask me each time" lasted for one event only (now `ask` in `prefs.ts`, app test), and in the moderator panel the page jumped up every
 20 seconds while someone was writing (now only the row of tabs moves; journey 12 writes a note and waits for the refresh). Two were weak
