@@ -155,6 +155,7 @@ export async function prepare(apk, beforeCalm = async () => undefined) {
   logcat = spawn('adb', ['logcat', '-v', 'threadtime'], { stdio: ['ignore', 'pipe', 'ignore'] });
   logcat.stdout.pipe(createWriteStream(PHONE_LOG));
   adb('install', '-r', '-g', '-t', apk);
+  say(`the phone runs ${adb('shell', 'getprop', 'ro.product.cpu.abilist').trim()}; the app was installed as ${/primaryCpuAbi=(\S+)/.exec(adb('shell', 'dumpsys', 'package', APP_ID))?.[1]}`);
   // Permissions are asked for like on a new phone.
   try { adb('shell', 'pm', 'revoke', APP_ID, 'android.permission.CAMERA'); } catch { /* not granted */ }
   adb('push', `${app}e2e/photo.jpg`, '/sdcard/Pictures/aura-photo.jpg');
@@ -167,6 +168,13 @@ export async function prepare(apk, beforeCalm = async () => undefined) {
 }
 /** Crashes of the app in Java or native code, "not responding", and every error the app's JavaScript printed. */
 export const BAD = [/FATAL EXCEPTION/, new RegExp(`>>> ${APP_ID.replaceAll('.', '\\.')} <<<`), new RegExp(`ANR in ${APP_ID.replaceAll('.', '\\.')}`), / E ReactNativeJS/, /ReactNativeJS.*(Error|Exception|unhandled)/i];
+/** The reason of a crash stands in the lines after "FATAL EXCEPTION": the message, and every "Caused by". */
+function crashReasons(lines) {
+  const at = lines.findIndex((l) => /FATAL EXCEPTION/.test(l));
+  if (at < 0) return [];
+  const block = lines.slice(at, at + 200).filter((l) => /AndroidRuntime/.test(l)).map((l) => l.replace(/^.*?AndroidRuntime: /, ''));
+  return [...block.slice(0, 7), ...block.slice(7).filter((l) => /Caused by|Suppressed|couldn't find|dlopen|SoSource/.test(l))].map((l) => l.slice(0, 700)).slice(0, 25);
+}
 export async function finish() {
   filming = false;
   try { adb('shell', 'pkill', '-2', 'screenrecord'); } catch { /* none running */ }
@@ -176,6 +184,8 @@ export async function finish() {
   const lines = readFileSync(PHONE_LOG, 'utf8').split('\n');
   const bad = lines.filter((l) => BAD.some((b) => b.test(l)));
   result(lines.length > 500 && !bad.length, `the phone's log, ${lines.length} lines from the installation on: ${bad.length ? `\n${[...new Set(bad.map((l) => l.slice(0, 240)))].slice(0, 15).join('\n')}` : 'no crash and no error of the app'}`);
+  const reasons = crashReasons(lines);
+  if (reasons.length) say(`why it crashed:\n${reasons.join('\n')}`);
   for (const f of adb('shell', 'ls /sdcard/run-*.mp4 2>/dev/null || true').split('\n').filter(Boolean)) {
     try { adb('pull', f.trim(), OUT); } catch { /* cut short */ }
   }

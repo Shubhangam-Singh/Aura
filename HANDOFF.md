@@ -4,9 +4,10 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Pull request 5. Both section 7 reviews are fixed; two runs must confirm it: "Demo app" (now also starts the exact demo APK on the
-emulator) and "Emulator test" (Back from tabs, safe areas, screenshot block, whole phone log). Then put the new demo link in
-`README.md`, merge, work through `FINAL_POLISH.md` section 9 on a fresh clone, and send the final report.
+Pull request 5. **The exact demo APK crashes when the emulator starts it** (run 51879873273, `SoLoader`): find out whether that is the
+emulator's translation of ARM code or the app, fix it, and let `android-demo.mjs` pass before giving anyone a link. "Emulator test"
+must pass with the stricter checks. Then put the new demo link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a
+fresh clone, and send the final report.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
