@@ -1,12 +1,13 @@
 # Handoff
 
-Updated: 2026-12-25 UTC by Claude Code
-Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
+Updated: 2026-12-26 UTC by Claude Code
+Branch: polish/final   Phase: FINAL_POLISH section 9   Pull requests 2 to 5 are merged
 
 ## Next step
 Pull request 5 (section 7) is merged. Now `FINAL_POLISH.md` section 9, on a fresh clone of `main`: typecheck, lint, all tests in any
 order, `pnpm e2e 3`, accessibility, and the workflow "Emulator test" once on `main`. The final demo file is run 51888219632 (artifact
-17889408966, linked in `README.md`); run 51894347451 walks through that very file from sign-up to a chat. Then write the results into
+17889408966, linked in `README.md`); run 51894347451 passed every flow in that very
+file; it and the emulator test run once more on this branch, because the safe area check compared with old bars (fixed). Then write the results into
 the table below and `docs/POLISH.md`, and send the final report. If a check finds a flaw, fix it and repeat what it touches.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding

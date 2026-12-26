@@ -55,7 +55,7 @@ The seeded "Demo Fest" admits only `@college.test` addresses, so sign up as `you
 4. Open **Aura Demo**. The screens tell you what to type: any email, any six digits, and the event code `PARTY NGHT7`.
 
 To build it again: **Actions > Android > Run workflow**, choose `demo` and leave the second box empty. The run is called **Demo app**
-and takes about 45 minutes of GitHub's free time. The file is at the bottom of its page, under **Artifacts**. Use it only when
+and takes about an hour of GitHub's free time. The file is at the bottom of its page, under **Artifacts**. Use it only when
 **Start the demo app** is green too: that job opens the very file on an emulator and walks through it.
 
 ## On your phone, with your own computer
