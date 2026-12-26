@@ -6,7 +6,8 @@ Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 
 ## Next step
 Pull request 5. Both second reviews are fixed, and the full emulator test passes (run 51886079446, commit ef3a488; run it once more on
 `main` at the end, because the app's JavaScript changed a little after it). The **final demo build is run 51888219632** (commit
-a28ad47). When its build job is done, walk through that very file with the newest flows: start the workflow with `what=demo` and
+a28ad47). An earlier demo file opened and worked on the emulator up to the event code
+(51886064791; the flow's mistake, fixed). When the final build is done, walk through that very file: `what=demo`,
 `build_from=51888219632`. Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a
 fresh clone, and send the final report. The owner has the untested build of run 51879873273 and knows it.
 
