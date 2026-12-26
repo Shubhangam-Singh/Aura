@@ -5,7 +5,9 @@ never run where it matters (usually a phone or a hosted project). **owner** = ne
 
 Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app` = `apps/mobile/__tests__`;
 `shared`, `web` = unit tests; `walk` = `apps/mobile/e2e/journeys` (`pnpm e2e`); `admin` = `apps/web/e2e/web-admin.mjs`;
-`states` = `apps/mobile/e2e/capture.mjs`, 97 states with accessibility checks. How the finished look was checked: `docs/POLISH.md`.
+`states` = `apps/mobile/e2e/capture.mjs`, 98 states with accessibility checks;
+`emu` = `apps/mobile/.maestro` with `e2e/android.mjs` on an Android 14 emulator. How the finished look was checked: `docs/POLISH.md`.
+An emulator is not a phone: nothing here has been tried on a real one.
 `rooms` etc. under Where are folders in `apps/mobile/src/features`.
 
 ## Product rules (spec 1)
@@ -27,10 +29,10 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | Welcome, email code, resend, paste, legal links | `auth` | app, walk | verified (autofill: not verified) |
 | Onboarding, one per screen, resumes | `onboarding` | app `steps`, walk (reload) | verified |
 | 1 to 3 photos, tags, intent, terms | `onboarding`, account migration | db/030, walk | verified |
-| Selfie in app camera with random pose | `SelfieStep` | walk (fake camera) | verified on web; phone camera not verified |
+| Selfie in app camera with random pose | `SelfieStep` | walk, emu (made-up camera pictures) | verified; a real camera not verified |
 | Home: scan, code, verification status | `room/Home` | app, walk | verified |
 | Camera asked only on Scan | `room/Scan` | none | not verified |
-| QR scanning | `room/Scan` | shared (code parsing) only | **not verified**: the walkthrough types the code |
+| QR scanning | `room/Scan` | shared (code parsing), emu (the camera view opens) | **not verified**: every test types the code |
 | Join sheet, nothing preselected first time | `room/Join` | app, walk | verified |
 | Room grid, filter, New people pill, few people, no presence | `room/RoomView` | app, walk | verified (pill: unit test only) |
 | Person sheet, menu | `room/Person` | app, walk | verified |
@@ -41,7 +43,7 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | Safety tip once, menu actions | `chat` | walk | verified |
 | Safety centre, share plan, emergency dialler | `safety` | app, walk | verified (share sheet not verified) |
 | Settings: edit, notifications, defaults, legal, support, export, delete | `settings` | walk, db/070, api/journey | export and delete verified; notifications **not verified** |
-| Loading, empty, error, offline states | `ui/States`, `ui/Skeleton` | app, walk, states | verified, 97 states |
+| Loading, empty, error, offline states | `ui/States`, `ui/Skeleton` | app, walk, states | verified, 98 states |
 
 ## Design (spec 5)
 | Requirement | Status |
@@ -65,11 +67,11 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | Threat table 8.1 | docs/SECURITY.md | verified |
 | Selfie review, `VerificationProvider`, 7 day deletion | db/080, admin | verified |
 | EXIF stripped and checked, private buckets, signed links | shared, api/journey | verified |
-| Android screenshot block | | **not verified** |
+| Android screenshot block | emu | verified for the room and a chat; the birth date can be pictured, as intended |
 | Reports, urgent hide, three reporters, evidence, appeals, deleted accounts | db/070, 095, 100, 110, api (two moderators at once) | verified |
 | Text filter Hindi, Hinglish, Tamil | db/060 | starter list; **owner**: native review |
 | Delete account, web deletion page, export | api/journey, admin | verified |
-| Session tokens in secure storage (chunked) | app | logic verified; device not verified |
+| Session tokens in secure storage (chunked) | app, emu (closed, opened again, still signed in) | verified on the emulator |
 | No names, messages or tokens in logs | reading code | verified by review |
 | Lock screen text | shared | text verified; delivery **not verified** |
 | Legal drafts marked for a lawyer | admin | **owner** |
@@ -85,7 +87,7 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | 300 joins over 5 minutes | `scripts/load-test.mjs` | verified locally, see below |
 | Cached content when offline | | partly: in memory only (DECISIONS 23) |
 | pgTAP list in spec 11 | db/ | verified |
-| Maestro flows on an Android emulator | `.github/workflows/android.yml` | see `docs/POLISH.md` section 7 |
+| Android: every flow, Back button, keyboard, safe areas, phone log | emu | verified on the emulator, see `docs/POLISH.md` section 7 |
 | Seed: 60 invented people, no real photos | `seed.sql` | verified |
 | Store requirements (13) | docs/STORE.md | Apple checked; Google **not re-checked**; **owner** |
 | Pilot totals (14) | db/080 | verified |

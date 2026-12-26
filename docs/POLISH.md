@@ -112,7 +112,7 @@ Performance, 300 people, processor slowed 4 times, demo release build in Chromiu
 A real phone is **not measured**. Off screen: a room that is not in front asks for nothing (measured by the reviewer: 0 requests in
 22 seconds), a chat follows the same rule, and the turning aura stops (0 changes to the page in 4 seconds).
 
-Accessibility: axe finds nothing on 17 website screens at 1280 px, sign-in and authenticator included, nor in 97 app states at 390
+Accessibility: axe finds nothing on 17 website screens at 1280 px, sign-in and authenticator included, nor in 98 app states at 390
 and 320 px (contrast included). For the app five rules are off, with the reasons in `capture.mjs`: three about headings and
 landmarks of web pages, one about names that add punctuation to the visible words, one about scrolling with Tab.
 Words over pictures measure 9:1 or more. By hand: a sheet keeps the focus, Escape closes it, and focus goes back.

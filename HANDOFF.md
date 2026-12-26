@@ -6,9 +6,8 @@ Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 
 ## Next step
 Pull request 5. Both second reviews are fixed, and the full emulator test passes (run 51886079446, commit ef3a488; run it once more on
 `main` at the end, because the app's JavaScript changed a little after it). The **final demo build is run 51888219632** (commit
-a28ad47). An earlier demo file opened and worked on the emulator up to the event code
-(51886064791; the flow's mistake, fixed). When the final build is done, walk through that very file: `what=demo`,
-`build_from=51888219632`. Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a
+a28ad47). It is built (artifact 17889408966), and run 51892462351 walks
+through that very file. Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a
 fresh clone, and send the final report. The owner has the untested build of run 51879873273 and knows it.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
@@ -23,7 +22,7 @@ First fields on Android: the lost cursor came from `Settle` (`collapsable={false
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
 - Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
-- `pnpm e2e [times]` runs all journeys. `apps/mobile/e2e/capture.mjs` takes pictures of 97 states from the demo (`AXE=1` adds accessibility checks).
+- `pnpm e2e [times]` runs all journeys. `apps/mobile/e2e/capture.mjs` takes pictures of 98 states from the demo (`AXE=1` adds accessibility checks).
 
 ## Checks
 | Check | Result | When |
