@@ -13,8 +13,8 @@ download `emulator-run` from the run's page, or allow the host. A job that copie
 
 The workflow may not create releases either (`403 Resource not accessible by integration`), so the demo APK is a run artifact.
 
-Emulator, after run 7: everything up to the compliment passes; the cursor on the birth date and the chat are being checked again.
-Results are in `docs/POLISH.md` section 7. The demo APK must be built again at the end, because `Onboarding.tsx` changed.
+Emulator, run 9: **all flows pass**. Results are in `docs/POLISH.md` section 7. The demo APK is being built again, because
+`Onboarding.tsx` changed. Then: two reviewers, merge, stop list, final report.
 Failed attempt: asking for the cursor again after 400 ms (`useFirstFocus`, removed). The cause was `Settle`, see `docs/POLISH.md`.
 
 ## Status
