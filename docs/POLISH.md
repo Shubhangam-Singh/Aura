@@ -122,7 +122,7 @@ Review: design found nothing critical or important, 12 minor (11 done). Bug and 
 loses anything, but seven claims here that the tests did not prove. The tests now prove them, or the claim is narrower.
 
 ## Section 7: Android
-Workflow: `.github/workflows/android.yml`, started by hand only, included runners only, 45 minutes at most for each job.
+Workflow: `.github/workflows/android.yml`, started by hand only, included runners only, with a time limit of 30 to 60 minutes for each job.
 
 | Part | Result |
 |---|---|
@@ -138,7 +138,7 @@ Workflow: `.github/workflows/android.yml`, started by hand only, included runner
 | Emulator run 8 | the phone's System UI froze while starting, before the app was opened. Fewer pixels, filming only once it is calm |
 | Emulator run 9 (51873573122) | **all flows pass**, Android 14: sign-up with the keyboard open, code, birth date with the cursor in the first box, the phone's Back button, photo picker, closing and reopening, selfie camera, scan view, typed code, room, compliment, chat both ways, a sheet closed with Back, report, leave, delete. No crash or error in the phone's log |
 | Emulator run 10 (51879889327), stricter checks | everything passes up to the room, safe areas and the whole phone log included. Found: at the birth date the cursor was there but the keyboard closed again (fixed, `useFirstFocus`: the new field waits until the old one has gone). The screenshot check expected a black picture, but the phone gives none |
-| First start of the exact demo APK (51879873273) | **crashed at once**, while loading React Native's own native code (`SoLoader`). The reason is being looked for: the file holds only code for phone processors, and the emulator translates it |
+| First start of the exact demo APK (51879873273) | **crashed at once**, while loading React Native's own native code (`SoLoader`). Very likely the emulator, not the app: `SoLoader` looks only in the folder of the first processor type a device lists (`DirectApkSoSource`), the emulator lists x86_64 first, and the file held only code for phones. Being confirmed by run 51883975562. From now on the file holds x86_64 too, so the emulator runs the very file people download |
 | Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach. The app blocks screenshots of the room, profiles, Inbox and chats, so those frames are black for the owner too |
 | **Not verified by any run** | how fonts, icon and splash look on Android; scanning a real QR code; haptics; notifications; TalkBack; a real phone |
 
