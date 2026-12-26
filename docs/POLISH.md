@@ -144,6 +144,7 @@ Workflow: `.github/workflows/android.yml`, started by hand only, included runner
 | First walk through an exact demo file (51886064791) | **it opens and works**: sign-up, code, birth date and name with the keyboard open, photo picker, selfie camera, scan view, no crash or error in 84,567 lines of the phone's log. It stopped at the event code because the flow looked for an ordinary space where the app has a no-break one |
 | Second walk (51892462351), the **final demo file** (build 51888219632, artifact 17889408966) | passes up to and with the room: event code, joining, safe areas, screenshots blocked, no crash or error in 67,604 lines of the phone's log. It stopped after the compliment because the flow looked for "You said", which the demo replaces by "Open chat" after five seconds; the flow now waits for that |
 | Third walk (51894347451), the **final demo file** | **passes every flow from sign-up to two chats**: the compliment, Kabir's hi and his answer, Riya's compliment; no crash or error in 66,521 lines of the phone's log. The safe area check failed by its own mistake: Android also lists bars from before the screen size was changed, and the check took the first. Its passes in run 12 and in the second walk were measured against such old bars and count for nothing; those in runs 10 and 11 fit the screen. It now compares only bars that fit |
+| Two runs without a result | 51895275222 was stopped because its safe area check was wrong; 51896367377 never started the phone, because another connection on GitHub's machine had the database's port (`address already in use`). The workflows now keep those ports free |
 | Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach. The app blocks screenshots of the room, profiles, Inbox and chats, so those frames are black for the owner too |
 | **Not verified by any run** | how fonts, icon and splash look on Android; scanning a real QR code; haptics; notifications; TalkBack; a real phone |
 
@@ -165,3 +166,8 @@ Second round, code: nothing critical, 4 important, 6 minor, all fixed. Two were 
 tests: the crash check passed when the phone's log stopped early (now it must reach an end marker), and a website test would have
 failed once the real identity is filled in. Limit: in the demo, a release build, React Native does not report rejected promises, so
 its walk cannot see those; the emulator test, a development build, can.
+
+Third round, one fresh agent for code and wording: all eight important findings of round 2 are fixed. One new important one, older than
+this section: the Me tab stays in memory and went on showing the choice from before a join, and changing one thing there could save
+*Open* over *Quiet*. It now reads the choice again on every return (app test, journey 13). Minor and fixed: the demo warned of leaving
+the room when a photo is replaced, which it does not do; the Android scripts had the placeholder bundle ID written into them.

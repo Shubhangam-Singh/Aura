@@ -1,5 +1,5 @@
 // Walks through the demo app exactly as people download it: a release build, no server, no development tools.
-// Run: APP_ID=com.example.aura.demo node apps/mobile/e2e/android-demo.mjs <aura-demo.apk>
+// Run: APP_VARIANT=demo node apps/mobile/e2e/android-demo.mjs <aura-demo.apk>
 import { expectCursor, expectInside, expectScreenshots, finish, flow, pickPhoto, prepare, result, typeCode } from './phone.mjs';
 
 try {

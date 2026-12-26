@@ -9,4 +9,4 @@ On your own computer, with an emulator or phone connected (`adb devices`) and lo
 
 The demo app, exactly as people download it, needs no server:
 
-    APP_ID=com.example.aura.demo node apps/mobile/e2e/android-demo.mjs aura-demo.apk
+    APP_VARIANT=demo node apps/mobile/e2e/android-demo.mjs aura-demo.apk

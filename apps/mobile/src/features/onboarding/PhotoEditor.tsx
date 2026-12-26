@@ -25,10 +25,10 @@ export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) 
   const { busy, error, setError, run } = useAction();
   const [slot, setSlot] = useState<number | null>(null);
   const [open, setOpen] = useState<Photo | null>(null);
-  // Changing the main photo takes you out of rooms until a new selfie is checked, so ask first.
+  // Changing the main photo takes you out of rooms until a new selfie is checked, so ask first. The demo does neither.
   const [ask, setAsk] = useState<(() => void) | null>(null);
   const guard = (position: number, action: () => void) =>
-    position === 1 && me.state === 'active' && me.photos.length ? setAsk(() => action) : action();
+    position === 1 && me.state === 'active' && me.photos.length && !api.demoHints ? setAsk(() => action) : action();
 
   async function pick(position: number) {
     setError(null);
@@ -45,7 +45,7 @@ export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) 
     const photo = me.photos.find((p) => p.position === position);
     const name = position === 1 ? 'main photo' : `photo ${position}`;
     const free = !photo && position > me.photos.length + 1;
-      const status = photo ? { ...STATUS[photo.status], ...(api.demoHints && photo.status === 'approved' ? { text: 'Added' } : {}) } : null; // the demo checks nothing
+    const status = photo ? { ...STATUS[photo.status], ...(api.demoHints && photo.status === 'approved' ? { text: 'Added' } : {}) } : null; // the demo checks nothing
     return (
       <Pressable key={position} accessibilityRole="button" disabled={busy || free} accessibilityState={{ disabled: busy || free, busy: slot === position }}
         accessibilityLabel={photo ? `${name[0]!.toUpperCase()}${name.slice(1)}. ${status!.text}. Replace or remove` : `Add ${name}`}

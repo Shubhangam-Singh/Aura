@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 export const app = fileURLToPath(new URL('..', import.meta.url));
 export const OUT = `${app}test-results/${process.env.RESULTS ?? 'android'}`;
 mkdirSync(OUT, { recursive: true });
-export const APP_ID = process.env.APP_ID ?? 'com.example.aura';
+// The same file the app is built with, so filling in the real identity does not break the runs.
+const identity = JSON.parse(readFileSync(new URL('../../../packages/shared/src/identity.json', import.meta.url), 'utf8'));
+export const APP_ID = process.env.APP_ID ?? (process.env.APP_VARIANT === 'demo' ? `${identity.bundleId}.demo` : identity.bundleId);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A frozen phone must not freeze the run: then nothing would say what happened.
 export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: args[0] === 'install' ? 400_000 : 90_000 });

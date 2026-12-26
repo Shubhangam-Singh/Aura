@@ -111,7 +111,7 @@ jobs:
       # The very file people download.
       - name: Emulator and walk through
         uses: reactivecircus/android-emulator-runner@v2
-        env: { APP_ID: com.example.aura.demo, RESULTS: android-demo }
+        env: { APP_VARIANT: demo, RESULTS: android-demo }
         with:
           api-level: 34
           arch: x86_64
@@ -133,6 +133,9 @@ jobs:
     timeout-minutes: 45
     permissions: { contents: read, actions: read }
     steps:
+      - name: Keep the ports of the local server free
+        # They lie in the range Linux hands out to any connection, and one was taken once: "address already in use".
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Make room (the emulator's system image is large)
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift "$ANDROID_HOME/ndk"
