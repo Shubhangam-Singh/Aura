@@ -1,0 +1,51 @@
+# After the photo, in the demo: it approves everything by itself and says what to type.
+appId: ${APP_ID}
+---
+- extendedWaitUntil: { visible: "Main photo\\. Checked.*", timeout: 60000 }
+- assertVisible: "This is the demo.*"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Pick.three.vibes", timeout: 20000 }
+- waitForAnimationToEnd
+- tapOn: "Music"
+- tapOn: "Chai"
+- tapOn: "Dance"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "What.are.you.open.to.*", timeout: 20000 }
+- waitForAnimationToEnd
+- tapOn: "Seeing where it goes"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Selfie.check", timeout: 20000 }
+- assertVisible: "This is the demo.*"
+- tapOn: { text: "Allow the camera", optional: true }
+- tapOn: { text: "While using the app", optional: true }
+- extendedWaitUntil: { visible: { text: "Take selfie", enabled: true }, timeout: 40000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: demo-selfie
+- tapOn: "Take selfie"
+- extendedWaitUntil: { visible: "Send for checking", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: "Send for checking"
+- extendedWaitUntil: { visible: "Before.you.join.in", timeout: 60000 }
+- waitForAnimationToEnd
+- tapOn: "I agree"
+- extendedWaitUntil: { visible: "You.are.ready", timeout: 30000 }
+- assertVisible: "Demo"
+- takeScreenshot: demo-home
+- tapOn: "Scan to join"
+- tapOn: { text: "Allow the camera", optional: true }
+- tapOn: { text: "While using the app", optional: true }
+- extendedWaitUntil: { visible: "Point at the code.*", timeout: 20000 }
+- tapOn: "Type the code"
+- extendedWaitUntil: { visible: "Event code", timeout: 20000 }
+- assertVisible: "This is the demo.*PARTY NGHT7.*"
+- tapOn: "Event code"
+- inputText: "PARTY NGHT7"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Join.the.room", timeout: 20000 }
+- tapOn: "Open\\..*"
+- scrollUntilVisible: { element: "Show my photo\\..*" }
+- tapOn: "Show my photo\\..*"
+- waitForAnimationToEnd
+- tapOn: "Join"
+- extendedWaitUntil: { visible: "Leave", timeout: 30000 }
+- extendedWaitUntil: { visible: "Kabir, .*", timeout: 30000 }

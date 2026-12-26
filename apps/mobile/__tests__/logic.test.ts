@@ -280,11 +280,15 @@ describe('opening a screen', () => {
 });
 
 describe('the build itself', () => {
-  const build = (env: Record<string, string>) => {
+  const placeholder = { name: 'Aura', slug: 'aura', bundleId: 'com.example.aura', scheme: 'aura', supportEmail: 'support@example.invalid' };
+  const filled = { ...placeholder, bundleId: 'in.aura.app', supportEmail: 'help@aura.in' };
+  // Not the real file, so that filling it in does not break these tests.
+  const build = (env: Record<string, string>, identity = placeholder) => {
     const before = { ...process.env };
     Object.assign(process.env, env);
     try {
       let made: { name: string; android?: { package?: string; allowBackup?: boolean }; extra?: { demoBuild?: boolean } };
+      jest.doMock('../../../packages/shared/src/identity.json', () => identity);
       // Read afresh each time, because it looks at the environment while loading.
       jest.isolateModules(() => { made = jest.requireActual('../app.config').default; });
       return made!;
@@ -302,5 +306,7 @@ describe('the build itself', () => {
   it('a store build refuses the demo and placeholder values', () => {
     expect(() => build({ EAS_BUILD_PROFILE: 'production', APP_VARIANT: 'demo' })).toThrow('never built for a store');
     expect(() => build({ EAS_BUILD_PROFILE: 'production', APP_VARIANT: '' })).toThrow('identity.json');
+    expect(() => build({ EAS_BUILD_PROFILE: 'production', APP_VARIANT: 'demo' }, filled)).toThrow('never built for a store');
+    expect(build({ EAS_BUILD_PROFILE: 'production', APP_VARIANT: '' }, filled).android!.package).toBe('in.aura.app');
   });
 });

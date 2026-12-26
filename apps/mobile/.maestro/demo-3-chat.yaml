@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+---
+- tapOn: "Kabir, .*"
+- extendedWaitUntil: { visible: "Compliment Kabir", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: "Compliment Kabir"
+- extendedWaitUntil: { visible: "That outfit is a whole mood\\.", timeout: 20000 }
+- tapOn: "That outfit is a whole mood\\."
+- tapOn: "Send"
+- extendedWaitUntil: { visible: "You said.*", timeout: 20000 }
+- back
+- tapOn: "Inbox.*"
+- extendedWaitUntil: { visible: "Say hi to Riya", timeout: 20000 }
+- tapOn: "Say hi to Riya"
+- extendedWaitUntil: { visible: "Message", timeout: 30000 }
+- tapOn: "Message"
+- inputText: "Hello from Maestro"
+- tapOn: "Send"
+- extendedWaitUntil: { visible: ".*Hello from Maestro.*", timeout: 20000 }
+- hideKeyboard
+- assertVisible: "Demo"

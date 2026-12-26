@@ -27,7 +27,8 @@ export function Dashboard() {
   // On a phone the row of tabs scrolls: keep the chosen one in view.
   useEffect(() => {
     void list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  }, [tab]);
+    // Again when the numbers arrive, because they make the row wider.
+  }, [tab, counts.data]);
   const c = counts.data;
   const tabs: Tab[] = [
     { id: 'reports', label: 'Reports', n: c?.reports, oldest: c?.oldest_report },

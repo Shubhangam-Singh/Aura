@@ -4,8 +4,9 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Get the Android workflow green (`.github/workflows/android.yml`, started by hand with `gh api`), look at its screenshots, fix what
-they show, check the demo APK, then the last review, the stop list in `FINAL_POLISH.md` section 9, and the final report.
+Pull request 5. Both section 7 reviews are fixed; two runs must confirm it: "Demo app" (now also starts the exact demo APK on the
+emulator) and "Emulator test" (Back from tabs, safe areas, screenshot block, whole phone log). Then put the new demo link in
+`README.md`, merge, work through `FINAL_POLISH.md` section 9 on a fresh clone, and send the final report.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
@@ -13,8 +14,7 @@ download `emulator-run` from the run's page, or allow the host. A job that copie
 
 The workflow may not create releases either (`403 Resource not accessible by integration`), so the demo APK is a run artifact.
 
-Emulator, run 9: **all flows pass**. Results are in `docs/POLISH.md` section 7. The demo APK is being built again, because
-`Onboarding.tsx` changed. Then: two reviewers, merge, stop list, final report.
+Emulator, run 9: all flows passed, with a weaker log check than now. Results are in `docs/POLISH.md` section 7.
 Failed attempt: asking for the cursor again after 400 ms (`useFirstFocus`, removed). The cause was `Settle`, see `docs/POLISH.md`.
 
 ## Status
@@ -26,7 +26,7 @@ Failed attempt: asking for the cursor again after 400 ms (`useFirstFocus`, remov
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 4, mobile 89) | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 5, mobile 91) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | All 12 journeys and the break-it list, real local server | pass, 3 times in a row | 2026-12-25 |
@@ -34,7 +34,8 @@ Failed attempt: asking for the cursor again after 400 ms (`useFirstFocus`, remov
 | Android JavaScript bundle | compiles in CI | 2026-12-25 |
 | Load test, 300 joins in 5 minutes, local | p95 join 34 ms, no errors | 2026-12-25 |
 | Secret scan | clean | 2026-12-25 |
-| Maestro flows, real phone, EAS build, hosted project | **not run** | |
+| Android flows on an emulator (run 9) | pass | 2026-12-26 |
+| Real phone, iPhone, EAS build, hosted project | **not run** | |
 
 ## Faked or temporary
 - `packages/shared/src/identity.json`: placeholder support email and bundle ID.

@@ -50,7 +50,7 @@ Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app
 | Aura static in grid, animated on profile and match only | verified by reading code |
 | Contrast 4.5:1, measured on real screens | verified (states with `AXE=1`, admin; words over photos 9:1 or more) |
 | Text at 200%, names and roles, focus, reduced motion | verified in a browser; TalkBack **not verified** |
-| App icon, splash, notification icon | generated and looked at; on a launcher see `docs/POLISH.md` section 7 |
+| App icon, splash, notification icon | generated and looked at as pictures; on a phone's launcher **not verified** |
 
 ## Data, server, safety (spec 6 to 8)
 | Requirement | Test | Status |

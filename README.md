@@ -41,14 +41,15 @@ The seeded "Demo Fest" admits only `@college.test` addresses, so sign up as `you
 1. Sign up once **in the app** with your address.
 2. `scripts/make-admin.sh you@college.test`
 3. Open http://localhost:3000/admin, set up the authenticator step, then approve selfies and create events.
-4. Add yourself as host, open the event's code screen, and in the app choose **Enter code instead**.
+4. Add yourself as host, open the event's code screen, and in the app choose **Type the code**.
 
 ## Try it on an Android phone, without a computer
 **Aura Demo** is a separate app with made-up people. It has no server, no keys, and sends nothing anywhere.
 
-1. In the phone's browser, sign in to GitHub and open this repository. Then **Actions > Android**, tap the newest run whose job
-   **Demo app for a phone** is green, and at the bottom, under **Artifacts**, tap **aura-demo-apk** (a 28 MB zip; use the
-   browser's "Desktop site" if the list does not show). GitHub keeps it for a limited time: build it again when it is gone.
+1. In the phone's browser, sign in to GitHub (the repository is private) and open the page of the newest demo build:
+   https://github.com/Shubhangam-Singh/Aura/actions/runs/51876756423/artifacts/17884359270
+   It downloads `aura-demo-apk.zip` (28 MB). If the link has run out, build it again as below and use **aura-demo-apk** at the
+   bottom of that run's page.
 2. Open the zip in the phone's **Files** app and tap `aura-demo.apk` (61 MB). Android asks once whether Files may install apps:
    allow it, go back and tap **Install**.
 3. If Play Protect warns that it does not know the app, choose **More details**, then **Install anyway**. It is signed with a test key.

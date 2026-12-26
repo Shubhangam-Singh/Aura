@@ -8,7 +8,7 @@ import { open } from '../../lib/open';
 import { loadJoinDefaults, saveJoinDefaults, type JoinDefaults } from '../../lib/prefs';
 import { enablePush, pushState, type PushState } from '../../lib/push';
 import { useMe, useMediaUrls } from '../../lib/queries';
-import { Choice, Confirm, ErrorState, ListSkeleton, Portrait, Row, Screen, Section, Sheet, space, T, useToast } from '../../ui';
+import { Button, Choice, Confirm, ErrorState, ListSkeleton, Portrait, Row, Screen, Section, Sheet, space, T, useToast } from '../../ui';
 import { vibes } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { useDownload } from './useDownload';
@@ -104,6 +104,7 @@ export function Me() {
         <T variant="strong">What they see</T>
         <Choice icon="photo" label="Show my photo" selected={defaults?.photo === 'photo'} onPress={() => setDefault({ photo: 'photo' })} />
         <Choice icon="aura" label="Aura only" selected={defaults?.photo === 'aura'} onPress={() => setDefault({ photo: 'aura' })} />
+        {visibility === 'Ask me' ? null : <Button title="Ask me each time" kind="secondary" onPress={() => setDefault({ visibility: undefined, photo: undefined })} />}
       </Sheet>
       <Confirm visible={ask === 'signout'} title="Sign out?" body="You leave any room you are in. Your chats are here when you come back."
         action="Sign out" busy={busy} error={error} onClose={() => setAsk(null)} onConfirm={() => void run(() => api.signOut())} />

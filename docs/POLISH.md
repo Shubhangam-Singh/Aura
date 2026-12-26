@@ -13,7 +13,7 @@ Baseline on `5b1e26a`, clean database: 298 database, 10 API, 72 unit tests pass.
 | 5 | Selfie preview below the fold | done | screenshot 320x640; frame fills the height left |
 | 6 | Main buttons behave differently | done | `MainAction`; app: sign-in, onboarding |
 | 7 | No way back in onboarding | done | app: Back keeps entries; screenshots |
-| 8 | Tabs warnings, Android back | done | console clean; Android back is checked in section 7 |
+| 8 | Tabs warnings, Android back | done | console clean; Android's Back from a chat, Me and Inbox: flow `06b-back`, section 7 |
 | 9 | Placeholder support address in production | done | app and build guard: `readConfig`, `next.config.ts`, `app.config.ts` |
 | 10 | Web: Sign out before sign-in, plain 404 | done | browser; checked again in section 4 |
 | 11 | Open minor: web resend, host wake lock, email rule at sign-in, restricted download, full export, older messages, `supabaseApi` tests | done | app: `supabaseApi.test.ts`, download, email rule; db/100 export |
@@ -137,4 +137,10 @@ Workflow: `.github/workflows/android.yml`, started by hand only, included runner
 | Emulator run 7 | joining and the compliment pass. The first fix for the cursor (asking again later) did not work and was removed. Cause: `Settle` ignores taps for 350 ms, and when that ends Android folded the view away and rebuilt the step; `collapsable={false}` keeps it. Chat failed because the runner froze during a flow, so nobody could answer |
 | Emulator run 8 | the phone's System UI froze while starting, before the app was opened. Fewer pixels, filming only once it is calm |
 | Emulator run 9 (51873573122) | **all flows pass**, Android 14: sign-up with the keyboard open, code, birth date with the cursor in the first box, the phone's Back button, photo picker, closing and reopening, selfie camera, scan view, typed code, room, compliment, chat both ways, a sheet closed with Back, report, leave, delete. No crash or error in the phone's log |
-| Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach |
+| Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach. The app blocks screenshots of the room, profiles, Inbox and chats, so those frames are black for the owner too |
+| **Not verified by any run** | how fonts, icon and splash look on Android; scanning a real QR code; haptics; notifications; TalkBack; a real phone |
+
+Review: bug and safety found 5 important and 9 minor, design 3 important and 10 minor, none critical. The important ones: the demo APK
+had never been started; the crash check missed native crashes and most errors, and read only the end of the log; Back was not checked
+from tabs; safe areas were neither checked nor listed; a test would fail once the real identity is filled in; friends could not reach
+the demo; the demo promised a reviewer it does not have. Run 9's "no crash" was therefore only as strong as the old check.
