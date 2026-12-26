@@ -1,8 +1,7 @@
 appId: ${APP_ID}
 ---
-# Each full box moves on to the next.
+# No tap: the first box has the cursor already. Each full box moves on to the next.
 - waitForAnimationToEnd
-- tapOn: "Day"
 - inputText: "05"
 - inputText: "03"
 - inputText: "2003"
@@ -10,7 +9,8 @@ appId: ${APP_ID}
 - tapOn: "Continue"
 - tapOn: "Yes, I am.*"
 - extendedWaitUntil: { visible: "Your.first.name", timeout: 20000 }
-- tapOn: "First name"
+- waitForAnimationToEnd
+# No tap: the field has the cursor and the keyboard already.
 - inputText: "Maya"
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "You.and.who.you.see", timeout: 20000 }

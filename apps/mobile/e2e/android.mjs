@@ -59,6 +59,7 @@ try {
   const email = uniqueEmail('maya');
   const steps = async () => {
     if (!await flow('01-sign-up', { EMAIL: email })) return;
+    await expectCursor('Code');
     if (!await flow('02a-code', { CODE: await mailCode(email) })) return;
     await expectCursor('Day');
     expectScreenshots(true, 'the birth date');

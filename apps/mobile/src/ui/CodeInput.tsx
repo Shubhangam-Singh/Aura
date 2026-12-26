@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { noRing, type InputRef } from './Field';
 import { T } from './Text';
 import { color, radius, space } from './theme';
+import { useFirstFocus } from './useFirstFocus';
 
 const LENGTH = 6;
 
@@ -10,6 +11,7 @@ const LENGTH = 6;
 export function CodeInput({ value, onChange, bad }: { value: string; onChange: (digits: string) => void; bad?: boolean }) {
   const input = useRef<InputRef>(null);
   const [focused, setFocused] = useState(false);
+  const first = useFirstFocus(input, true);
   return (
     <Pressable onPress={() => input.current?.focus()} accessible={false} style={{ height: 60 }}>
       <View style={styles.row} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -19,7 +21,7 @@ export function CodeInput({ value, onChange, bad }: { value: string; onChange: (
           </View>
         ))}
       </View>
-      <TextInput ref={input} value={value} accessibilityLabel="Code" autoFocus keyboardType="number-pad" autoComplete="one-time-code"
+      <TextInput ref={input} value={value} accessibilityLabel="Code" autoFocus={first} keyboardType="number-pad" autoComplete="one-time-code"
         textContentType="oneTimeCode" caretHidden selectionColor="transparent" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
         // Pasting "123 456" works too.
         onChangeText={(text) => onChange(text.replace(/\D/g, '').slice(0, LENGTH))} style={[styles.input, noRing]} />

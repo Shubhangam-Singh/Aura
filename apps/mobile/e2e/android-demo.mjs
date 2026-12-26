@@ -7,6 +7,7 @@ try {
   const steps = async () => {
     if (!await flow('demo')) return;
     if (!await flow('01-sign-up', { EMAIL: 'maya@example.invalid' })) return;
+    await expectCursor('Code');
     if (!await flow('02a-code', { CODE: '123456' })) return;
     await expectCursor('Day');
     expectScreenshots(true, 'the birth date');

@@ -1,8 +1,9 @@
-import { useState, type ComponentRef, type Ref } from 'react';
+import { useImperativeHandle, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import { Icon } from './Icon';
 import { T } from './Text';
 import { color, control, font, radius, space } from './theme';
+import { useFirstFocus } from './useFirstFocus';
 
 export type InputRef = ComponentRef<typeof TextInput>;
 type Props = Omit<TextInputProps, 'ref'> & { label: string; error?: string | null; hint?: string;
@@ -15,14 +16,18 @@ type Props = Omit<TextInputProps, 'ref'> & { label: string; error?: string | nul
 /** Our border shows the focus, so the browser's own ring would be a second one. */
 export const noRing = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
 
-export function Field({ label, hideLabel, bad, error, hint, style, ref, editable = true, onFocus, onBlur, ...rest }: Props) {
+export function Field({ label, hideLabel, bad, error, hint, style, ref, editable = true, autoFocus = false, onFocus, onBlur, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
+  const input = useRef<InputRef>(null);
+  useImperativeHandle(ref, () => input.current!);
+  const first = useFirstFocus(input, autoFocus && editable);
   return (
     <View style={{ gap: space.xs }}>
       {hideLabel ? null : <T variant="small" aria-hidden>{label}</T>}
       <View>
         <TextInput
-          ref={ref}
+          ref={input}
+          autoFocus={first}
           accessibilityLabel={label}
           accessibilityHint={hint}
           accessibilityState={{ disabled: !editable }}

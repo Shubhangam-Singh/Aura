@@ -15,7 +15,7 @@ download `emulator-run` from the run's page, or allow the host. A job that copie
 The workflow may not create releases either (`403 Resource not accessible by integration`), so the demo APK is a run artifact.
 
 Emulator, run 9: all flows passed, with a weaker log check than now. Results are in `docs/POLISH.md` section 7.
-Failed attempt: asking for the cursor again after 400 ms (`useFirstFocus`, removed). The cause was `Settle`, see `docs/POLISH.md`.
+First fields on Android: the lost cursor came from `Settle` (`collapsable={false}`), the closed keyboard from the field before (`useFirstFocus`).
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.

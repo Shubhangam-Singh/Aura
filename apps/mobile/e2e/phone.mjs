@@ -63,9 +63,11 @@ export function expectInside(screen) {
   const under = nodes().filter((n) => n.app === APP_ID && n.box && (n.text || n.label) && n.box[3] > n.box[1] && (n.box[1] < top[3] || n.box[3] > bottom[1]));
   return result(!under.length, `safe areas on ${screen}: ${under.length ? under.slice(0, 5).map((n) => `${n.label || n.text} ${n.box}`).join('; ') : `everything is between ${top[3]} and ${bottom[1]}`}`);
 }
-/** Android makes the picture of a protected screen black. Our darkest colour is not black, so the two cannot be mixed up. */
+/** Android refuses a picture of a protected screen, or makes it black. Our darkest colour is not black, so neither can be mixed up. */
 export function expectScreenshots(allowed, screen) {
-  const raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1 << 26 });
+  let raw = Buffer.alloc(0);
+  try { raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* refused */ }
+  if (raw.length < 1000) return result(!allowed, `screenshots of ${screen} are blocked (the phone gave no picture)`);
   const [width, height] = [raw.readUInt32LE(0), raw.readUInt32LE(4)];
   const start = raw.length - width * height * 4;
   let lit = 0;

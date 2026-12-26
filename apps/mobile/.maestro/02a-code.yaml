@@ -1,5 +1,4 @@
 appId: ${APP_ID}
 ---
-- tapOn: "Code"
 - inputText: ${CODE}
 - extendedWaitUntil: { visible: "When.were.you.born.*", timeout: 30000 }
