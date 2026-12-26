@@ -40,10 +40,20 @@ function sayScreen() {
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
     const xml = adb('shell', 'cat', '/sdcard/ui.xml');
     const cursor = [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]).find((n) => / focused="true"/.test(n) && /EditText/.test(n));
-    say(`cursor in: ${cursor ? /content-desc="([^"]*)"/.exec(cursor)?.[1] || 'a field without a name' : 'no field'}`);
+    const field = cursor ? /content-desc="([^"]*)"/.exec(cursor)?.[1] || 'a field without a name' : 'no field';
+    say(`cursor in: ${field}`);
     const words = [...xml.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
     say(`on screen: ${[...new Set(words)].join(' | ').slice(0, 900) || 'no words'}`);
+    return field;
   } catch (e) { say(`could not read the screen: ${String(e.message).split('\n')[0]}`); }
+}
+/** A screen that asks for something is ready to be typed in: no tap needed first. */
+async function expectCursor(name) {
+  await sleep(2000);
+  const field = sayScreen();
+  const ok = field === name;
+  say(`${ok ? 'PASS' : 'FAIL'} the cursor is in ${name}`);
+  if (!ok) failed++;
 }
 /** What a person would want to know first: the words on screen, the app's own log, and what the code server said. */
 function explain() {
@@ -140,7 +150,7 @@ try {
     if (!flow('01-sign-up', { EMAIL: email })) return;
     await sleep(1000);
     if (!flow('02a-code', { CODE: await mailCode(email) })) return;
-    sayScreen(); // where is the cursor when the birth date opens?
+    await expectCursor('Day');
     if (!flow('02-onboarding')) return;
     // The system photo picker: the newest picture, then "Done" or "Crop".
     await sleep(3000);
@@ -162,7 +172,11 @@ try {
     const vik = await quickMember('Vik', 'man');
     await serviceClient.storage.from('photos').upload(`${vik.id}/main.jpg`, photoWithExif(), { contentType: 'image/jpeg' });
     await join(vik, event);
-    if (!flow('04-join', { EVENT_CODE: await currentCode(event) })) return;
+    if (!flow('04a-scan')) return;
+    await expectCursor('Event code');
+    const before = await currentCode(event);
+    const fresh = await until('a fresh code', async () => { const c = await currentCode(event); return c !== before && c; }, 40_000);
+    if (!flow('04-join', { EVENT_CODE: fresh })) return;
     if (!flow('05-compliment')) return;
     const [c] = await until('the compliment', async () => { const list = await rpc(vik, 'get_inbox_compliments'); return list.length && list; });
     const { match_id } = await rpc(vik, 'respond_to_compliment', { p_id: c.id, p_accept: true });
