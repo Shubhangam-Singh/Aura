@@ -5,9 +5,10 @@ Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 
 
 ## Next step
 Pull request 5. Both second reviews are fixed. Still to do: read "Emulator test" 51886079446 and the first walk through a demo file,
-"Demo app" 51886064791; build the demo **once more** from the newest commit, because the app changed; give nobody a link as "tested"
-before `android-demo.mjs` passes for that very file (the owner has the untested build of run 51879873273 and knows it). Then put the
-new link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a fresh clone, and send the final report.
+"Demo app" 51886064791 (it will stop at the event code, a mistake of the flow, fixed since). The **final demo build is run
+51888219632** (commit a28ad47). When its build job is done, walk through that very file with the newest flows: start the workflow with
+`what=demo` and `build_from=51888219632`. Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md`
+section 9 on a fresh clone, and send the final report. The owner has the untested build of run 51879873273 and knows it.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can

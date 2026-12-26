@@ -37,7 +37,7 @@ appId: ${APP_ID}
 - extendedWaitUntil: { visible: "Point at the code.*", timeout: 20000 }
 - tapOn: "Type the code"
 - extendedWaitUntil: { visible: "Event code", timeout: 20000 }
-- assertVisible: "This is the demo.*PARTY NGHT7.*"
+- assertVisible: "This is the demo.*PARTY.NGHT7.*" # the app joins the last two short words with a no-break space
 - tapOn: "Event code"
 - inputText: "PARTY NGHT7"
 - tapOn: "Continue"
