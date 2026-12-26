@@ -4,10 +4,9 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Pull request 5. **The exact demo APK crashed when the emulator started it** (run 51879873273). Very likely only there: `SoLoader` looks
-for x86_64 code on the emulator and the file had only phone code. The workflow now puts x86_64 in the same file. Still to do: read run
-51883975562 (prints the whole reason), read "Emulator test" 51882541264 (stricter checks, keyboard fix), build the demo again, and
-give nobody a link before `android-demo.mjs` passes. Then put the new link in `README.md`, merge, work through `FINAL_POLISH.md`
+Pull request 5. The demo APK crashed on the emulator only because the file had no x86_64 code (confirmed, `docs/POLISH.md` section 7);
+now it has. Still to do: read "Emulator test" 51882541264 (stricter checks, keyboard fix) and the new "Demo app" run, and give nobody
+a link before `android-demo.mjs` passes. Then put the new link and size in `README.md`, merge, work through `FINAL_POLISH.md`
 section 9 on a fresh clone, and send the final report.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
