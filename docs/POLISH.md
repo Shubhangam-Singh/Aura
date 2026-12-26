@@ -135,4 +135,5 @@ Workflow: `.github/workflows/android.yml`, started by hand only, included runner
 | Emulator run 5 | sign-up passes. At the birth date the first box did not have the cursor, so the typed digits were lost. A flaw of the app, see run 7 |
 | Emulator run 6 | onboarding, photo picker, closing and reopening, selfie camera and approval pass. Joining failed because the runner fetched the 30-second code too early; it now hands over a fresh one |
 | Emulator run 7 | joining and the compliment pass. The first fix for the cursor (asking again later) did not work and was removed. Cause: `Settle` ignores taps for 350 ms, and when that ends Android folded the view away and rebuilt the step; `collapsable={false}` keeps it. Chat failed because the runner froze during a flow, so nobody could answer |
+| Emulator run 8 | the phone's System UI froze while starting, before the app was opened. Fewer pixels, filming only once it is calm |
 | Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach |

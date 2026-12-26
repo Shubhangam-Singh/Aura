@@ -126,16 +126,22 @@ if (process.argv[2] === '--prepare') {
   process.exit(0);
 }
 let filming = true;
-const film = (async () => {
+let film = Promise.resolve();
+const startFilming = () => { film = (async () => {
   // Android records three minutes at a time.
   for (let i = 1; filming; i++) {
-    const part = spawn('adb', ['shell', 'screenrecord', '--time-limit', '175', '--bit-rate', '2000000', '--size', '540x1200', `/sdcard/run-${String(i).padStart(2, '0')}.mp4`], { stdio: 'ignore' });
+    const part = spawn('adb', ['shell', 'screenrecord', '--time-limit', '175', '--bit-rate', '1000000', '--size', '360x800', `/sdcard/run-${String(i).padStart(2, '0')}.mp4`], { stdio: 'ignore' });
     await new Promise((r) => part.on('exit', r));
     await sleep(300);
   }
-})();
+})(); };
 
 try {
+  // The same layout with fewer pixels to draw, because the emulator draws with the processor (411 x 914 points either way).
+  adb('shell', 'wm', 'size', '720x1600');
+  adb('shell', 'wm', 'density', '280');
+  // Android's own parts may be slow on a small machine. Their dialogs must not cover the app; the app's own are counted below.
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
   adb('install', '-r', '-g', '-t', process.argv[2]);
   // Permissions are asked for like on a new phone.
   try { adb('shell', 'pm', 'revoke', APP_ID, 'android.permission.CAMERA'); } catch { /* not granted */ }
@@ -145,9 +151,11 @@ try {
   adb('push', `${app}e2e/photo.jpg`, '/sdcard/Pictures/aura-photo.jpg');
   adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Pictures/aura-photo.jpg');
   await compile();
-  // Android's own parts may be slow on a small machine. Their dialogs must not cover the app; the app's own are counted below.
-  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
-  await until('a calm phone', async () => Number(adb('shell', 'cat', '/proc/loadavg').split(' ')[0]) < 3, 120_000).catch(() => say('the phone is still busy'));
+  await until('a calm phone', async () => Number(adb('shell', 'cat', '/proc/loadavg').split(' ')[0]) < 3, 240_000).catch(() => say('the phone is still busy'));
+  // A dialog of the system that was already open before they were hidden.
+  adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
+  if (/System UI isn|Process system isn|Pixel Launcher isn/.test(adb('shell', 'cat', '/sdcard/ui.xml'))) say(`the system was slow to start; its dialog was closed: ${tapText(/^(Wait|Close app)\|/)}`);
+  startFilming();
 
   const email = uniqueEmail('maya');
   const steps = async () => {
