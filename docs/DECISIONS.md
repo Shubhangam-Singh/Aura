@@ -91,3 +91,8 @@ Add only. Newest at the bottom.
 - **"New", not a number**, marks unread chats, and the Inbox tab has a dot. Nothing in the app counts attention.
 - **Web pages use the app's fonts from our own server**, so opening a page tells nobody else about it.
 - **The moderator panel opens on Reports** and shows how long the oldest item in each queue has waited.
+- **The join screen remembers the last choice** (spec: only the first join starts empty). "Ask me each time" under Me stops that for
+  good: nothing is filled in and nothing is remembered until they choose something there again.
+- **The demo app says what really happens to a picture**: it stays on the phone and nobody checks it. Only the demo app shows these lines.
+- **The Android workflow is started by hand** and makes no release: the demo file is a run artifact. It holds x86_64 code besides the
+  code for phones, so that the emulator can open the very file people download.

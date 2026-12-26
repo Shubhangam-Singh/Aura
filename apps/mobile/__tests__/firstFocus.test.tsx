@@ -14,8 +14,9 @@ describe('the first field of a screen', () => {
     const ref = createRef<InputRef>();
     await render(<Field ref={ref} label="Day" autoFocus={autoFocus} />);
     const focus = jest.spyOn(ref.current!, 'focus').mockClear(); // shared between tests
+    await act(async () => { jest.advanceTimersByTime(300); });
     const early = focus.mock.calls.length;
-    await act(async () => { jest.advanceTimersByTime(500); });
+    await act(async () => { jest.advanceTimersByTime(200); });
     return { early, focused: focus.mock.calls.length };
   }
   it('waits on Android until the field before it has gone, then takes the cursor once', async () => {

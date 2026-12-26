@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-${{ inputs.what }}
+  group: android-${{ inputs.what }}-${{ inputs.build_from }} # a second walk through a finished build does not stop a new build
   cancel-in-progress: true
 
 jobs:

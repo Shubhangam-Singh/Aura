@@ -8,15 +8,22 @@ export const OUT = `${app}test-results/${process.env.RESULTS ?? 'android'}`;
 mkdirSync(OUT, { recursive: true });
 export const APP_ID = process.env.APP_ID ?? 'com.example.aura';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
+// A frozen phone must not freeze the run: then nothing would say what happened.
+export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: args[0] === 'install' ? 400_000 : 90_000 });
 const PHONE_LOG = `${OUT}/phone.log`;
 const log = [];
+const unchecked = [];
 let failed = 0;
 export const say = (text) => { console.log(text); log.push(text); };
 export function result(ok, what) {
   say(`${ok ? 'PASS' : 'FAIL'} ${what}`);
   if (!ok) failed++;
   return ok;
+}
+/** Said again in the last line, so that "passed" never hides it. */
+function notChecked(what) {
+  unchecked.push(what);
+  say(`NOT CHECKED: ${what}`);
 }
 
 export async function until(what, check, ms = 60_000) {
@@ -58,7 +65,7 @@ export async function expectCursor(name, touched = true) {
   await sleep(2000);
   const field = sayScreen();
   result(field === name, `the cursor is in ${name}`);
-  if (!touched) return say(`NOT CHECKED: the keyboard for ${name}, because the step before did not end with a touch`);
+  if (!touched) return notChecked(`the keyboard for ${name}, because the step before did not end with a touch`);
   if (result(/mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method')), `the keyboard is open for ${name}`)) return;
   say(adb('shell', 'dumpsys', 'input').split('\n').filter((l) => /touch ?mode/i.test(l)).slice(0, 4).join('\n'));
   say(readFileSync(PHONE_LOG, 'utf8').split('\n').filter((l) => /ImeTracker|InputMethodManager/.test(l)).slice(-12).map((l) => l.slice(0, 260)).join('\n'));
@@ -88,6 +95,10 @@ export async function typeCode(code) {
 function tap({ box: [x1, y1, x2, y2] }) {
   adb('shell', 'input', 'tap', String(Math.round((x1 + x2) / 2)), String(Math.round((y1 + y2) / 2)));
 }
+/** Whether the phone answers, and shows our app. */
+function inFront() {
+  try { return new RegExp(`ResumedActivity[^\\n]*${APP_ID.replaceAll('.', '\\.')}/`).test(adb('shell', 'dumpsys', 'activity', 'activities')); } catch { return false; }
+}
 /** Nothing with words may be under the status bar at the top or the phone's own bar at the bottom. */
 export function expectInside(screen) {
   const frames = adb('shell', 'dumpsys', 'window');
@@ -96,13 +107,15 @@ export function expectInside(screen) {
   if (!top || !bottom) return result(false, `safe areas on ${screen}: the phone did not say where its bars are`);
   let all;
   try { all = nodes(); } catch (e) { return result(false, `safe areas on ${screen}: could not read the screen (${String(e.message).split('\n')[0]})`); }
+  if (!all.some((n) => n.app === APP_ID)) return result(false, `safe areas on ${screen}: the app is not on the screen`);
   const under = all.filter((n) => n.app === APP_ID && n.box && (n.text || n.label) && n.box[3] > n.box[1] && (n.box[1] < top[3] || n.box[3] > bottom[1]));
   return result(!under.length, `safe areas on ${screen}: ${under.length ? under.slice(0, 5).map((n) => `${n.label || n.text} ${n.box}`).join('; ') : `everything is between ${top[3]} and ${bottom[1]}`}`);
 }
 /** Android refuses a picture of a protected screen, or makes it black. Our darkest colour is not black, so neither can be mixed up. */
 export function expectScreenshots(allowed, screen) {
+  if (!inFront()) return result(false, `screenshots of ${screen}: the app is not on the screen`);
   let raw = Buffer.alloc(0);
-  try { raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* refused */ }
+  try { raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1 << 26, timeout: 60_000, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* refused */ }
   if (raw.length < 1000) return result(!allowed, `screenshots of ${screen} are blocked (the phone gave no picture)`);
   const [width, height] = [raw.readUInt32LE(0), raw.readUInt32LE(4)];
   const start = raw.length - width * height * 4;
@@ -216,18 +229,23 @@ export async function finish() {
   filming = false;
   try { adb('shell', 'pkill', '-2', 'screenrecord'); } catch { /* none running */ }
   await Promise.race([film, sleep(4000)]);
+  // The log must reach to this very moment, or a crash could be missing from it.
+  const end = `aura-test-end-${Date.now()}`;
+  const read = () => { try { return readFileSync(PHONE_LOG, 'utf8'); } catch { return ''; } };
+  try { adb('shell', 'log', '-t', 'AuraTest', end); } catch { /* said below */ }
+  const whole = await until('the end of the phone log', async () => read().includes(end), 15_000).catch(() => false);
   logcat?.kill();
-  await sleep(300);
-  const lines = readFileSync(PHONE_LOG, 'utf8').split('\n');
+  const lines = read().split('\n');
   const bad = lines.filter((l) => BAD.some((b) => b.test(l)));
-  result(lines.length > 500 && !bad.length, `the phone's log, ${lines.length} lines from the installation on: ${bad.length ? `\n${[...new Set(bad.map((l) => l.slice(0, 240)))].slice(0, 15).join('\n')}` : 'no crash and no error of the app'}`);
+  result(whole && !bad.length, `the phone's log, ${lines.length} lines from the installation on: ${bad.length ? `\n${[...new Set(bad.map((l) => l.slice(0, 240)))].slice(0, 15).join('\n')}`
+    : whole ? 'no crash and no error of the app' : 'it stops before the end of the run, so a crash could be missing'}`);
   const reasons = crashReasons(lines);
   if (reasons.length) say(`why it crashed:\n${reasons.join('\n')}`);
-  for (const f of adb('shell', 'ls /sdcard/run-*.mp4 2>/dev/null || true').split('\n').filter(Boolean)) {
-    try { adb('pull', f.trim(), OUT); } catch { /* cut short */ }
-  }
+  try {
+    for (const f of adb('shell', 'ls /sdcard/run-*.mp4 2>/dev/null || true').split('\n').filter(Boolean)) adb('pull', f.trim(), OUT);
+  } catch { /* cut short */ }
   for (const f of readdirSync(OUT)) if (/^(\d\d|demo)-.*\.png$/.test(f)) { mkdirSync(`${OUT}/screens`, { recursive: true }); renameSync(`${OUT}/${f}`, `${OUT}/screens/${f}`); }
-  say(failed ? `${failed} failed` : 'all flows passed');
+  say(failed ? `${failed} failed` : `all flows passed${unchecked.length ? `, but not checked: ${unchecked.join('; ')}` : ''}`);
   writeFileSync(`${OUT}/summary.txt`, `${log.join('\n')}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`\n${log.join('\n')}\n\`\`\`\n`, { flag: 'a' });
   return failed;

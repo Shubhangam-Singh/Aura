@@ -24,7 +24,7 @@ if grep -rlaE "$wanted" "$dir"; then
 fi
 # A device loads the app's own code from the folder of its processor. Without it the app closes at once when opened.
 for abi in arm64-v8a armeabi-v7a x86_64; do
-  if ! ls "$dir/lib/$abi/libreactnative.so" "$dir/lib/$abi"/libhermes*.so >/dev/null 2>&1; then
+  if [ ! -s "$dir/lib/$abi/libreactnative.so" ] || [ ! -s "$dir/lib/$abi/libhermesvm.so" ]; then
     echo "the app's own code for $abi is missing"
     exit 1
   fi

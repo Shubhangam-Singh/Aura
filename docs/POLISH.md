@@ -151,3 +151,10 @@ the demo; the demo promised a reviewer it does not have. Run 9's "no crash" was 
 Second round, design: nothing critical, 4 important, 5 minor, all fixed. The demo still said "Send for checking" and "Checked"; steps
 for friends started with a zip they do not have; a sheet on a small phone was cut off above an empty strip; two of the pictures for
 the final report did not compare like with like.
+
+Second round, code: nothing critical, 4 important, 6 minor, all fixed. Two were flaws of the app and the website, made on the same day:
+"Ask me each time" lasted for one event only (now `ask` in `prefs.ts`, app test), and in the moderator panel the page jumped up every
+20 seconds while someone was writing (now only the row of tabs moves; journey 12 writes a note and waits for the refresh). Two were weak
+tests: the crash check passed when the phone's log stopped early (now it must reach an end marker), and a website test would have
+failed once the real identity is filled in. Limit: in the demo, a release build, React Native does not report rejected promises, so
+its walk cannot see those; the emulator test, a development build, can.

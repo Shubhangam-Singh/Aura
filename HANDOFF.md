@@ -4,11 +4,10 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Pull request 5. Second review: design done and fixed (the demo no longer promises a check, sheets scroll to the edge), code review
-pending. Still to do: read "Emulator test" 51886079446 (types the code like a person) and "Demo app" 51886064791 (first walk through
-the exact file), then **build the demo once more**, because its wording changed after 51886064791. Give nobody a link before
-`android-demo.mjs` passes. Then put the new link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a fresh clone,
-and send the final report. The demo's crash on the emulator (no x86_64 code) is fixed, see `docs/POLISH.md` section 7.
+Pull request 5. Both second reviews are fixed. Still to do: read "Emulator test" 51886079446 and the first walk through a demo file,
+"Demo app" 51886064791; build the demo **once more** from the newest commit, because the app changed; give nobody a link as "tested"
+before `android-demo.mjs` passes for that very file (the owner has the untested build of run 51879873273 and knows it). Then put the
+new link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a fresh clone, and send the final report.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
@@ -28,7 +27,7 @@ First fields on Android: the lost cursor came from `Settle` (`collapsable={false
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 5, mobile 91) | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 5, mobile 96) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | All 12 journeys and the break-it list, real local server | pass, 3 times in a row | 2026-12-25 |

@@ -179,6 +179,17 @@ try {
   await shot(admin, 'report-queue');
   await admin.getByRole('button', { name: /^Review: Threats/ }).click();
   await admin.getByText('“Said something scary”').waitFor();
+  // The numbers refresh every 20 seconds. Someone who is writing further down, here on a phone, stays where they are.
+  const wide = admin.viewportSize();
+  await admin.setViewportSize({ width: 390, height: 600 });
+  await admin.getByLabel('What you decided').scrollIntoViewIfNeeded();
+  await admin.getByLabel('What you decided').fill('Still writing');
+  const writingAt = await admin.evaluate(() => window.scrollY);
+  assert.ok(writingAt > 200, `the note is further down (${writingAt})`);
+  await admin.waitForResponse((r) => r.url().includes('/rpc/admin_counts'), { timeout: 30_000 });
+  await admin.waitForTimeout(400);
+  assert.equal(await admin.evaluate(() => window.scrollY), writingAt, 'the page stays where it was while the numbers refresh');
+  await admin.setViewportSize(wide);
   await admin.getByRole('button', { name: 'Suspend' }).click();
   await admin.getByText('Write a reason first.').waitFor();
   await admin.getByLabel('Reason (needed for every action)').fill('Threat confirmed');
