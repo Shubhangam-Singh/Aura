@@ -1,13 +1,13 @@
 # Handoff
 
 Updated: 2026-12-26 UTC by Claude Code
-Branch: polish/final   Phase: FINAL_POLISH section 9   Pull requests 2 to 5 are merged
+Branch: main   Phase: FINAL_POLISH is complete   Pull requests 2 to 6 are merged
 
 ## Next step
-`FINAL_POLISH.md` section 9, last round. The final demo file (run 51888219632, artifact 17889408966, linked in `README.md`) passes its whole
-walk (run 51896369093); it is older than the last two small app fixes, which do not matter with made-up people. Still to do: all checks on
-a fresh clone of this branch, and the workflow "Emulator test" 51896872487. Then write the results below, merge pull request 6, and
-send the final report. After that, stop: `FINAL_POLISH.md` says not to keep adjusting.
+The polish pass is done: every item of its stop list is met (`docs/POLISH.md`, section 9). Do not keep adjusting. What is left belongs to the
+owner: `docs/PILOT.md`, and "Waiting on the owner" below. When a phone test finds something, write it here and fix it on a new branch.
+
+The final demo app is run 51888219632 (artifact 17889408966, linked in `README.md`, until 26 March 2027).
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
@@ -15,28 +15,26 @@ download `emulator-run` from the run's page, or allow the host. A job that copie
 
 The workflow may not create releases either (`403 Resource not accessible by integration`), so the demo APK is a run artifact.
 
-Emulator, run 9: all flows passed, with a weaker log check than now. Results are in `docs/POLISH.md` section 7.
+Emulator: every flow and check passes (run 51896872487). All runs are listed in `docs/POLISH.md` section 7.
 First fields on Android: the lost cursor came from `Settle` (`collapsable={false}`), the closed keyboard from the field before (`useFirstFocus`).
 
 ## Status
-- Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
-- Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
+- Phases 0 to 8 and the polish pass (`FINAL_POLISH.md`) are on `main`. `docs/POLISH.md` lists every item with its test.
 - `pnpm e2e [times]` runs all journeys. `apps/mobile/e2e/capture.mjs` takes pictures of 99 states from the demo (`AXE=1` adds accessibility checks).
 
 ## Checks
 | Check | Result | When |
 |---|---|---|
-| Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 5, mobile 99) | pass | 2026-12-25, fresh clone |
-| Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
-| API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
-| All 12 journeys and the break-it list, real local server | pass, 3 times in a row | 2026-12-25 |
-| Accessibility (axe), app and website | clean | 2026-12-25 |
-| Android JavaScript bundle | compiles in CI | 2026-12-25 |
+| Typecheck, lint, secret scan | pass | 2026-12-26, fresh clone |
+| Unit tests (shared 25, web 5, mobile 99) | pass | 2026-12-26, fresh clone |
+| Database tests (pgTAP, local Supabase) | 371 pass, before and after the others | 2026-12-26, fresh clone |
+| API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-26, fresh clone |
+| All 12 journeys and the break-it list, real local server | 66 of 66, website 3 of 3, three times in a row | 2026-12-26, fresh clone |
+| Accessibility (axe), 99 app states at two sizes, 17 website screens | clean | 2026-12-26, fresh clone |
+| Android flows on an emulator, Android 14 | pass | 2026-12-26 |
+| The demo APK, opened and walked through on the emulator | pass | 2026-12-26 |
 | Load test, 300 joins in 5 minutes, local | p95 join 34 ms, no errors | 2026-12-25 |
-| Secret scan | clean | 2026-12-25 |
-| Android flows on an emulator, Android 14 (run 12) | pass | 2026-12-26 |
-| Real phone, iPhone, EAS build, hosted project | **not run** | |
+| Real phone, iPhone, EAS build, hosted project, real email | **not run** | |
 
 ## Faked or temporary
 - `packages/shared/src/identity.json`: placeholder support email and bundle ID.
@@ -46,7 +44,7 @@ First fields on Android: the lost cursor came from `Settle` (`collapsable={false
 
 ## Known problems
 - None open that are critical or important. Minor ones and unverified items: `docs/REVIEW.md`.
-- The last review round's fixes (report counting) are tested but were not re-reviewed.
+- The very last fixes (the choice shown in the Me tab, the spinner) are tested but were not reviewed again.
 - Here only: `public.ecr.aws` is blocked (`export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`), `expo install`
   needs `EXPO_OFFLINE=1`, and Docker is started with `dockerd &`.
 

@@ -145,6 +145,7 @@ Workflow: `.github/workflows/android.yml`, started by hand only, included runner
 | Second walk (51892462351), the **final demo file** (build 51888219632, artifact 17889408966) | passes up to and with the room: event code, joining, safe areas, screenshots blocked, no crash or error in 67,604 lines of the phone's log. It stopped after the compliment because the flow looked for "You said", which the demo replaces by "Open chat" after five seconds; the flow now waits for that |
 | Third walk (51894347451), the **final demo file** | **passes every flow from sign-up to two chats**: the compliment, Kabir's hi and his answer, Riya's compliment; no crash or error in 66,521 lines of the phone's log. The safe area check failed by its own mistake: Android also lists bars from before the screen size was changed, and the check took the first. Its passes in run 12 and in the second walk were measured against such old bars and count for nothing; those in runs 10 and 11 fit the screen. It now compares only bars that fit |
 | Fourth walk (51896369093), the **final demo file**, corrected check | **everything passes**: every flow from sign-up to two chats, cursor and keyboard for the code, the birth date and the first name, safe areas in the room and a chat (720 x 1600, bars at 42 and 1558), screenshots blocked, no crash or error in 72,739 lines of the phone's log |
+| Last emulator run (51896872487, commit 5a1bad1) | **everything passes**: every flow; cursor and keyboard for the code, the birth date, the first name and the event code; safe areas on Home, the room and a chat (720 x 1600, bars at 42 and 1558); screenshots possible at the birth date, blocked in the room and a chat; Back from a chat, Me and Inbox; the account gone from the server; no crash or error in 101,709 lines of the phone's log |
 | Two runs without a result | 51895275222 was stopped because its safe area check was wrong; 51896367377 never started the phone, because another connection on GitHub's machine had the database's port (`address already in use`). The workflows now keep those ports free |
 | Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach. The app blocks screenshots of the room, profiles, Inbox and chats, so those frames are black for the owner too |
 | **Not verified by any run** | how fonts, icon and splash look on Android; scanning a real QR code; haptics; notifications; TalkBack; a real phone |
@@ -176,3 +177,24 @@ the room when a photo is replaced, which it does not do; the Android scripts had
 Found by the last accessibility run: the turning circle in a busy button had no name for screen readers, seen only when a picture fell
 into that half second. Every spinner is now skipped by them, because what it stands in already says that it is busy (`Spinner.tsx`), and
 a busy button is one of the photographed states (`email-busy`; it fails without the fix).
+
+## Section 9: the stop list
+Checked on 2026-12-26 on a fresh clone of commit a0cdcc4. After it, only documents changed.
+
+| Item | Result |
+|---|---|
+| Every bug in section 2 fixed, with a test | done, table in section 2 |
+| Every screen and every state | done, tables in sections 4 and 5; 99 states photographed at two sizes |
+| All 12 journeys, three times in a row | pass: 22 tests, 66 of 66, and the website journey 3 of 3 |
+| Typecheck, lint, secret scan | pass |
+| Unit tests | pass: 129 (shared 25, website 5, app 99) |
+| Database and server tests, in any order | pass: 371 and 11; on the data the journeys left behind, after a reset, and in turns |
+| Accessibility rules | pass: 99 app states at 390 and 320 px, 17 website screens |
+| Android emulator | passes: run 51896872487 on commit 5a1bad1. After it, only what a screen reader hears of a busy button changed |
+| Demo APK | can be downloaded (link in `README.md`); run 51896369093 opened that very file and passed. It is older than the last two small fixes |
+| Reviewers | nothing critical or important open. The last important finding was fixed after the third and last round: tested, not reviewed again |
+| Placeholders, icons, console | none left by us. On purpose: the support address and the legal drafts, which are the owner's; a store build refuses the placeholder address |
+| Documents | `README.md`, `HANDOFF.md`, `docs/REVIEW.md`, `docs/PILOT.md` match the app |
+
+**Not verified:** any real phone or iPhone, real email and notifications, a hosted server, scanning a printed or projected QR code, TalkBack,
+haptics, and how it looks on Android (the emulator's pictures could not be opened from the coding session).
