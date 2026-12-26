@@ -47,8 +47,8 @@ The seeded "Demo Fest" admits only `@college.test` addresses, so sign up as `you
 **Aura Demo** is a separate app with made-up people. It has no server, no keys, and sends nothing anywhere.
 
 1. In the phone's browser, sign in to GitHub (the repository is private) and open the newest demo build:
-   https://github.com/Shubhangam-Singh/Aura/actions/runs/51876756423/artifacts/17884359270
-   It downloads `aura-demo-apk.zip` (28 MB). The link works for 90 days.
+   https://github.com/Shubhangam-Singh/Aura/actions/runs/51888219632/artifacts/17889408966
+   It downloads `aura-demo-apk.zip` (40 MB, the app itself is 93 MB). The link works until 26 March 2027.
 2. Open the zip in the phone's **Files** app (tap **Extract** if it asks) and tap `aura-demo.apk`. Android asks once whether Files
    may install apps: allow it, go back and tap **Install**.
 3. If Play Protect warns that it does not know the app, choose **More details**, then **Install anyway**. It is signed with a test key.

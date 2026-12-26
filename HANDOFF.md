@@ -4,11 +4,10 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Pull request 5. Both second reviews are fixed, and the full emulator test passes (run 51886079446, commit ef3a488; run it once more on
-`main` at the end, because the app's JavaScript changed a little after it). The **final demo build is run 51888219632** (commit
-a28ad47). It is built (artifact 17889408966), and run 51892462351 walked
-through that very file up to the room; the rest runs again with a corrected flow (run 51894347451). Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a
-fresh clone, and send the final report. The owner has the untested build of run 51879873273 and knows it.
+Pull request 5 (section 7) is merged. Now `FINAL_POLISH.md` section 9, on a fresh clone of `main`: typecheck, lint, all tests in any
+order, `pnpm e2e 3`, accessibility, and the workflow "Emulator test" once on `main`. The final demo file is run 51888219632 (artifact
+17889408966, linked in `README.md`); run 51894347451 walks through that very file from sign-up to a chat. Then write the results into
+the table below and `docs/POLISH.md`, and send the final report. If a check finds a flaw, fix it and repeat what it touches.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
