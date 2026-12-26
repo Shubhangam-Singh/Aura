@@ -1,15 +1,16 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { errorMessage, type IconName } from '@aura/shared';
 import { OfflineError } from '../lib/api';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import { Spinner } from './Spinner';
 import { T } from './Text';
 import { color, radius, space } from './theme';
 
 export function Loading({ label }: { label: string }) {
   return (
     <View style={styles.box} accessible accessibilityRole="progressbar" accessibilityLabel={label}>
-      <ActivityIndicator color={color.marigold} size="large" />
+      <Spinner tint={color.marigold} large />
       <T variant="small" center>{label}</T>
     </View>
   );

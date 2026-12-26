@@ -5,7 +5,7 @@ never run where it matters (usually a phone or a hosted project). **owner** = ne
 
 Tests: `db/NNN` = `supabase/tests/NNN_*`; `api/x` = `supabase/tests-api/x`; `app` = `apps/mobile/__tests__`;
 `shared`, `web` = unit tests; `walk` = `apps/mobile/e2e/journeys` (`pnpm e2e`); `admin` = `apps/web/e2e/web-admin.mjs`;
-`states` = `apps/mobile/e2e/capture.mjs`, 98 states with accessibility checks;
+`states` = `apps/mobile/e2e/capture.mjs`, 99 states with accessibility checks;
 `emu` = `apps/mobile/.maestro` with `e2e/android.mjs` on an Android 14 emulator. How the finished look was checked: `docs/POLISH.md`.
 An emulator is not a phone: nothing here has been tried on a real one.
 `rooms` etc. under Where are folders in `apps/mobile/src/features`.
@@ -43,7 +43,7 @@ An emulator is not a phone: nothing here has been tried on a real one.
 | Safety tip once, menu actions | `chat` | walk | verified |
 | Safety centre, share plan, emergency dialler | `safety` | app, walk | verified (share sheet not verified) |
 | Settings: edit, notifications, defaults, legal, support, export, delete | `settings` | walk, db/070, api/journey | export and delete verified; notifications **not verified** |
-| Loading, empty, error, offline states | `ui/States`, `ui/Skeleton` | app, walk, states | verified, 98 states |
+| Loading, empty, error, offline states | `ui/States`, `ui/Skeleton` | app, walk, states | verified, 99 states |
 
 ## Design (spec 5)
 | Requirement | Status |

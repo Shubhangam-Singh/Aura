@@ -4,10 +4,10 @@ Updated: 2026-12-26 UTC by Claude Code
 Branch: polish/final   Phase: FINAL_POLISH section 9   Pull requests 2 to 5 are merged
 
 ## Next step
-`FINAL_POLISH.md` section 9. The third review found one more important flaw (an old choice in the Me tab), fixed on this branch. All checks
-run again on a fresh clone, and the workflow "Emulator test" on this branch. The final demo file is run 51888219632 (artifact
-17889408966, linked in `README.md`); it is older than that fix, which matters only with real people. Run 51896369093 walks through it
-once more with the corrected safe area check. Then write the results below and in `docs/POLISH.md`, merge, and send the final report.
+`FINAL_POLISH.md` section 9, last round. The final demo file (run 51888219632, artifact 17889408966, linked in `README.md`) passes its whole
+walk (run 51896369093); it is older than the last two small app fixes, which do not matter with made-up people. Still to do: all checks on
+a fresh clone of this branch, and the workflow "Emulator test" 51896872487. Then write the results below, merge pull request 6, and
+send the final report. After that, stop: `FINAL_POLISH.md` says not to keep adjusting.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
@@ -21,7 +21,7 @@ First fields on Android: the lost cursor came from `Settle` (`collapsable={false
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
 - Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
-- `pnpm e2e [times]` runs all journeys. `apps/mobile/e2e/capture.mjs` takes pictures of 98 states from the demo (`AXE=1` adds accessibility checks).
+- `pnpm e2e [times]` runs all journeys. `apps/mobile/e2e/capture.mjs` takes pictures of 99 states from the demo (`AXE=1` adds accessibility checks).
 
 ## Checks
 | Check | Result | When |

@@ -82,7 +82,7 @@ Android credentials when EAS asks, and set the function secret `PUSH_PROVIDER=ex
     pnpm secrets:scan
     # These need Playwright once: npm install -g playwright && playwright install chromium
     pnpm e2e 3                                  # all 12 journeys and the break-it list, three times, real local server
-    AXE=1 node apps/mobile/e2e/capture.mjs /tmp/shots 390x844,320x640   # pictures and accessibility of 98 states (demo server on 8082)
+    AXE=1 node apps/mobile/e2e/capture.mjs /tmp/shots 390x844,320x640   # pictures and accessibility of 99 states (demo server on 8082)
     node apps/mobile/e2e/perf.mjs               # 300 people on a slow processor
     node scripts/load-test.mjs 300 300          # 300 people over 5 minutes, server side
 
