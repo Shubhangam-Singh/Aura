@@ -8,7 +8,7 @@ import { open } from '../../lib/open';
 import { loadJoinDefaults, saveJoinDefaults, type JoinDefaults } from '../../lib/prefs';
 import { enablePush, pushState, type PushState } from '../../lib/push';
 import { useMe, useMediaUrls } from '../../lib/queries';
-import { Choice, Confirm, ErrorState, ListSkeleton, Portrait, Row, Screen, Section, Sheet, space, T, useToast } from '../../ui';
+import { Button, Choice, Confirm, ErrorState, ListSkeleton, Portrait, Row, Screen, Section, Sheet, space, T, useToast } from '../../ui';
 import { vibes } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { useDownload } from './useDownload';
@@ -48,7 +48,7 @@ export function Me() {
 
   function setDefault(patch: Partial<JoinDefaults>) {
     tick();
-    const next: JoinDefaults = { ...defaults, ...patch };
+    const next: JoinDefaults = { ...defaults, ask: false, ...patch };
     setDefaults(next);
     void saveJoinDefaults(userId, next);
   }
@@ -97,13 +97,16 @@ export function Me() {
       </Section>
 
       <Sheet visible={defaultsOpen} title="When I join a room" onClose={() => { setDefaultsOpen(false); if (defaults !== opened.current) toast('Saved'); }}>
-        <T variant="small">Picked for you on the join screen. You can always change it there.</T>
+        <T variant="small">
+          {defaults?.ask ? 'We ask at every event. Choose something here to have it filled in.' : 'Filled in when you join, and you can change it there. Your last choice is remembered.'}
+        </T>
         <T variant="strong">Who can see you</T>
         <Choice icon="open" label="Open" selected={defaults?.visibility === 'open'} onPress={() => setDefault({ visibility: 'open' })} />
         <Choice icon="quiet" label="Quiet" selected={defaults?.visibility === 'quiet'} onPress={() => setDefault({ visibility: 'quiet' })} />
         <T variant="strong">What they see</T>
         <Choice icon="photo" label="Show my photo" selected={defaults?.photo === 'photo'} onPress={() => setDefault({ photo: 'photo' })} />
         <Choice icon="aura" label="Aura only" selected={defaults?.photo === 'aura'} onPress={() => setDefault({ photo: 'aura' })} />
+        {defaults?.ask ? null : <Button title="Ask me each time" kind="secondary" onPress={() => setDefault({ visibility: undefined, photo: undefined, ask: true })} />}
       </Sheet>
       <Confirm visible={ask === 'signout'} title="Sign out?" body="You leave any room you are in. Your chats are here when you come back."
         action="Sign out" busy={busy} error={error} onClose={() => setAsk(null)} onConfirm={() => void run(() => api.signOut())} />

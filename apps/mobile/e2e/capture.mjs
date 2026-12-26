@@ -1,5 +1,6 @@
 // Pictures of every screen in every state, from the demo. Also reports console problems and content that sticks out sideways.
 // Needs: EXPO_PUBLIC_DEMO_MODE=1 pnpm --filter @aura/mobile exec expo start --web --port 8082
+// Set SHARP=2 for pictures people will look at.
 // Set AXE=1 to also run the accessibility checks on every state, contrast included.
 // Run:   node apps/mobile/e2e/capture.mjs <folder> [390x844,320x640] [part of a name] [text scale, such as 2]
 import { createRequire } from 'node:module';
@@ -82,7 +83,8 @@ const SHOTS = [
   ['room-long', '/home?demo=long'],
   ['room-loading', '/home?demo=room&net=slow', async (h) => h.wait(3600)],
   ['room-visibility', '/home?demo=room', async (h) => h.tap(/^You are Open|^Open\./)],
-  ['person', '/person/demo-1?demo=room'],
+  ['person', '/person/demo-3?demo=room'],
+  ['person-matched', '/person/demo-1?demo=room'],
   ['person-aura', '/person/demo-5?demo=room'],
   ['person-long', '/person/demo-0?demo=long'],
   ['person-sent', '/person/demo-11?demo=room'],
@@ -199,7 +201,7 @@ await Promise.all(sizes.split(',').map(async (size) => {
     // A context each, so nothing saved by one state shows up in another.
     while (queue.length) {
       const shot = queue.shift();
-      const context = await browser.newContext({ viewport: { width, height }, permissions: ['camera'], reducedMotion: 'reduce' });
+      const context = await browser.newContext({ viewport: { width, height }, permissions: ['camera'], reducedMotion: 'reduce', deviceScaleFactor: Number(process.env.SHARP) || 1 });
       await take(size, shot, context);
       await context.close();
     }

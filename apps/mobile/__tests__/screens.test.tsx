@@ -110,6 +110,37 @@ test('join: nothing is preselected the first time', async () => {
   await waitFor(() => expect(joinEvent).toHaveBeenCalledWith('t', 'quiet', 'photo'));
 });
 
+test('join: the last choice is remembered, and "Ask me each time" lasts for every event after it', async () => {
+  params.mockReturnValue({ code: DEMO_CODE });
+  const chosen = () => screen.getAllByRole('radio').filter((r) => r.props.accessibilityState.checked).map((r) => r.props.accessibilityLabel);
+  const joinAs = async (visibility: RegExp) => {
+    await fireEvent.press(screen.getByRole('radio', { name: visibility }));
+    await fireEvent.press(screen.getByRole('radio', { name: /^Show my photo/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Join' }));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/home'));
+    jest.mocked(router.dismissTo).mockClear();
+  };
+  // The first event, then the second: filled in.
+  await show(<Join />, member());
+  await screen.findByRole('button', { name: 'Join' });
+  await joinAs(/^Open/);
+  await show(<Join />, member());
+  await screen.findByRole('button', { name: 'Join' });
+  await waitFor(() => expect(chosen()).toHaveLength(2));
+  // They ask to be asked.
+  await show(<Me />, member());
+  await fireEvent.press(await screen.findByRole('button', { name: /^When I join a room/ }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Ask me each time' }));
+  // The next event, and the one after that: nothing is filled in.
+  for (const visibility of [/^Quiet/, /^Open/]) {
+    await show(<Join />, member());
+    await screen.findByRole('button', { name: 'Join' });
+    await act(async () => {}); // what was saved has been read
+    expect(chosen()).toEqual([]);
+    await joinAs(visibility);
+  }
+});
+
 test('join: a bad code explains itself', async () => {
   params.mockReturnValue({ code: 'ABCDEFGHJK' });
   await show(<Join />, member());

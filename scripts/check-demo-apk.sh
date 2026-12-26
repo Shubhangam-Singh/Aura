@@ -22,6 +22,14 @@ if grep -rlaE "$wanted" "$dir"; then
   echo "a server address or key is inside"
   exit 1
 fi
+# A device loads the app's own code from the folder of its processor. Without it the app closes at once when opened.
+for abi in arm64-v8a armeabi-v7a x86_64; do
+  if [ ! -s "$dir/lib/$abi/libreactnative.so" ] || [ ! -s "$dir/lib/$abi/libhermesvm.so" ]; then
+    echo "the app's own code for $abi is missing"
+    exit 1
+  fi
+  echo "$abi: $(find "$dir/lib/$abi" -name '*.so' -size +0 | wc -l) libraries"
+done
 grep "uses-permission" <<<"$info" || true
 cp "$apk" "$2"
 ls -lh "$2"

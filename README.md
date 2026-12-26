@@ -41,18 +41,22 @@ The seeded "Demo Fest" admits only `@college.test` addresses, so sign up as `you
 1. Sign up once **in the app** with your address.
 2. `scripts/make-admin.sh you@college.test`
 3. Open http://localhost:3000/admin, set up the authenticator step, then approve selfies and create events.
-4. Add yourself as host, open the event's code screen, and in the app choose **Enter code instead**.
+4. Add yourself as host, open the event's code screen, and in the app choose **Type the code**.
 
 ## Try it on an Android phone, without a computer
 **Aura Demo** is a separate app with made-up people. It has no server, no keys, and sends nothing anywhere.
 
-1. On the phone, open this repository's **Releases** page on GitHub (sign in first, the repository is private) and tap
-   `aura-demo.apk` under **Aura Demo**.
-2. Open the downloaded file. Android asks once whether your browser may install apps: allow it, then go back and tap **Install**.
+1. In the phone's browser, sign in to GitHub (the repository is private) and open the newest demo build:
+   https://github.com/Shubhangam-Singh/Aura/actions/runs/51888219632/artifacts/17889408966
+   It downloads `aura-demo-apk.zip` (40 MB, the app itself is 93 MB). The link works until 26 March 2027.
+2. Open the zip in the phone's **Files** app (tap **Extract** if it asks) and tap `aura-demo.apk`. Android asks once whether Files
+   may install apps: allow it, go back and tap **Install**.
 3. If Play Protect warns that it does not know the app, choose **More details**, then **Install anyway**. It is signed with a test key.
 4. Open **Aura Demo**. The screens tell you what to type: any email, any six digits, and the event code `PARTY NGHT7`.
 
-To build it again: **Actions > Android > Run workflow**, choose `demo`. It takes about 20 minutes of GitHub's free time.
+To build it again: **Actions > Android > Run workflow**, choose `demo` and leave the second box empty. The run is called **Demo app**
+and takes about 45 minutes of GitHub's free time. The file is at the bottom of its page, under **Artifacts**. Use it only when
+**Start the demo app** is green too: that job opens the very file on an emulator and walks through it.
 
 ## On your phone, with your own computer
 Set `EXPO_PUBLIC_SUPABASE_URL=http://<your computer's LAN address>:54321` in `apps/mobile/.env`, then:
@@ -78,7 +82,7 @@ Android credentials when EAS asks, and set the function secret `PUSH_PROVIDER=ex
     pnpm secrets:scan
     # These need Playwright once: npm install -g playwright && playwright install chromium
     pnpm e2e 3                                  # all 12 journeys and the break-it list, three times, real local server
-    AXE=1 node apps/mobile/e2e/capture.mjs /tmp/shots 390x844,320x640   # pictures and accessibility of 97 states (demo server on 8082)
+    AXE=1 node apps/mobile/e2e/capture.mjs /tmp/shots 390x844,320x640   # pictures and accessibility of 98 states (demo server on 8082)
     node apps/mobile/e2e/perf.mjs               # 300 people on a slow processor
     node scripts/load-test.mjs 300 300          # 300 people over 5 minutes, server side
 

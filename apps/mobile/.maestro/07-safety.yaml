@@ -9,6 +9,7 @@ appId: ${APP_ID}
 - extendedWaitUntil: { visible: "Report.received", timeout: 20000 }
 - tapOn: "Done"
 - extendedWaitUntil: { visible: "Leave", timeout: 20000 }
+- extendedWaitUntil: { visible: "Wim, .*", timeout: 40000 } # the room has loaded: someone else is there
 - assertNotVisible: "Vik, .*"
 - tapOn: "Leave"
 - extendedWaitUntil: { visible: "You.are.ready", timeout: 20000 }

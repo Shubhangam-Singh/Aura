@@ -1,21 +1,33 @@
 # Handoff
 
 Updated: 2026-12-25 UTC by Claude Code
-Branch: polish/e2e   Phase: FINAL_POLISH section 6   Pull requests: 2 and 3 are merged
+Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Sections 2 to 5 are on `main`. This branch holds section 6 (journeys, performance, accessibility) and the first version of the Android workflow. Review, merge, then start the workflow (section 7) with `gh api`.
+Pull request 5 (section 7) is merged. Now `FINAL_POLISH.md` section 9, on a fresh clone of `main`: typecheck, lint, all tests in any
+order, `pnpm e2e 3`, accessibility, and the workflow "Emulator test" once on `main`. The final demo file is run 51888219632 (artifact
+17889408966, linked in `README.md`); run 51894347451 walks through that very file from sign-up to a chat. Then write the results into
+the table below and `docs/POLISH.md`, and send the final report. If a check finds a flaw, fix it and repeat what it touches.
+
+Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
+session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
+download `emulator-run` from the run's page, or allow the host. A job that copied them to a release was removed for this reason.
+
+The workflow may not create releases either (`403 Resource not accessible by integration`), so the demo APK is a run artifact.
+
+Emulator, run 9: all flows passed, with a weaker log check than now. Results are in `docs/POLISH.md` section 7.
+First fields on Android: the lost cursor came from `Settle` (`collapsable={false}`), the closed keyboard from the field before (`useFirstFocus`).
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.
 - Done: baseline and the section 2 bugs (`docs/POLISH.md` lists the test for each).
-- `pnpm e2e [times]` runs all journeys. `apps/mobile/e2e/capture.mjs` takes pictures of 97 states from the demo (`AXE=1` adds accessibility checks).
+- `pnpm e2e [times]` runs all journeys. `apps/mobile/e2e/capture.mjs` takes pictures of 98 states from the demo (`AXE=1` adds accessibility checks).
 
 ## Checks
 | Check | Result | When |
 |---|---|---|
 | Typecheck, lint | pass | 2026-12-25, fresh clone |
-| Unit tests (shared 25, web 4, mobile 89) | pass | 2026-12-25, fresh clone |
+| Unit tests (shared 25, web 5, mobile 98) | pass | 2026-12-25, fresh clone |
 | Database tests (pgTAP, local Supabase) | 371 pass, also after the API tests | 2026-12-25 |
 | API tests (journey, races, sign-in, cleanup) | 11 pass | 2026-12-25 |
 | All 12 journeys and the break-it list, real local server | pass, 3 times in a row | 2026-12-25 |
@@ -23,7 +35,8 @@ Sections 2 to 5 are on `main`. This branch holds section 6 (journeys, performanc
 | Android JavaScript bundle | compiles in CI | 2026-12-25 |
 | Load test, 300 joins in 5 minutes, local | p95 join 34 ms, no errors | 2026-12-25 |
 | Secret scan | clean | 2026-12-25 |
-| Maestro flows, real phone, EAS build, hosted project | **not run** | |
+| Android flows on an emulator, Android 14 (run 12) | pass | 2026-12-26 |
+| Real phone, iPhone, EAS build, hosted project | **not run** | |
 
 ## Faked or temporary
 - `packages/shared/src/identity.json`: placeholder support email and bundle ID.

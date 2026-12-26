@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+---
+# No tap: the first box has the cursor already. Each full box moves on to the next.
+- waitForAnimationToEnd
+- inputText: "05"
+- inputText: "03"
+- inputText: "2003"
+- takeScreenshot: 03-birth-date-keyboard
+- tapOn: "Continue"
+- tapOn: "Yes, I am.*"
+- extendedWaitUntil: { visible: "Your.first.name", timeout: 20000 }

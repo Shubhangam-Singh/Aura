@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { REPORT_REASONS, type ReportReason } from '@aura/shared';
 import type { ReportInput } from '../../lib/api';
+import { DemoHint } from '../../demo/DemoHint';
 import { useApi } from '../../lib/context';
 import { tick } from '../../lib/haptics';
 import { useRefresh } from '../../lib/queries';
@@ -60,6 +61,7 @@ export function Report() {
           <T variant="title" center>Report received</T>
           <T center>{`Thank you. A person will read it. ${name} is never told who reported them${block ? ', and you will not see each other again' : ''}.`}</T>
           <T tone="muted" center>If you are in danger now, call 112 or find event staff.</T>
+          <DemoHint about="report" />
         </View>
       </Screen>
     );
@@ -81,6 +83,7 @@ export function Report() {
     }>
       <Header title={`Report ${name}`} />
       <T tone="muted">Only the people who review reports see this.</T>
+      <DemoHint about="report" />
       <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
         {REPORT_REASONS.map((r) => <Choice key={r.id} label={r.label} selected={reason === r.id} onPress={() => { tick(); setReason(r.id); }} />)}
       </View>

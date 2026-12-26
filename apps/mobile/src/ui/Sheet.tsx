@@ -36,7 +36,7 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
       <Pressable style={styles.shade} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
       <RNAnimated.View accessibilityViewIsModal
-        style={[styles.sheet, { paddingBottom: insets.bottom + space.xl, transform: [{ translateY: drag }] }]}>
+        style={[styles.sheet, { transform: [{ translateY: drag }] }]}>
         <View {...pan.panHandlers} style={styles.top}>
           <View style={styles.handle} />
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -44,7 +44,8 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
             <IconButton icon="close" label={`Close ${title}`} onPress={onClose} style={{ marginRight: -space.md }} />
           </View>
         </View>
-        <ScrollView contentContainerStyle={{ gap: space.md }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        {/* The space below belongs to what scrolls, so nothing is cut off above an empty strip. */}
+        <ScrollView contentContainerStyle={{ gap: space.md, paddingBottom: insets.bottom + space.xl }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </RNAnimated.View>
       </View>
       {/* A sheet is a window of its own on a phone, above the label of the screen. */}

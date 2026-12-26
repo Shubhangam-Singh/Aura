@@ -24,12 +24,13 @@ allow, so every rule is in the database or an edge function.
 | Stalker joins from outside | 30 s rotating code, approval before entry, email domain, door ID check | 040 (old, altered, rate limit, domain, not approved) |
 | Tracking movements | No GPS, no join times returned, room history deleted after 24 h | 040 (returned columns), 080 (purge) |
 | Compliment spam | 5/hour, 15/event, one per person, preset lines | 050, concurrency "20 parallel" |
-| Learning you were rejected | One sent state at API level | 050 "sender cannot tell ... apart" |
-| Blocked person returns | Email-hash flags, moderator review | 070 "ban survives a new account" |
+| Learning you were rejected | One sent state at API level; ended chats, the download and live signals give nothing away | 050 "sender cannot tell ... apart", 120, journeys 4 and 7 |
+| Banned or reported person returns | Email-hash flags; a decision follows a deleted account | 070 "ban survives a new account", 110 |
 | Ex wants to monitor | Quiet, Aura only, instant leave, block | 040 |
 | Orientation exposed | Preferences never returned, mutual filter, locked in a session, once a day | 030, 040 |
 | Fake or stolen photos | Selfie with random pose, human review, main-photo change re-checks | journey test, 030 |
-| Reports as a weapon | Human decides, no automatic bans, rate limit, relationship required | 070 |
+| Reports as a weapon | Human decides, no automatic bans, rate limit, relationship required, each person can help hide someone once | 070, 110 |
+| Reporting first to silence a victim | Their own report waits, and counts once they are cleared | 110 |
 | Modified app calls the API | All of the above enforced server side | 010, 020, auth.test |
 
 Test numbers are files in `supabase/tests`; "journey", "concurrency" and "auth" are in `supabase/tests-api`.

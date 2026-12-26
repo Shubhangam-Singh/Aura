@@ -31,7 +31,8 @@ export function Portrait({
       accessibilityRole="image"
       accessibilityLabel={path ? `Photo of ${name}` : `${name}'s aura`}
     >
-      <Aura tags={tags} seed={seed} animated={animated} style={StyleSheet.absoluteFill} />
+      {/* Behind a photo nobody sees it turn, and turning uses the battery. */}
+      <Aura tags={tags} seed={seed} animated={!!animated && !(path && url)} style={StyleSheet.absoluteFill} />
       {path && url?.startsWith(DEMO_FACE) ? (
         <View style={StyleSheet.absoluteFill}><DemoFace n={Number(url.slice(DEMO_FACE.length))} /></View>
       ) : url && path ? (

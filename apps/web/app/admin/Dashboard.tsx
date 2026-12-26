@@ -24,10 +24,14 @@ export function Dashboard() {
   useEffect(reload, [tab, reload]);
   useEvery(20_000, counts.reload);
   const list = useRef<HTMLDivElement>(null);
-  // On a phone the row of tabs scrolls: keep the chosen one in view.
+  // On a phone the row of tabs scrolls: keep the chosen one in view, again once the numbers have made the row wider.
+  // Only the row moves, never the page: the numbers refresh while someone may be writing further down.
+  const counted = !!counts.data;
   useEffect(() => {
-    void list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  }, [tab]);
+    const row = list.current;
+    const chosen = row?.querySelector('[aria-selected=true]')?.getBoundingClientRect();
+    if (row && chosen) row.scrollLeft += chosen.left + chosen.width / 2 - row.getBoundingClientRect().left - row.clientWidth / 2;
+  }, [tab, counted]);
   const c = counts.data;
   const tabs: Tab[] = [
     { id: 'reports', label: 'Reports', n: c?.reports, oldest: c?.oldest_report },

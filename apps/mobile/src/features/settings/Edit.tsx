@@ -91,7 +91,7 @@ function Form({ me }: { me: Me }) {
           <Button title="Take a selfie" kind="secondary" onPress={() => open('/selfie')} />
         </View>
       ) : null}
-      <Field label="First name" value={me.first_name ?? ''} editable={false} hint="A person checked it with your selfie. Write to support to change it." />
+      <Field label="First name" value={me.first_name ?? ''} editable={false} hint="Locked since your selfie check. Write to support to change it." />
       <Field label="Bio" value={bio} onChangeText={touch(setBio)} maxLength={MAX_BIO} multiline placeholder="Something easy to ask you about"
         hint={`Only your matches see this. ${MAX_BIO - bio.length} left.`} style={{ minHeight: 88, textAlignVertical: 'top' }} />
       {heading('Your three vibes', tags.length < 3 ? `${tags.length} of 3` : undefined)}

@@ -32,7 +32,8 @@ if (Platform.OS !== 'web') {
 export default function RootLayout() {
   const [app] = useState(() => startApp(() => config(isDemoApp), isDemoApp));
   const [client] = useState(newQueryClient);
-  const [fontsReady] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_600SemiBold });
+  // Without our fonts the phone's own are used: better than a screen that stays empty.
+  const [fontsLoaded, fontsFailed] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_600SemiBold });
 
   return (
     <SafeAreaProvider style={{ backgroundColor: color.ink }}>
@@ -42,7 +43,7 @@ export default function RootLayout() {
         <Screen>
           <Empty title="This build cannot start" body={app.problem} />
         </Screen>
-      ) : !fontsReady ? null : (
+      ) : !fontsLoaded && !fontsFailed ? null : (
         <QueryClientProvider client={client}>
           <ApiProvider
             api={app.api}

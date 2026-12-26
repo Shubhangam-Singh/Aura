@@ -1,28 +1,13 @@
 // Runs the Maestro flows on a connected emulator or phone against local Supabase, and plays everyone else.
-// Run: node apps/mobile/e2e/android.mjs <debug.apk>     Results: apps/mobile/test-results/android
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+// Run: node apps/mobile/e2e/android.mjs --prepare        once, before the emulator starts: compiling and booting together is too
+//                                                         much for a small machine. Leaves the code server running.
+//      node apps/mobile/e2e/android.mjs <debug.apk>     Results: apps/mobile/test-results/android
+import { spawn } from 'node:child_process';
+import { openSync, readFileSync } from 'node:fs';
 import { ANON, API, currentCode, db, join, MAIL, newEvent, photoWithExif, quickMember, rpc, serviceClient, signUpAdmin, sql, uniqueEmail } from '../../../supabase/tests-api/helpers.mjs';
+import { adb, app, expectCursor, expectInside, expectScreenshots, finish, flow, onFailure, OUT, pickPhoto, prepare, result, say, sleep, typeCode, until } from './phone.mjs';
 
-const app = fileURLToPath(new URL('..', import.meta.url));
-const OUT = `${app}test-results/android`;
-mkdirSync(OUT, { recursive: true });
-const APP_ID = process.env.APP_ID ?? 'com.example.aura';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
-const log = [];
-const say = (text) => { console.log(text); log.push(text); };
-
-async function until(what, check, ms = 60_000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const value = await check().catch(() => null);
-    if (value) return value;
-    if (Date.now() > end) throw new Error(`timed out: ${what}`);
-    await sleep(500);
-  }
-}
+const METRO_LOG = `${OUT}/code-server.log`;
 async function mailCode(email) {
   return until('sign-in email', async () => {
     const found = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json();
@@ -31,76 +16,58 @@ async function mailCode(email) {
   });
 }
 
-let failed = 0;
-function flow(name, env = {}) {
-  const args = ['test', `${app}.maestro/${name}.yaml`, '-e', `APP_ID=${APP_ID}`, ...Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
-    '--debug-output', `${OUT}/maestro-${name}`, '--format', 'junit', '--output', `${OUT}/${name}.xml`];
-  const run = spawnSync('maestro', args, { cwd: OUT, encoding: 'utf8', timeout: 6 * 60_000, env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true' } });
-  const ok = run.status === 0;
-  say(`${ok ? 'PASS' : 'FAIL'} ${name}`);
-  if (!ok) {
-    failed++;
-    say((run.stdout + run.stderr).split('\n').filter((l) => /FAILED|not visible|not found|Error|Assertion/i.test(l)).slice(0, 6).join('\n'));
-    try { writeFileSync(`${OUT}/${name}-failed.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); } catch { /* no picture */ }
-  }
-  return ok;
-}
-
-/** Taps the middle of the first thing on screen whose words match. */
-function tapText(pattern) {
-  adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
-  const xml = adb('shell', 'cat', '/sdcard/ui.xml');
-  for (const [node] of xml.matchAll(/<node [^>]*>/g)) {
-    const words = `${/ text="([^"]*)"/.exec(node)?.[1]}|${/content-desc="([^"]*)"/.exec(node)?.[1]}`;
-    const box = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
-    if (!box || !pattern.test(words)) continue;
-    const [, x1, y1, x2, y2] = box.map(Number);
-    adb('shell', 'input', 'tap', String((x1 + x2) / 2), String((y1 + y2) / 2));
-    return true;
-  }
-  return false;
-}
+onFailure(() => {
+  try { say(`code server:\n${readFileSync(METRO_LOG, 'utf8').split('\n').filter(Boolean).slice(-12).join('\n').slice(-1500)}`); } catch { /* none */ }
+});
 
 // The app loads its code from this computer, as in development.
-const metro = spawn('pnpm', ['exec', 'expo', 'start', '--port', '8081'], {
-  cwd: app, stdio: 'ignore', detached: true,
-  env: { ...process.env, CI: '1', EXPO_OFFLINE: '1', DO_NOT_TRACK: '1', EXPO_PUBLIC_SUPABASE_URL: API, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON, EXPO_PUBLIC_DEMO_MODE: '' },
-});
-let filming = true;
-const film = (async () => {
-  // Android records three minutes at a time.
-  for (let i = 1; filming; i++) {
-    const part = spawn('adb', ['shell', 'screenrecord', '--time-limit', '175', '--bit-rate', '2000000', '--size', '540x1200', `/sdcard/run-${String(i).padStart(2, '0')}.mp4`], { stdio: 'ignore' });
-    await new Promise((r) => part.on('exit', r));
-    await sleep(300);
-  }
-})();
+const running = await fetch('http://localhost:8081/status').then((r) => r.ok).catch(() => false);
+let metro = null;
+if (!running) {
+  const out = openSync(METRO_LOG, 'w');
+  metro = spawn('pnpm', ['exec', 'expo', 'start', '--port', '8081'], {
+    cwd: app, stdio: ['ignore', out, out], detached: true,
+    env: { ...process.env, CI: '1', EXPO_OFFLINE: '1', DO_NOT_TRACK: '1', EXPO_PUBLIC_SUPABASE_URL: API, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON, EXPO_PUBLIC_DEMO_MODE: '' },
+  });
+  metro.unref();
+}
+/** Compiles the app once, with the address the app itself uses, so that no test waits for it. */
+async function compile() {
+  await until('the development server', async () => (await fetch('http://localhost:8081/status')).ok, 90_000);
+  const manifest = await (await fetch('http://localhost:8081/', { headers: { 'expo-platform': 'android', accept: 'application/json' } })).json().catch(() => null);
+  const code = manifest?.launchAsset?.url?.replace(/^https?:\/\/[^/]+/, 'http://localhost:8081') ?? 'http://localhost:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=true&minify=false';
+  const begun = Date.now();
+  const res = await fetch(code);
+  const size = (await res.arrayBuffer()).byteLength;
+  say(`the app code: ${res.status}, ${(size / 1e6).toFixed(1)} MB, ${Math.round((Date.now() - begun) / 1000)} s`);
+  if (!res.ok) throw new Error('the app code does not compile');
+}
+if (process.argv[2] === '--prepare') {
+  await compile();
+  await db.end();
+  process.exit(0);
+}
 
 try {
-  adb('install', '-r', '-g', '-t', process.argv[2]);
-  // Permissions are asked for like on a new phone.
-  try { adb('shell', 'pm', 'revoke', APP_ID, 'android.permission.CAMERA'); } catch { /* not granted */ }
-  const port = new URL(API).port;
-  adb('reverse', 'tcp:8081', 'tcp:8081');
-  adb('reverse', `tcp:${port}`, `tcp:${port}`);
-  adb('push', `${app}e2e/photo.jpg`, '/sdcard/Pictures/aura-photo.jpg');
-  adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Pictures/aura-photo.jpg');
-  await until('the development server', async () => (await fetch('http://localhost:8081/status')).ok, 90_000);
-  say('building the app code');
-  await fetch('http://localhost:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=true&minify=false').then((r) => r.arrayBuffer()).catch(() => undefined);
+  await prepare(process.argv[2], async () => {
+    const { port } = new URL(API);
+    adb('reverse', 'tcp:8081', 'tcp:8081');
+    adb('reverse', `tcp:${port}`, `tcp:${port}`);
+    await compile();
+  });
 
   const email = uniqueEmail('maya');
   const steps = async () => {
-    if (!flow('01-sign-up', { EMAIL: email })) return;
-    if (!flow('02-onboarding', { CODE: await mailCode(email) })) return;
-    // The system photo picker: the newest picture, then "Done" or "Crop".
-    await sleep(3000);
-    if (!tapText(/photo taken|^Photo|aura-photo/i)) adb('shell', 'input', 'tap', '180', '1100');
-    await sleep(2500);
-    tapText(/^(Done|Add|Select).*\||\|(Done|Add|Select)/i);
-    await sleep(2500);
-    tapText(/crop|done|✓/i);
-    if (!flow('03-after-photo')) return;
+    if (!await flow('01-sign-up', { EMAIL: email })) return;
+    const signedIn = await typeCode(await mailCode(email));
+    if (!signedIn.ok) return;
+    await expectCursor('Day', signedIn.touched);
+    expectScreenshots(true, 'the birth date');
+    if (!await flow('02-birth-date')) return;
+    await expectCursor('First name');
+    if (!await flow('02b-name-to-photos')) return;
+    await pickPhoto();
+    if (!await flow('03-after-photo')) return;
 
     const [{ id }] = await sql('select id from auth.users where email=$1', [email]);
     const mod = await signUpAdmin();
@@ -110,43 +77,38 @@ try {
     const vik = await quickMember('Vik', 'man');
     await serviceClient.storage.from('photos').upload(`${vik.id}/main.jpg`, photoWithExif(), { contentType: 'image/jpeg' });
     await join(vik, event);
-    if (!flow('04-join', { EVENT_CODE: await currentCode(event) })) return;
-    if (!flow('05-compliment')) return;
+    await join(await quickMember('Wim', 'man'), event);
+    expectInside('Home');
+    if (!await flow('04a-scan')) return;
+    await expectCursor('Event code');
+    const before = await currentCode(event);
+    const fresh = await until('a fresh code', async () => { const c = await currentCode(event); return c !== before && c; }, 40_000);
+    if (!await flow('04-join', { EVENT_CODE: fresh })) return;
+    expectInside('the room');
+    expectScreenshots(false, 'the room');
+    if (!await flow('05-compliment')) return;
     const [c] = await until('the compliment', async () => { const list = await rpc(vik, 'get_inbox_compliments'); return list.length && list; });
     const { match_id } = await rpc(vik, 'respond_to_compliment', { p_id: c.id, p_accept: true });
     const answer = until('her message', async () => (await vik.client.from('messages').select('body').eq('match_id', match_id)).data?.some((m) => /Maestro/.test(m.body)), 180_000)
       .then(() => rpc(vik, 'send_message', { p_match_id: match_id, p_client_id: crypto.randomUUID(), p_body: 'Hello back' })).catch(() => undefined);
-    const chatted = flow('06-chat');
+    const chatted = await flow('06-chat');
     await Promise.race([answer, sleep(1000)]);
     if (!chatted) return;
-    if (!flow('07-safety')) return;
-    if (flow('08-delete')) {
+    expectInside('the chat');
+    expectScreenshots(false, 'the chat');
+    if (!await flow('06b-back')) return;
+    if (!await flow('07-safety')) return;
+    if (await flow('08-delete')) {
       const [{ n }] = await sql('select count(*)::int as n from auth.users where id=$1', [id]);
-      say(n === 0 ? 'PASS the account is gone from the server' : 'FAIL the account is still on the server');
-      if (n) failed++;
+      result(n === 0, 'the account is gone from the server');
     }
   };
   await steps();
-  const bad = adb('logcat', '-d', '-t', '20000').split('\n').filter((l) => /FATAL EXCEPTION|ReactNativeJS: .*(Error|Exception)/.test(l));
-  if (bad.length) {
-    failed++;
-    say(`FAIL crashes or errors in the phone's log:\n${[...new Set(bad.map((l) => l.replace(/^.*?: /, '').slice(0, 200)))].slice(0, 12).join('\n')}`);
-  }
 } catch (e) {
-  failed++;
-  say(`FAIL ${e.message}`);
+  result(false, e.message);
 } finally {
-  filming = false;
-  try { adb('shell', 'pkill', '-2', 'screenrecord'); } catch { /* none running */ }
-  await Promise.race([film, sleep(4000)]);
-  for (const f of adb('shell', 'ls /sdcard/run-*.mp4 2>/dev/null || true').split('\n').filter(Boolean)) {
-    try { adb('pull', f.trim(), OUT); } catch { /* cut short */ }
-  }
-  for (const f of readdirSync(OUT)) if (/^\d\d-.*\.png$/.test(f)) { mkdirSync(`${OUT}/screens`, { recursive: true }); renameSync(`${OUT}/${f}`, `${OUT}/screens/${f}`); }
-  writeFileSync(`${OUT}/summary.txt`, `${log.join('\n')}\n`);
-  if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`\n${log.join('\n')}\n\`\`\`\n`, { flag: 'a' });
-  try { process.kill(-metro.pid); } catch { /* gone */ }
+  process.exitCode = (await finish()) ? 1 : 0;
+  try { if (metro) process.kill(-metro.pid); } catch { /* gone */ }
   await db.end();
 }
-say(failed ? `${failed} failed` : 'all flows passed');
-process.exit(failed ? 1 : 0);
+process.exit();

@@ -7,7 +7,7 @@ import type { PhotoMode, Visibility } from '../../lib/api';
 import { useApi, useUserId } from '../../lib/context';
 import { clock } from '../../lib/format';
 import { success, tick } from '../../lib/haptics';
-import { loadJoinDefaults, saveJoinDefaults } from '../../lib/prefs';
+import { loadJoinDefaults, rememberJoin } from '../../lib/prefs';
 import { setJoining, useMe, useMediaUrls, useRefresh } from '../../lib/queries';
 import { Choice, Empty, ErrorState, Loading, MainAction, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
@@ -43,7 +43,7 @@ export function Join() {
 
   useEffect(() => {
     void loadJoinDefaults(userId!).then((d) => {
-      if (!d) return;
+      if (!d || d.ask) return;
       setRemembered(true);
       setVisibility((v) => v ?? d.visibility ?? null);
       setPhoto((p) => p ?? d.photo ?? null);
@@ -75,7 +75,7 @@ export function Join() {
         return result;
       }
       success();
-      await saveJoinDefaults(userId!, { visibility: visibility!, photo: photo! });
+      await rememberJoin(userId!, { visibility: visibility!, photo: photo! });
       await refresh('session', 'room', 'sent', 'inbox');
       router.dismissTo('/home');
       return result;

@@ -28,12 +28,16 @@ describe('queue shortcuts', () => {
 });
 
 describe('the website with placeholder identity values', () => {
+  // Not the real file, so that filling it in does not break these tests.
+  const placeholder = { name: 'Aura', slug: 'aura', bundleId: 'com.example.aura', scheme: 'aura', supportEmail: 'support@example.invalid' };
+  const filled = { ...placeholder, bundleId: 'in.aura.app', supportEmail: 'help@aura.in' };
   it('neither builds nor starts, unless that is asked for', () => {
     for (const phase of ['phase-production-build', 'phase-production-server']) {
-      expect(() => checkIdentity(phase, {})).toThrow('identity.json');
-      expect(() => checkIdentity(phase, { ALLOW_PLACEHOLDER_IDENTITY: '1' })).not.toThrow();
+      expect(() => checkIdentity(phase, {}, placeholder)).toThrow('identity.json');
+      expect(() => checkIdentity(phase, { ALLOW_PLACEHOLDER_IDENTITY: '1' }, placeholder)).not.toThrow();
+      expect(() => checkIdentity(phase, {}, filled)).not.toThrow();
     }
-    expect(() => checkIdentity('phase-development-server', {})).not.toThrow();
+    expect(() => checkIdentity('phase-development-server', {}, placeholder)).not.toThrow();
   });
 });
 

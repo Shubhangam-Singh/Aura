@@ -44,9 +44,9 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
           <Aura tags={me.vibe_tags} seed={me.id} style={{ width: 160, height: 160, borderRadius: 80 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             <Icon name="check" tint={color.seaglass} />
-            <T variant="heading">Sent</T>
+            <T variant="heading">{api.demoHints ? 'Done' : 'Sent'}</T>
           </View>
-          <T tone="muted" center>A person checks it before you can join a room.</T>
+          <T tone="muted" center>{api.demoHints?.selfie ?? 'A person checks it before you can join a room.'}</T>
         </View>
       </StepScreen>
     );
@@ -85,7 +85,7 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
       <MainAction title="Allow the camera" onPress={() => void requestPermission()} />
     )
   ) : shot ? (
-    <MainAction title="Send for checking" busy={busy || taking} error={error} onPress={send} />
+    <MainAction title={api.demoHints ? 'Use this picture' : 'Send for checking'} busy={busy || taking} error={error} onPress={send} />
   ) : (
     <MainAction title="Take selfie" busy={taking} error={error} missing={ready ? null : 'Starting the camera…'} onPress={() => void take()} />
   );
@@ -121,13 +121,14 @@ export function SelfieStep({ me, saved, nav }: { me: Me; saved: () => Promise<un
           </View>
           {/* The same height in both states, so the picture you judge is the one you framed. */}
           <View style={{ alignItems: 'center' }}>
-            <T variant="small" center>Only a reviewer sees it. It is deleted within 7 days of the decision.</T>
+            <T variant="small" center>{api.demoHints?.selfie ?? 'Only a reviewer sees it. It is deleted within 7 days of the decision.'}</T>
             {shot ? <TextLink title="Take it again" disabled={busy} onPress={() => { setShot(null); setReady(false); setError(null); }} />
               : <TextLink title="How this works" onPress={() => setHelp(true)} />}
           </View>
         </>
       )}
       <Sheet visible={help} title="How this works" onClose={() => setHelp(false)}>
+        {api.demoHints ? <T variant="strong">{`${api.demoHints.selfie} In the real app:`}</T> : null}
         <T>A person compares this selfie with your photos. Nobody else ever sees it.</T>
         <T>It is deleted within 7 days of the decision.</T>
         <T tone="muted">“Photo checked” means the photos matched. It does not prove anyone’s identity, age or character.</T>

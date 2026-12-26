@@ -1,20 +1,11 @@
 appId: ${APP_ID}
 ---
-- tapOn: "Code"
-- inputText: ${CODE}
-- extendedWaitUntil: { visible: "When.were.you.born.*", timeout: 30000 }
-- tapOn: "Day"
-- inputText: "05"
-- inputText: "03"
-- inputText: "2003"
-- takeScreenshot: 03-birth-date-keyboard
-- tapOn: "Continue"
-- tapOn: "Yes, I am.*"
-- extendedWaitUntil: { visible: "Your.first.name", timeout: 20000 }
-- tapOn: "First name"
+- waitForAnimationToEnd
+# No tap: the field has the cursor and the keyboard already.
 - inputText: "Maya"
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "You.and.who.you.see", timeout: 20000 }
+- waitForAnimationToEnd # the keyboard has gone: with it open, Back would only close the keyboard
 # The phone's own Back button goes one step back, and nothing is lost.
 - back
 - assertVisible: "Your.first.name"

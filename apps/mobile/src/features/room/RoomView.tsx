@@ -197,11 +197,11 @@ export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: 
         </View>
       ) : null}
       <Sheet visible={settings && !expired} title="How you appear" onClose={() => setSettings(false)}>
-        <T variant="small">Who can see you</T>
+        <T variant="strong">Who can see you</T>
         <Choice icon="open" label="Open" detail="You appear in the room." selected={!quiet} disabled={busy} onPress={() => change({ visibility: 'open' })} />
         <Choice icon="quiet" label="Quiet" detail="Only people you compliment see you." selected={quiet} disabled={busy}
           onPress={() => change({ visibility: 'quiet' })} />
-        <T variant="small">What they see</T>
+        <T variant="strong">What they see</T>
         <Choice icon="photo" label="Show my photo" detail="Photo, first name, age and vibes." selected={session.photo_mode === 'photo'} disabled={busy} onPress={() => change({ photo_mode: 'photo' })} />
         <Choice icon="aura" label="Aura only" detail="Your aura instead. Your photo shows after a match, or to someone you compliment."
           selected={session.photo_mode === 'aura'} disabled={busy} onPress={() => change({ photo_mode: 'aura' })} />

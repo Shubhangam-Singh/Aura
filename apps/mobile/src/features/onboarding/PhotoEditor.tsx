@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { DemoHint } from '../../demo/DemoHint';
 import type { Me, Photo } from '../../lib/api';
 import { useApi } from '../../lib/context';
 import { prepareImage } from '../../lib/files';
@@ -44,7 +45,7 @@ export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) 
     const photo = me.photos.find((p) => p.position === position);
     const name = position === 1 ? 'main photo' : `photo ${position}`;
     const free = !photo && position > me.photos.length + 1;
-    const status = photo ? STATUS[photo.status] : null;
+      const status = photo ? { ...STATUS[photo.status], ...(api.demoHints && photo.status === 'approved' ? { text: 'Added' } : {}) } : null; // the demo checks nothing
     return (
       <Pressable key={position} accessibilityRole="button" disabled={busy || free} accessibilityState={{ disabled: busy || free, busy: slot === position }}
         accessibilityLabel={photo ? `${name[0]!.toUpperCase()}${name.slice(1)}. ${status!.text}. Replace or remove` : `Add ${name}`}
@@ -70,6 +71,7 @@ export function PhotoEditor({ me, onChange }: { me: Me; onChange: () => void }) 
 
   return (
     <View style={{ gap: space.md }}>
+      <DemoHint about="photos" />
       <View style={{ flexDirection: 'row', gap: space.md }}>
         {tile(1, { flex: 2, aspectRatio: 3 / 4 })}
         <View style={{ flex: 1, gap: space.md }}>

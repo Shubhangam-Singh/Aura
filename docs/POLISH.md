@@ -13,7 +13,7 @@ Baseline on `5b1e26a`, clean database: 298 database, 10 API, 72 unit tests pass.
 | 5 | Selfie preview below the fold | done | screenshot 320x640; frame fills the height left |
 | 6 | Main buttons behave differently | done | `MainAction`; app: sign-in, onboarding |
 | 7 | No way back in onboarding | done | app: Back keeps entries; screenshots |
-| 8 | Tabs warnings, Android back | done | console clean; Android back is checked in section 7 |
+| 8 | Tabs warnings, Android back | done | console clean; Android's Back from a chat, Me and Inbox: flow `06b-back`, section 7 |
 | 9 | Placeholder support address in production | done | app and build guard: `readConfig`, `next.config.ts`, `app.config.ts` |
 | 10 | Web: Sign out before sign-in, plain 404 | done | browser; checked again in section 4 |
 | 11 | Open minor: web resend, host wake lock, email rule at sign-in, restricted download, full export, older messages, `supabaseApi` tests | done | app: `supabaseApi.test.ts`, download, email rule; db/100 export |
@@ -112,7 +112,7 @@ Performance, 300 people, processor slowed 4 times, demo release build in Chromiu
 A real phone is **not measured**. Off screen: a room that is not in front asks for nothing (measured by the reviewer: 0 requests in
 22 seconds), a chat follows the same rule, and the turning aura stops (0 changes to the page in 4 seconds).
 
-Accessibility: axe finds nothing on 17 website screens at 1280 px, sign-in and authenticator included, nor in 97 app states at 390
+Accessibility: axe finds nothing on 17 website screens at 1280 px, sign-in and authenticator included, nor in 98 app states at 390
 and 320 px (contrast included). For the app five rules are off, with the reasons in `capture.mjs`: three about headings and
 landmarks of web pages, one about names that add punctuation to the visible words, one about scrolling with Tab.
 Words over pictures measure 9:1 or more. By hand: a sheet keeps the focus, Escape closes it, and focus goes back.
@@ -120,3 +120,47 @@ TalkBack is **not run** (needs a phone).
 
 Review: design found nothing critical or important, 12 minor (11 done). Bug and safety found no app bug that exposes, strands or
 loses anything, but seven claims here that the tests did not prove. The tests now prove them, or the claim is narrower.
+
+## Section 7: Android
+Workflow: `.github/workflows/android.yml`, started by hand only, included runners only, with a time limit of 30 to 60 minutes for each job.
+
+| Part | Result |
+|---|---|
+| Demo APK | built in 33 minutes (run 51859580259), 61 MB, 28 MB as a zip. The check found the right name and bundle ID and no server address or key. No location, microphone or overlay permission. Not yet installed on a phone |
+| Attaching it to a release | **not done**: `HTTP 403: Resource not accessible by integration`. It is downloaded from the run's page |
+| App for the emulator | built in 16 minutes, same run |
+| Emulator run 1 and 2 | stopped by the setup: disk full (`No space left on device`), then the first load of the code took too long |
+| Emulator run 3 | the app runs and Welcome is complete; the development warning bar about reduced motion covered "Get started" |
+| Emulator run 4 | Android's own System UI froze while the code compiled beside it. It now compiles before the emulator starts |
+| Emulator run 5 | sign-up passes. At the birth date the first box did not have the cursor, so the typed digits were lost. A flaw of the app, see run 7 |
+| Emulator run 6 | onboarding, photo picker, closing and reopening, selfie camera and approval pass. Joining failed because the runner fetched the 30-second code too early; it now hands over a fresh one |
+| Emulator run 7 | joining and the compliment pass. The first fix for the cursor (asking again later) did not work and was removed. Cause: `Settle` ignores taps for 350 ms, and when that ends Android folded the view away and rebuilt the step; `collapsable={false}` keeps it. Chat failed because the runner froze during a flow, so nobody could answer |
+| Emulator run 8 | the phone's System UI froze while starting, before the app was opened. Fewer pixels, filming only once it is calm |
+| Emulator run 9 (51873573122) | **all flows pass**, Android 14: sign-up with the keyboard open, code, birth date with the cursor in the first box, the phone's Back button, photo picker, closing and reopening, selfie camera, scan view, typed code, room, compliment, chat both ways, a sheet closed with Back, report, leave, delete. No crash or error in the phone's log |
+| Emulator run 10 (51879889327), stricter checks | everything passes up to the room, safe areas and the whole phone log included. At the birth date the keyboard was closed (see run 11). The screenshot check expected a black picture, but the phone gives none |
+| Emulator run 11 (51882541264) | **every flow passes**, with Back from a chat, Me and Inbox, safe areas on Home, the room and a chat, screenshots blocked in the room and a chat, and no crash or error in the whole phone log. Two checks failed, both the test's own doing: the code screen counts down every second and could not be read, and typed key presses look like a plugged-in keyboard, so Android opens none on the next screen (`ReactEditText.kt`, `isInTouchMode`). Now the last digit is touched on the on-screen keyboard. React Native's source does show that a field that goes closes the keyboard, so `useFirstFocus` lets the next field wait for that |
+| First start of the exact demo APK (51879873273) | **crashed at once**, while loading React Native's own native code (`SoLoader`). The emulator, not the app (confirmed by run 51883975562: `couldn't find DSO to load: libreactnative.so`, looked for in `lib/x86_64`, installed as `arm64-v8a`): `SoLoader` looks only in the folder of the first processor type a device lists, the emulator lists x86_64 first, and the file held only code for phones. Now it holds x86_64 too, so the emulator runs the very file people download, and the build checks that every folder has its code. The phones' own part of that code has still never run anywhere |
+| Emulator run 12 (51886079446, commit ef3a488) | **every flow and every check passes**: the last digit of the code touched on the on-screen keyboard, cursor and keyboard ready for the code, the birth date, the first name and the event code; Back from a chat, Me and Inbox; safe areas on Home, the room and a chat; screenshots possible at the birth date, blocked in the room and a chat; 82,391 lines of the phone's log without a crash or an error of the app |
+| First walk through an exact demo file (51886064791) | **it opens and works**: sign-up, code, birth date and name with the keyboard open, photo picker, selfie camera, scan view, no crash or error in 84,567 lines of the phone's log. It stopped at the event code because the flow looked for an ordinary space where the app has a no-break one |
+| Second walk (51892462351), the **final demo file** (build 51888219632, artifact 17889408966) | passes up to and with the room: event code, joining, safe areas, screenshots blocked, no crash or error in 67,604 lines of the phone's log. It stopped after the compliment because the flow looked for "You said", which the demo replaces by "Open chat" after five seconds; the flow now waits for that |
+| Pictures and video of the emulator | **not looked at**: artifact downloads come from `*.blob.core.windows.net`, which this session may not reach. The app blocks screenshots of the room, profiles, Inbox and chats, so those frames are black for the owner too |
+| **Not verified by any run** | how fonts, icon and splash look on Android; scanning a real QR code; haptics; notifications; TalkBack; a real phone |
+
+Review: bug and safety found 5 important and 9 minor, design 3 important and 10 minor, none critical. The important ones: the demo APK
+had never been started; the crash check missed native crashes and most errors, and read only the end of the log; Back was not checked
+from tabs; safe areas were neither checked nor listed; a test would fail once the real identity is filled in; friends could not reach
+the demo; the demo promised a reviewer it does not have. Run 9's "no crash" was therefore only as strong as the old check.
+
+Second round, design: nothing critical, 4 important, 5 minor, all fixed. The demo still said "Send for checking" and "Checked"; steps
+for friends started with a zip they do not have; a sheet on a small phone was cut off above an empty strip; two of the pictures for
+the final report did not compare like with like.
+
+Found by the second walk: a person's aura kept turning behind their photo, unseen, for as long as the profile was open. Now it turns
+only when it is what people see (`Portrait.tsx`, app test). The final demo file is older than this one line.
+
+Second round, code: nothing critical, 4 important, 6 minor, all fixed. Two were flaws of the app and the website, made on the same day:
+"Ask me each time" lasted for one event only (now `ask` in `prefs.ts`, app test), and in the moderator panel the page jumped up every
+20 seconds while someone was writing (now only the row of tabs moves; journey 12 writes a note and waits for the refresh). Two were weak
+tests: the crash check passed when the phone's log stopped early (now it must reach an end marker), and a website test would have
+failed once the real identity is filled in. Limit: in the demo, a release build, React Native does not report rejected promises, so
+its walk cannot see those; the emulator test, a development build, can.

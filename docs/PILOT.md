@@ -11,20 +11,28 @@
 - [ ] Word filter reviewed by Hindi and Tamil speakers.
 - [ ] A dry run with 10 friends who know it is a test.
 
-## Phone tests (none has been run on a phone)
+## Phone tests (an emulator is not a phone: these are yours)
+Start with the demo app (`README.md`, "Try it on an Android phone"): it needs nothing but the phone. It can tick the boxes marked (demo).
 - [ ] Sign up with a real college email; code autofill and paste work.
 - [ ] Photo picker, selfie camera, and approval.
 - [ ] Scan the host screen QR from 3 metres, in the dark.
 - [ ] Two phones see each other, and disappear on leave and on time.
 - [ ] Compliment, match, chat; airplane mode then retry gives no duplicates.
 - [ ] Join takes under 3 s on 4G. Room scrolls smoothly with many people.
-- [ ] Largest system font size: every button still reachable. TalkBack reads every control.
-- [ ] Reduced motion on: no spinning auras.
+- [ ] (demo) Largest system font size: every button still reachable. TalkBack reads every control.
+- [ ] (demo) Reduced motion on: no spinning auras.
 - [ ] Android screenshot blocked; notification text on lock screen.
-- [ ] Emergency button opens the dialler and does not call.
+- [ ] (demo) Emergency button opens the dialler and does not call.
+- [ ] (demo) Haptics on joining, sending and matching feel light.
+- [ ] (demo) Swiping a sheet down closes it; Android Back closes sheets first, then goes one step back.
+- [ ] (demo) The keyboard never covers the field or its button, on the smallest phone you have.
+- [ ] Replace a photo on an iPhone: the picker opens after the sheet closes.
 
 ## Five questions for friends who try the prototype
-Run it with `EXPO_PUBLIC_DEMO_MODE=1` (code PARTYNGHT7).
+Send them the file `aura-demo.apk` yourself, for example in a chat: they cannot open this private repository. Android phones only.
+They tap the file, allow the installation when Android asks, and tap **Install** (if Play Protect warns: **More details**, then
+**Install anyway**; it is signed with a test key). In **Aura Demo** the screens say what to type: any email, any six digits, and the
+event code PARTY NGHT7. Then ask:
 1. What did you think would happen when you tapped Join? Was anything a surprise?
 2. Would you stay Open, switch to Quiet, or use Aura only? Why?
 3. Was there any moment you felt watched, judged or unsafe?
