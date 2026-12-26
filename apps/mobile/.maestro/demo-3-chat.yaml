@@ -1,3 +1,4 @@
+# In the demo, Kabir says hi back a few seconds after the compliment, and answers the first message.
 appId: ${APP_ID}
 ---
 - tapOn: "Kabir, .*"
@@ -7,15 +8,22 @@ appId: ${APP_ID}
 - extendedWaitUntil: { visible: "That outfit is a whole mood\\.", timeout: 20000 }
 - tapOn: "That outfit is a whole mood\\."
 - tapOn: "Send"
-- extendedWaitUntil: { visible: "You said.*", timeout: 20000 }
-- back
-- tapOn: "Inbox.*"
-- extendedWaitUntil: { visible: "Say hi to Riya", timeout: 20000 }
-- tapOn: "Say hi to Riya"
+# "You said ..." stands there for five seconds only, too short for a slow emulator. "Open chat" stays.
+- extendedWaitUntil: { visible: "Open chat", timeout: 60000 }
+- tapOn: "Open chat"
 - extendedWaitUntil: { visible: "Message", timeout: 30000 }
 - tapOn: "Message"
 - inputText: "Hello from Maestro"
 - tapOn: "Send"
 - extendedWaitUntil: { visible: ".*Hello from Maestro.*", timeout: 20000 }
+- extendedWaitUntil: { visible: ".*Glad.you.said.hi.*", timeout: 40000 }
 - hideKeyboard
+- back
+- extendedWaitUntil: { visible: "Leave", timeout: 20000 }
+# The other way round: Riya's compliment is waiting, and saying hi opens the chat.
+- tapOn: "Inbox.*"
+- extendedWaitUntil: { visible: "Say hi to Riya", timeout: 20000 }
+- tapOn: "Say hi to Riya"
+- extendedWaitUntil: { visible: "Block, report and more for Riya", timeout: 40000 }
+- assertVisible: "Message"
 - assertVisible: "Demo"
