@@ -13,8 +13,9 @@ download `emulator-run` from the run's page, or allow the host. A job that copie
 
 The workflow may not create releases either (`403 Resource not accessible by integration`), so the demo APK is a run artifact.
 
-Emulator, after run 6: everything up to approval passes, joining is next. Results are in `docs/POLISH.md` section 7. The demo APK must be
-built again at the end, because `useFirstFocus` changed the app.
+Emulator, after run 7: everything up to the compliment passes; the cursor on the birth date and the chat are being checked again.
+Results are in `docs/POLISH.md` section 7. The demo APK must be built again at the end, because `Onboarding.tsx` changed.
+Failed attempt: asking for the cursor again after 400 ms (`useFirstFocus`, removed). The cause was `Settle`, see `docs/POLISH.md`.
 
 ## Status
 - Phases 0 to 8 are on `main`. The polish pass (`FINAL_POLISH.md`) is in progress.

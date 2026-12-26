@@ -71,5 +71,6 @@ function Settle({ children }: { children: ReactNode }) {
     const t = setTimeout(() => setReady(true), SETTLE_MS);
     return () => clearTimeout(t);
   }, []);
-  return <View style={{ flex: 1 }} pointerEvents={ready ? 'auto' : 'none'}>{children}</View>;
+  // Not collapsable: Android would otherwise fold this view away once it is ready, rebuild the step, and lose the cursor.
+  return <View collapsable={false} style={{ flex: 1 }} pointerEvents={ready ? 'auto' : 'none'}>{children}</View>;
 }

@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { noRing, type InputRef } from './Field';
 import { T } from './Text';
 import { color, radius, space } from './theme';
-import { useFirstFocus } from './useFirstFocus';
 
 const LENGTH = 6;
 
@@ -11,7 +10,6 @@ const LENGTH = 6;
 export function CodeInput({ value, onChange, bad }: { value: string; onChange: (digits: string) => void; bad?: boolean }) {
   const input = useRef<InputRef>(null);
   const [focused, setFocused] = useState(false);
-  useFirstFocus(input, true);
   return (
     <Pressable onPress={() => input.current?.focus()} accessible={false} style={{ height: 60 }}>
       <View style={styles.row} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>

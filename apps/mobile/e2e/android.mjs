@@ -2,7 +2,7 @@
 // Run: node apps/mobile/e2e/android.mjs --prepare        once, before the emulator starts: compiling and booting together is too
 //                                                         much for a small machine. Leaves the code server running.
 //      node apps/mobile/e2e/android.mjs <debug.apk>     Results: apps/mobile/test-results/android
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ANON, API, currentCode, db, join, MAIL, newEvent, photoWithExif, quickMember, rpc, serviceClient, signUpAdmin, sql, uniqueEmail } from '../../../supabase/tests-api/helpers.mjs';
@@ -64,15 +64,19 @@ function explain() {
   } catch { /* no log */ }
   try { say(`code server:\n${readFileSync(METRO_LOG, 'utf8').split('\n').filter(Boolean).slice(-12).join('\n').slice(-1500)}`); } catch { /* none */ }
 }
-function flow(name, env = {}) {
+/** Does not block, so that the other people can act while a flow runs. */
+async function flow(name, env = {}) {
   const args = ['test', `${app}.maestro/${name}.yaml`, '-e', `APP_ID=${APP_ID}`, ...Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
     '--debug-output', `${OUT}/maestro-${name}`, '--format', 'junit', '--output', `${OUT}/${name}.xml`];
-  const run = spawnSync('maestro', args, { cwd: OUT, encoding: 'utf8', timeout: 6 * 60_000, env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true' } });
-  const ok = run.status === 0;
+  const child = spawn('maestro', args, { cwd: OUT, timeout: 6 * 60_000, env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true' } });
+  let output = '';
+  child.stdout.on('data', (d) => { output += d; });
+  child.stderr.on('data', (d) => { output += d; });
+  const ok = (await new Promise((r) => { child.on('close', r); child.on('error', (e) => { output += `Error ${e.message}`; r(1); }); })) === 0;
   say(`${ok ? 'PASS' : 'FAIL'} ${name}`);
   if (!ok) {
     failed++;
-    say((run.stdout + run.stderr).split('\n').filter((l) => /FAILED|not visible|not found|Error|Assertion/i.test(l)).slice(0, 6).join('\n'));
+    say(output.split('\n').filter((l) => /FAILED|not visible|not found|Error|Assertion/i.test(l)).slice(0, 6).join('\n'));
     explain();
     try { writeFileSync(`${OUT}/${name}-failed.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); } catch { /* no picture */ }
   }
@@ -147,11 +151,11 @@ try {
 
   const email = uniqueEmail('maya');
   const steps = async () => {
-    if (!flow('01-sign-up', { EMAIL: email })) return;
+    if (!await flow('01-sign-up', { EMAIL: email })) return;
     await sleep(1000);
-    if (!flow('02a-code', { CODE: await mailCode(email) })) return;
+    if (!await flow('02a-code', { CODE: await mailCode(email) })) return;
     await expectCursor('Day');
-    if (!flow('02-onboarding')) return;
+    if (!await flow('02-onboarding')) return;
     // The system photo picker: the newest picture, then "Done" or "Crop".
     await sleep(3000);
     sayScreen();
@@ -162,7 +166,7 @@ try {
     tapText(/crop|done|✓/i);
     await sleep(1500);
     sayScreen();
-    if (!flow('03-after-photo')) return;
+    if (!await flow('03-after-photo')) return;
 
     const [{ id }] = await sql('select id from auth.users where email=$1', [email]);
     const mod = await signUpAdmin();
@@ -172,21 +176,21 @@ try {
     const vik = await quickMember('Vik', 'man');
     await serviceClient.storage.from('photos').upload(`${vik.id}/main.jpg`, photoWithExif(), { contentType: 'image/jpeg' });
     await join(vik, event);
-    if (!flow('04a-scan')) return;
+    if (!await flow('04a-scan')) return;
     await expectCursor('Event code');
     const before = await currentCode(event);
     const fresh = await until('a fresh code', async () => { const c = await currentCode(event); return c !== before && c; }, 40_000);
-    if (!flow('04-join', { EVENT_CODE: fresh })) return;
-    if (!flow('05-compliment')) return;
+    if (!await flow('04-join', { EVENT_CODE: fresh })) return;
+    if (!await flow('05-compliment')) return;
     const [c] = await until('the compliment', async () => { const list = await rpc(vik, 'get_inbox_compliments'); return list.length && list; });
     const { match_id } = await rpc(vik, 'respond_to_compliment', { p_id: c.id, p_accept: true });
     const answer = until('her message', async () => (await vik.client.from('messages').select('body').eq('match_id', match_id)).data?.some((m) => /Maestro/.test(m.body)), 180_000)
       .then(() => rpc(vik, 'send_message', { p_match_id: match_id, p_client_id: crypto.randomUUID(), p_body: 'Hello back' })).catch(() => undefined);
-    const chatted = flow('06-chat');
+    const chatted = await flow('06-chat');
     await Promise.race([answer, sleep(1000)]);
     if (!chatted) return;
-    if (!flow('07-safety')) return;
-    if (flow('08-delete')) {
+    if (!await flow('07-safety')) return;
+    if (await flow('08-delete')) {
       const [{ n }] = await sql('select count(*)::int as n from auth.users where id=$1', [id]);
       say(n === 0 ? 'PASS the account is gone from the server' : 'FAIL the account is still on the server');
       if (n) failed++;
