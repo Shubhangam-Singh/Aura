@@ -1,17 +1,19 @@
 // Walks through the demo app exactly as people download it: a release build, no server, no development tools.
 // Run: APP_ID=com.example.aura.demo node apps/mobile/e2e/android-demo.mjs <aura-demo.apk>
-import { expectCursor, expectInside, expectScreenshots, finish, flow, pickPhoto, prepare, result } from './phone.mjs';
+import { expectCursor, expectInside, expectScreenshots, finish, flow, pickPhoto, prepare, result, typeCode } from './phone.mjs';
 
 try {
   await prepare(process.argv[2]);
   const steps = async () => {
     if (!await flow('demo')) return;
     if (!await flow('01-sign-up', { EMAIL: 'maya@example.invalid' })) return;
-    await expectCursor('Code');
-    if (!await flow('02a-code', { CODE: '123456' })) return;
-    await expectCursor('Day');
+    const signedIn = await typeCode('123456');
+    if (!signedIn.ok) return;
+    await expectCursor('Day', signedIn.touched);
     expectScreenshots(true, 'the birth date');
-    if (!await flow('02-onboarding')) return;
+    if (!await flow('02-birth-date')) return;
+    await expectCursor('First name');
+    if (!await flow('02b-name-to-photos')) return;
     await pickPhoto();
     if (!await flow('demo-2-room')) return;
     expectInside('the room');

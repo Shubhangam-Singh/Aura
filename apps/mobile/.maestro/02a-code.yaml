@@ -1,4 +1,0 @@
-appId: ${APP_ID}
----
-- inputText: ${CODE}
-- extendedWaitUntil: { visible: "When.were.you.born.*", timeout: 30000 }

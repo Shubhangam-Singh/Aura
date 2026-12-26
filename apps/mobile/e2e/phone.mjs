@@ -29,8 +29,10 @@ export async function until(what, check, ms = 60_000) {
   }
 }
 
-function nodes() {
-  adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
+/** Everything on the screen. Fails when the screen never stands still, and never answers with an older picture. */
+function nodes(...options) {
+  adb('shell', 'rm', '-f', '/sdcard/ui.xml');
+  adb('shell', 'uiautomator', 'dump', ...options, '/sdcard/ui.xml');
   return [...adb('shell', 'cat', '/sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map(([n]) => {
     const of = (name) => new RegExp(` ${name}="([^"]*)"`).exec(n)?.[1] ?? '';
     const box = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(of('bounds'));
@@ -47,12 +49,44 @@ export function sayScreen() {
     return field;
   } catch (e) { say(`could not read the screen: ${String(e.message).split('\n')[0]}`); }
 }
-/** A screen that asks for something is ready to be typed in: the cursor is there and the keyboard is open. */
-export async function expectCursor(name) {
+/**
+ * A screen that asks for something is ready to be typed in: the cursor is there and the keyboard is open.
+ * Android opens its keyboard only while the phone is being touched. Typed key presses look like a plugged-in keyboard, so
+ * the step before must have ended with a touch (`touched`).
+ */
+export async function expectCursor(name, touched = true) {
   await sleep(2000);
   const field = sayScreen();
   result(field === name, `the cursor is in ${name}`);
-  result(/mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method')), `the keyboard is open for ${name}`);
+  if (!touched) return say(`NOT CHECKED: the keyboard for ${name}, because the step before did not end with a touch`);
+  if (result(/mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method')), `the keyboard is open for ${name}`)) return;
+  say(adb('shell', 'dumpsys', 'input').split('\n').filter((l) => /touch ?mode/i.test(l)).slice(0, 4).join('\n'));
+  say(readFileSync(PHONE_LOG, 'utf8').split('\n').filter((l) => /ImeTracker|InputMethodManager/.test(l)).slice(-12).map((l) => l.slice(0, 260)).join('\n'));
+}
+/** Types the sign-in code, the last digit by touching the on-screen keyboard as a person does. Says whether that was possible. */
+export async function typeCode(code) {
+  // The countdown changes this screen every second, so wait until it is over.
+  await until('the countdown to end', async () => {
+    const words = nodes().map((n) => n.text).join('\n');
+    return /Check.your.email/.test(words) && !/ask.for.a.new.one/.test(words);
+  }, 90_000);
+  await expectCursor('Code');
+  adb('shell', 'input', 'text', code.slice(0, 5));
+  await sleep(1500);
+  let key;
+  try {
+    const keys = nodes('--windows').filter((n) => n.box && /inputmethod/.test(n.app));
+    key = keys.find((n) => [n.text, n.label].includes(code[5]));
+    if (!key) say(`the on-screen keyboard shows: ${[...new Set(keys.flatMap((n) => [n.text, n.label]).filter(Boolean))].join(' ').slice(0, 300) || 'nothing that can be read'}`);
+  } catch (e) { say(`could not read the on-screen keyboard: ${String(e.message).split('\n')[0]}`); }
+  if (key) tap(key);
+  else adb('shell', 'input', 'text', code[5]);
+  const born = await until('the birth date', async () => nodes().some((n) => /When.were.you.born/.test(n.text)), 40_000).catch(() => false);
+  if (!result(!!born, '02a the code is typed and accepted')) explain();
+  return { ok: !!born, touched: !!key };
+}
+function tap({ box: [x1, y1, x2, y2] }) {
+  adb('shell', 'input', 'tap', String(Math.round((x1 + x2) / 2)), String(Math.round((y1 + y2) / 2)));
 }
 /** Nothing with words may be under the status bar at the top or the phone's own bar at the bottom. */
 export function expectInside(screen) {
@@ -60,7 +94,9 @@ export function expectInside(screen) {
   const bar = (type) => new RegExp(`type=${type}[^\\n]*?frame=\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`).exec(frames)?.slice(1).map(Number);
   const [top, bottom] = [bar('statusBars'), bar('navigationBars')];
   if (!top || !bottom) return result(false, `safe areas on ${screen}: the phone did not say where its bars are`);
-  const under = nodes().filter((n) => n.app === APP_ID && n.box && (n.text || n.label) && n.box[3] > n.box[1] && (n.box[1] < top[3] || n.box[3] > bottom[1]));
+  let all;
+  try { all = nodes(); } catch (e) { return result(false, `safe areas on ${screen}: could not read the screen (${String(e.message).split('\n')[0]})`); }
+  const under = all.filter((n) => n.app === APP_ID && n.box && (n.text || n.label) && n.box[3] > n.box[1] && (n.box[1] < top[3] || n.box[3] > bottom[1]));
   return result(!under.length, `safe areas on ${screen}: ${under.length ? under.slice(0, 5).map((n) => `${n.label || n.text} ${n.box}`).join('; ') : `everything is between ${top[3]} and ${bottom[1]}`}`);
 }
 /** Android refuses a picture of a protected screen, or makes it black. Our darkest colour is not black, so neither can be mixed up. */
@@ -111,11 +147,10 @@ export async function flow(name, env = {}) {
 
 /** Taps the middle of the first thing on screen whose words match "text|label". */
 export function tapText(pattern) {
-  const found = nodes().find((n) => n.box && pattern.test(`${n.text}|${n.label}`));
-  if (!found) return false;
-  const [x1, y1, x2, y2] = found.box;
-  adb('shell', 'input', 'tap', String((x1 + x2) / 2), String((y1 + y2) / 2));
-  return true;
+  let found;
+  try { found = nodes().find((n) => n.box && pattern.test(`${n.text}|${n.label}`)); } catch { /* the screen does not stand still */ }
+  if (found) tap(found);
+  return !!found;
 }
 /** The system photo picker: the newest picture, then "Done" or "Crop". */
 export async function pickPhoto() {
@@ -163,7 +198,9 @@ export async function prepare(apk, beforeCalm = async () => undefined) {
   await beforeCalm();
   await until('a calm phone', async () => Number(adb('shell', 'cat', '/proc/loadavg').split(' ')[0]) < 3, 240_000).catch(() => say('the phone is still busy'));
   // A dialog of the system that was already open before they were hidden.
-  if (nodes().some((n) => /(System UI|Process system|Pixel Launcher) isn/.test(n.text))) say(`the system was slow to start; its dialog was closed: ${tapText(/^(Wait|Close app)\|/)}`);
+  let open = [];
+  try { open = nodes(); } catch { /* the screen does not stand still */ }
+  if (open.some((n) => /(System UI|Process system|Pixel Launcher) isn/.test(n.text))) say(`the system was slow to start; its dialog was closed: ${tapText(/^(Wait|Close app)\|/)}`);
   startFilming();
 }
 /** Crashes of the app in Java or native code, "not responding", and every error the app's JavaScript printed. */

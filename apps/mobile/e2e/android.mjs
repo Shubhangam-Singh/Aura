@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process';
 import { openSync, readFileSync } from 'node:fs';
 import { ANON, API, currentCode, db, join, MAIL, newEvent, photoWithExif, quickMember, rpc, serviceClient, signUpAdmin, sql, uniqueEmail } from '../../../supabase/tests-api/helpers.mjs';
-import { adb, app, expectCursor, expectInside, expectScreenshots, finish, flow, onFailure, OUT, pickPhoto, prepare, result, say, sleep, until } from './phone.mjs';
+import { adb, app, expectCursor, expectInside, expectScreenshots, finish, flow, onFailure, OUT, pickPhoto, prepare, result, say, sleep, typeCode, until } from './phone.mjs';
 
 const METRO_LOG = `${OUT}/code-server.log`;
 async function mailCode(email) {
@@ -59,11 +59,13 @@ try {
   const email = uniqueEmail('maya');
   const steps = async () => {
     if (!await flow('01-sign-up', { EMAIL: email })) return;
-    await expectCursor('Code');
-    if (!await flow('02a-code', { CODE: await mailCode(email) })) return;
-    await expectCursor('Day');
+    const signedIn = await typeCode(await mailCode(email));
+    if (!signedIn.ok) return;
+    await expectCursor('Day', signedIn.touched);
     expectScreenshots(true, 'the birth date');
-    if (!await flow('02-onboarding')) return;
+    if (!await flow('02-birth-date')) return;
+    await expectCursor('First name');
+    if (!await flow('02b-name-to-photos')) return;
     await pickPhoto();
     if (!await flow('03-after-photo')) return;
 
