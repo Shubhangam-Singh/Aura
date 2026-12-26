@@ -4,11 +4,11 @@ Updated: 2026-12-25 UTC by Claude Code
 Branch: polish/android   Phase: FINAL_POLISH section 7   Pull requests 2, 3 and 4 are merged
 
 ## Next step
-Pull request 5. Both second reviews are fixed. Still to do: read "Emulator test" 51886079446 and the first walk through a demo file,
-"Demo app" 51886064791 (it will stop at the event code, a mistake of the flow, fixed since). The **final demo build is run
-51888219632** (commit a28ad47). When its build job is done, walk through that very file with the newest flows: start the workflow with
-`what=demo` and `build_from=51888219632`. Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md`
-section 9 on a fresh clone, and send the final report. The owner has the untested build of run 51879873273 and knows it.
+Pull request 5. Both second reviews are fixed, and the full emulator test passes (run 51886079446, commit ef3a488; run it once more on
+`main` at the end, because the app's JavaScript changed a little after it). The **final demo build is run 51888219632** (commit
+a28ad47). When its build job is done, walk through that very file with the newest flows: start the workflow with `what=demo` and
+`build_from=51888219632`. Only when that passes: put its link in `README.md`, merge, work through `FINAL_POLISH.md` section 9 on a
+fresh clone, and send the final report. The owner has the untested build of run 51879873273 and knows it.
 
 Network block, reported and not worked around: GitHub keeps workflow artifacts on `*.blob.core.windows.net`, which the coding
 session may not reach. Job logs can be read, but the emulator's pictures and video cannot be opened from there. The owner can
@@ -36,7 +36,7 @@ First fields on Android: the lost cursor came from `Settle` (`collapsable={false
 | Android JavaScript bundle | compiles in CI | 2026-12-25 |
 | Load test, 300 joins in 5 minutes, local | p95 join 34 ms, no errors | 2026-12-25 |
 | Secret scan | clean | 2026-12-25 |
-| Android flows on an emulator (run 9) | pass | 2026-12-26 |
+| Android flows on an emulator, Android 14 (run 12) | pass | 2026-12-26 |
 | Real phone, iPhone, EAS build, hosted project | **not run** | |
 
 ## Faked or temporary
