@@ -1,0 +1,10 @@
+# The real app opens, and asks for an email. Nothing is sent: this is the live server.
+appId: ${APP_ID}
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: "Get started", timeout: 90000 }
+- assertNotVisible: "Demo"
+- takeScreenshot: 01-real-welcome
+- tapOn: "Get started"
+- extendedWaitUntil: { visible: "What’s.your.email.*", timeout: 20000 }
+- assertNotVisible: "This is the demo.*"

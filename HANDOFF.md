@@ -1,11 +1,14 @@
 # Handoff
 
-Updated: 2026-12-26 UTC by Claude Code
-Branch: main   Phase: FINAL_POLISH is complete   Pull requests 2 to 6 are merged
+Updated: 2027-01-01 UTC by Claude Code
+Branch: polish/real-app   Phase: the real app for a private test on 4 to 5 Android phones, asked for by the owner
 
 ## Next step
-The polish pass is done: every item of its stop list is met (`docs/POLISH.md`, section 9). Do not keep adjusting. What is left belongs to the
-owner: `docs/PILOT.md`, and "Waiting on the owner" below. When a phone test finds something, write it here and fix it on a new branch.
+The owner made a Supabase project (Mumbai, free plan) and linked it to this repository: **every merge into `main` now changes the live
+database.** Tell the owner before each merge. `identity.json` holds the real support email and the app ID; `apps/mobile/live.env` holds
+the public server values. The workflow "Android" has `what=real`, which builds the real app and opens it on the emulator without
+sending an email. Still to do, in this order: merge (sets up the database), check that the five functions arrived and that the made-up
+"Demo Fest" did not, then the owner's steps: email (SMTP), dashboard settings, clean-up schedule (`docs/RUNBOOK.md` 7), website, moderator.
 
 The final demo app is run 51888219632 (artifact 17889408966, linked in `README.md`, until 26 March 2027).
 
@@ -37,7 +40,6 @@ First fields on Android: the lost cursor came from `Settle` (`collapsable={false
 | Real phone, iPhone, EAS build, hosted project, real email | **not run** | |
 
 ## Faked or temporary
-- `packages/shared/src/identity.json`: placeholder support email and bundle ID.
 - Demo mode (`EXPO_PUBLIC_DEMO_MODE=1`) is in-memory and refuses to start in a production build.
 - Push: `PUSH_PROVIDER=fake` only when `APP_ENV=development`. Real push is untested.
 - Legal pages are drafts marked for a lawyer.
