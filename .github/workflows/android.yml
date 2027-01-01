@@ -1,5 +1,5 @@
 name: Android
-run-name: ${{ inputs.what == 'demo' && 'Demo app' || inputs.what == 'test' && 'Emulator test' || 'Demo app and emulator test' }}
+run-name: ${{ inputs.what == 'real' && 'Real app' || inputs.what == 'demo' && 'Demo app' || inputs.what == 'test' && 'Emulator test' || 'Demo app and emulator test' }}
 # Started by hand only: Actions > Android > Run workflow. It never runs on a push, and every job has a time limit,
 # so a run cannot use up GitHub's free minutes by accident (see Settings > Billing for what is left). Runners: ubuntu-latest, which is included. Nothing here uses paid runners.
 on:
@@ -8,7 +8,7 @@ on:
       what:
         description: What to build
         type: choice
-        options: [demo, test, both]
+        options: [real, demo, test, both]
         default: both
       build_from:
         description: The id of an earlier run whose build to use again. Only when nothing but the flows or the app's JavaScript changed (test), or nothing but the flows (demo)
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   demo-apk:
     name: Demo app for a phone
-    if: inputs.what != 'test' && inputs.build_from == ''
+    if: (inputs.what == 'demo' || inputs.what == 'both') && inputs.build_from == ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -56,7 +56,7 @@ jobs:
 
   test-build:
     name: Build for the emulator
-    if: inputs.what != 'demo' && inputs.build_from == ''
+    if: (inputs.what == 'test' || inputs.what == 'both') && inputs.build_from == ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env: { EXPO_OFFLINE: 1, DO_NOT_TRACK: 1 }
@@ -78,7 +78,7 @@ jobs:
   demo-run:
     name: Start the demo app
     needs: demo-apk
-    if: ${{ !cancelled() && inputs.what != 'test' && (needs.demo-apk.result == 'success' || inputs.build_from != '') }}
+    if: ${{ !cancelled() && (inputs.what == 'demo' || inputs.what == 'both') && (needs.demo-apk.result == 'success' || inputs.build_from != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: { contents: read, actions: read }
@@ -128,7 +128,7 @@ jobs:
   emulator:
     name: Maestro flows on an emulator
     needs: test-build
-    if: ${{ !cancelled() && inputs.what != 'demo' && (needs.test-build.result == 'success' || inputs.build_from != '') }}
+    if: ${{ !cancelled() && (inputs.what == 'test' || inputs.what == 'both') && (needs.test-build.result == 'success' || inputs.build_from != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: { contents: read, actions: read }
@@ -181,3 +181,85 @@ jobs:
         with: { name: emulator-run, path: apps/mobile/test-results/android, retention-days: 14 }
       - if: always()
         run: pnpm db:stop
+
+  real-apk:
+    name: Real app for a phone
+    if: inputs.what == 'real' && inputs.build_from == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_OFFLINE: 1
+      DO_NOT_TRACK: 1
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle, cache-dependency-path: pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: Point it at the live server
+        run: cp apps/mobile/live.env apps/mobile/.env.local
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build
+        working-directory: apps/mobile/android
+        # Phones use the first two. The third lets the emulator below run this very file: SoLoader looks only in the folder of
+        # the first processor type a device lists, and the emulator lists x86_64 first although it could translate the others.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - name: Check the server and that no secret is inside
+        run: bash scripts/check-real-apk.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk aura.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: aura-apk, path: aura.apk, retention-days: 90 }
+
+  real-run:
+    name: Start the real app
+    needs: real-apk
+    if: ${{ !cancelled() && inputs.what == 'real' && (needs.real-apk.result == 'success' || inputs.build_from != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read, actions: read }
+    steps:
+      - name: Make room (the emulator's system image is large)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift "$ANDROID_HOME/ndk"
+          df -h / | tail -1
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: aura-apk
+          path: apk
+          run-id: ${{ inputs.build_from || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # The very file people download.
+      - name: Emulator and walk through
+        uses: reactivecircus/android-emulator-runner@v2
+        env: { RESULTS: android-real }
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disk-size: 4G
+          disable-animations: false # off means "reduced motion", whose development warning covers the main button
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
+          script: node apps/mobile/e2e/android-real.mjs apk/aura.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: real-run, path: apps/mobile/test-results/android-real, retention-days: 14 }

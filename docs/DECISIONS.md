@@ -96,3 +96,6 @@ Add only. Newest at the bottom.
 - **The demo app says what really happens to a picture**: it stays on the phone and nobody checks it. Only the demo app shows these lines.
 - **The Android workflow is started by hand** and makes no release: the demo file is a run artifact. It holds x86_64 code besides the
   code for phones, so that the emulator can open the very file people download.
+- **App ID `in.auratonight.app`**: chosen for the owner, neutral, and free to change until the app is in a store. Testers share `gmail.com`.
+- **The live server's address and publishable key are in `apps/mobile/live.env`**, in git: both are public by design and inside every copy of
+  the app. The secret scan flags the key, so that one line carries `gitleaks:allow`. Secret keys never go into the project.
