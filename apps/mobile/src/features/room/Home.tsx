@@ -6,7 +6,7 @@ import type { Me } from '../../lib/api';
 import { sentence } from '../../lib/format';
 import { open } from '../../lib/open';
 import { setJoining, useJoining, useMe, useMediaUrls, useSession } from '../../lib/queries';
-import { Aura, Button, color, ErrorState, HomeSkeleton, Icon, MainAction, Portrait, radius, Screen, space, T, useTextScale } from '../../ui';
+import { Button, color, ErrorState, Halo, HomeSkeleton, Icon, MainAction, Portrait, radius, Screen, space, T, useTextScale } from '../../ui';
 import { RoomView } from './RoomView';
 
 type Card = {
@@ -111,6 +111,7 @@ export function Home() {
   return (
     <Screen
       edges={['top']}
+      glow={{ tags: me.data.vibe_tags, seed: me.data.id, height: 480 }}
       footer={
         <MainAction title={card.to === '/scan' && !canScan ? 'Type the event code' : card.action} missing={card.missing} onPress={() => open(card.to as '/scan')}>
           {card.to === '/scan' && canScan ? (
@@ -121,9 +122,9 @@ export function Home() {
     >
       <View style={styles.middle}>
         <View style={[styles.aura, large && { transform: [{ scale: 0.6 }], marginVertical: -40 }]}>
-          <Aura tags={me.data.vibe_tags} seed={me.data.id} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 96 }} />
-          <Portrait tags={me.data.vibe_tags} seed={`${me.data.id}-in`} path={main?.path} url={main ? urls[main.path] : undefined} name="you"
-            style={{ width: 132, height: 132, borderRadius: 66 }} />
+          <Halo tags={me.data.vibe_tags} seed={me.data.id} size={208} ring={20}>
+            <Portrait tags={me.data.vibe_tags} seed={`${me.data.id}-in`} path={main?.path} url={main ? urls[main.path] : undefined} name="you" style={styles.face} />
+          </Halo>
         </View>
         <T variant="title" center numberOfLines={2}>{`Hi, ${me.data.first_name}`}</T>
         <View style={styles.card} accessibilityLiveRegion="polite">
@@ -140,6 +141,7 @@ export function Home() {
 
 const styles = StyleSheet.create({
   middle: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl },
-  aura: { width: 192, height: 192, alignItems: 'center', justifyContent: 'center' },
+  aura: { width: 208, height: 208 },
+  face: { width: '100%', height: '100%' },
   card: { alignSelf: 'stretch', backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg, gap: space.sm },
 });

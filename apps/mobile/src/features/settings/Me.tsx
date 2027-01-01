@@ -9,7 +9,7 @@ import { open } from '../../lib/open';
 import { loadJoinDefaults, saveJoinDefaults, type JoinDefaults } from '../../lib/prefs';
 import { enablePush, pushState, type PushState } from '../../lib/push';
 import { useMe, useMediaUrls } from '../../lib/queries';
-import { Button, Choice, Confirm, ErrorState, ListSkeleton, Portrait, Row, Screen, Section, Sheet, space, T, useToast } from '../../ui';
+import { Button, Choice, Confirm, ErrorState, Halo, ListSkeleton, Portrait, Row, Screen, Section, Sheet, space, T, useToast } from '../../ui';
 import { vibes } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { useDownload } from './useDownload';
@@ -72,13 +72,14 @@ export function Me() {
     defaults?.photo === 'photo' ? 'photo' : defaults?.photo === 'aura' ? 'aura only' : null].filter(Boolean).join(', ') || 'Last choice';
 
   return (
-    <Screen edges={['top']}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.sm }}>
-        <Portrait tags={me.data.vibe_tags} seed={me.data.id} path={main?.path} url={main ? urls[main.path] : undefined} name="you"
-          style={{ width: 84, height: 84, borderRadius: 42 }} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <T variant="title" numberOfLines={2}>{`${me.data.first_name}, ${me.data.age}`}</T>
-          <T variant="small">{vibes(me.data.vibe_tags)}</T>
+    <Screen edges={['top']} glow={{ tags: me.data.vibe_tags, seed: me.data.id, height: 300 }}>
+      <View style={{ alignItems: 'center', gap: space.md, paddingTop: space.sm, paddingBottom: space.md }}>
+        <Halo tags={me.data.vibe_tags} seed={me.data.id} size={128} ring={12}>
+          <Portrait tags={me.data.vibe_tags} seed={`${me.data.id}-in`} path={main?.path} url={main ? urls[main.path] : undefined} name="you" style={{ width: '100%', height: '100%' }} />
+        </Halo>
+        <View style={{ gap: 2 }}>
+          <T variant="title" center numberOfLines={2}>{`${me.data.first_name}, ${me.data.age}`}</T>
+          <T variant="small" tone="bone" center>{vibes(me.data.vibe_tags)}</T>
         </View>
       </View>
       {error || failed ? <T tone="danger" accessibilityRole="alert">{error ?? failed}</T> : null}

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, use } from 'react';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { IDENTITY, joinLink, spacedCode } from '@aura/shared';
-import { codeExpiresAt } from '../../../lib/logic';
+import { codeExpiresAt, notOpen } from '../../../lib/logic';
 import { SignedIn } from '../../../lib/SignIn';
 import { rpc } from '../../../lib/supabase';
 import { FeedbackProvider, useFeedback } from '../../../lib/feedback';
@@ -32,6 +32,7 @@ export default function HostScreen({ params }: { params: Promise<{ id: string }>
 function Code({ eventId }: { eventId: string }) {
   const [screen, setScreen] = useState<Screen | null>(null);
   const [shown, setShown] = useState<{ code: string; image: string; expiresAt: number } | null>(null);
+  const [startsAt, setStartsAt] = useState<string>();
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
@@ -43,8 +44,12 @@ function Code({ eventId }: { eventId: string }) {
   const refresh = useCallback(async () => {
     const asked = Date.now();
     try {
-      const data = await rpc<Screen>('host_get_code', { p_event_id: eventId });
+      const [data, events] = await Promise.all([
+        rpc<Screen>('host_get_code', { p_event_id: eventId }),
+        rpc<{ id: string; starts_at: string }[]>('host_list_events'),
+      ]);
       setScreen(data);
+      setStartsAt(events.find((e) => e.id === eventId)?.starts_at);
       setError('');
       if (data.join_mode === 'rotating') {
         if (data.code) await show(data.code, codeExpiresAt(asked, data.seconds_left ?? 0));
@@ -88,13 +93,13 @@ function Code({ eventId }: { eventId: string }) {
   const poster = screen.join_mode === 'poster';
   // Never leave an expired code on screen.
   const live = shown && now < shown.expiresAt;
-  const open = screen.status === 'live';
+  const closed = notOpen(screen.status, startsAt, (iso) => new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }), now);
   const askPoster = () => ask({ title: 'Make a new poster code?', body: 'Posters you have already printed will stop working.', action: 'Make a new code', run: () => void newPoster() });
 
   return (
     <main className="host" style={{ maxWidth: 'none' }}>
-      {!open && !(poster && live) ? (
-        <div className="waiting"><Icon name="clock" size={56} tint="var(--marigold)" /><h2>{screen.status === 'ended' ? 'This event has ended' : 'This event is not live yet'}</h2></div>
+      {closed && !(poster && live) ? (
+        <div className="waiting"><Icon name="clock" size={56} tint="var(--marigold)" /><h2>{closed}</h2></div>
       ) : live ? (
         <div className="qr"><img src={shown.image} alt="QR code to join the event" /></div>
       ) : poster ? (
@@ -107,10 +112,12 @@ function Code({ eventId }: { eventId: string }) {
           <h1>{screen.name}</h1>
           <p className="how muted">{screen.venue_label}</p>
         </div>
-        {live && (open || poster) && (
+        {/* A poster is printed before the event, so its code stays on screen, with a warning. */}
+        {closed && poster && live && <p className="early noprint" role="status"><Icon name="clock" size={26} tint="var(--marigold)" />{`This code does not work yet. ${closed}`}</p>}
+        {live && (!closed || poster) && (
           <>
             <p className="how">Scan in the {IDENTITY.name} app, or type:</p>
-            <p className="code">{spacedCode(shown.code)}</p>
+            <p className={poster ? 'code long' : 'code'}>{spacedCode(shown.code)}</p>
           </>
         )}
         <p className={`count noprint ${error ? 'muted' : ''}`}>{screen.count} in the room{error ? ', last we knew' : ''}</p>

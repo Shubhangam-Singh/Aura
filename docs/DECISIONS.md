@@ -99,3 +99,7 @@ Add only. Newest at the bottom.
 - **App ID `in.auratonight.app`**: chosen for the owner, neutral, and free to change until the app is in a store. Testers share `gmail.com`.
 - **The live server's address and publishable key are in `apps/mobile/live.env`**, in git: both are public by design and inside every copy of
   the app. The secret scan flags the key, so that one line carries `gitleaks:allow`. Secret keys never go into the project.
+- **Aura light (`Glow`)** only behind titles and portraits, and as strong as bone words allow for every vibe (`contrast.test.ts`, 0.36).
+  It stands still. The waves around someone alone in a room move only while that tab is open, and not at all for Quiet.
+- **Names on the picture in room cards**, so faces get the space. With large text they go under it, or they would cover the face.
+- **A poster code stays visible before the event**, because posters are printed early, but the host screen says that it does not work yet.

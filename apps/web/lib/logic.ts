@@ -5,6 +5,22 @@
 export const GRACE_SECONDS = 15;
 export const codeExpiresAt = (fetchedAt: number, secondsLeft: number) => fetchedAt + (secondsLeft + GRACE_SECONDS) * 1000;
 
+/** The server lets people in this long before the start. */
+const EARLY_MS = 30 * 60_000;
+/** When people can first join, or null if that is already so. */
+export function opensAt(startsAt: string, now = Date.now()): string | null {
+  const at = Date.parse(startsAt) - EARLY_MS;
+  return at > now ? new Date(at).toISOString() : null;
+}
+
+/** Why a code would be refused right now, in words for the host. Null: it works. */
+export function notOpen(status: string, startsAt: string | undefined, when: (iso: string) => string, now = Date.now()): string | null {
+  if (status === 'ended') return 'This event has ended.';
+  if (status !== 'live') return 'This event is not live yet. A moderator can set it to Live.';
+  const at = startsAt ? opensAt(startsAt, now) : null;
+  return at ? `People can join from ${when(at)}.` : null;
+}
+
 export type Shortcut = 'approve' | 'reject' | 'next' | 'previous' | null;
 
 /** Keyboard shortcuts for the review queues. Ignored while typing. */

@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { errorMessage, type IconName } from '@aura/shared';
 import { OfflineError } from '../lib/api';
 import { Button } from './Button';
+import { BRAND } from './Glow';
+import { Halo } from './Halo';
 import { Icon } from './Icon';
 import { Spinner } from './Spinner';
 import { T } from './Text';
-import { color, radius, space } from './theme';
+import { color, space } from './theme';
 
 export function Loading({ label }: { label: string }) {
   return (
@@ -17,10 +20,14 @@ export function Loading({ label }: { label: string }) {
 }
 
 /** Nothing to show, said on purpose: what this is, why it is empty, and one thing to do if there is one. */
-export function Empty({ icon, title, body, action, onAction }: { icon?: IconName; title: string; body: string; action?: string; onAction?: () => void }) {
+export function Empty({ icon, picture, title, body, action, onAction }: {
+  icon?: IconName;
+  /** In place of the icon. */
+  picture?: ReactNode;
+  title: string; body: string; action?: string; onAction?: () => void }) {
   return (
     <View style={styles.box}>
-      {icon ? <View style={styles.icon}><Icon name={icon} size={28} tint={color.marigold} /></View> : null}
+      {picture ?? (icon ? <Halo {...BRAND} size={80} ring={5}><Icon name={icon} size={30} tint={color.marigold} /></Halo> : null)}
       <T variant="heading" center>{title}</T>
       <T tone="muted" center style={{ maxWidth: 320 }}>{body}</T>
       {action && onAction ? <Button title={action} kind="secondary" onPress={onAction} style={{ marginTop: space.sm }} /> : null}
@@ -38,5 +45,4 @@ export function ErrorState({ what, error, onRetry }: { what: string; error: unkn
 
 const styles = StyleSheet.create({
   box: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, paddingVertical: space.xl },
-  icon: { width: 64, height: 64, borderRadius: radius.pill, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
 });

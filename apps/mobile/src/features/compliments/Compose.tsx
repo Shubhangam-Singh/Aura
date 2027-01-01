@@ -6,7 +6,7 @@ import { useApi } from '../../lib/context';
 import { clock } from '../../lib/format';
 import { success, tick } from '../../lib/haptics';
 import { useMe, useMediaUrls, useRefresh, useRoom, useSession } from '../../lib/queries';
-import { Aura, Chip, Choice, color, Empty, ErrorState, gutter, Loading, MainAction, Portrait, radius, Screen, space, T } from '../../ui';
+import { Aura, Chip, Choice, color, Empty, ErrorState, Glow, gutter, Loading, MainAction, Portrait, radius, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { vibes } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
@@ -60,7 +60,7 @@ export function Compose() {
   const name = member?.first_name ?? 'them';
   if (sentDone) {
     return (
-      <Screen>
+      <Screen glow={{ tags: me.data?.vibe_tags ?? [], seed: me.data?.id ?? 'me', height: 520 }}>
         <View style={styles.done} accessibilityLiveRegion="polite" accessibilityRole="alert">
           <Aura tags={me.data?.vibe_tags ?? []} seed={me.data?.id ?? 'me'} style={{ width: 200, height: 200, borderRadius: 100 }} />
           <T variant="title" center>Sent</T>
@@ -116,12 +116,13 @@ export function Compose() {
           <View style={{ gap: space.sm }}>
             <T variant="small">{`${name} will see your name, photo and this compliment.`}</T>
             <View style={styles.preview} accessible accessibilityLabel={`Preview. ${me.data?.first_name}, ${me.data?.age}. ${text ?? 'No line picked yet.'}`}>
+              <Glow tags={me.data?.vibe_tags ?? []} seed={me.data?.id ?? 'me'} height={150} onto={color.surface} />
               <Portrait tags={me.data?.vibe_tags ?? []} seed={me.data?.id ?? 'me'} path={main?.path} url={main ? urls[main.path] : undefined} name="you"
                 style={{ width: 64, height: 80, borderRadius: radius.sm + 4 }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T variant="small" tone="bone" numberOfLines={1}>{`${me.data?.first_name ?? ''}, ${me.data?.age ?? ''}`}</T>
-                <T variant="small" numberOfLines={1}>{vibes(me.data?.vibe_tags ?? [])}</T>
-                <T variant="heading" tone={text ? 'bone' : 'muted'} style={{ marginTop: space.xs }}>{text ? `“${text}”` : 'Your line goes here'}</T>
+                <T variant="small" tone="bone" numberOfLines={1}>{vibes(me.data?.vibe_tags ?? [])}</T>
+                <T variant="heading" style={{ marginTop: space.xs }}>{text ? `“${text}”` : 'Your line goes here'}</T>
               </View>
             </View>
           </View>
@@ -142,5 +143,5 @@ export function Compose() {
 
 const styles = StyleSheet.create({
   done: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg },
-  preview: { flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md, padding: space.md, minHeight: 108 },
+  preview: { flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md, padding: space.md, minHeight: 108, overflow: 'hidden' },
 });

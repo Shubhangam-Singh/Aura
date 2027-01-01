@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { tagInfo } from '@aura/shared';
-import { color, Icon, Portrait, radius, space, T, type, useTextScale } from '../../ui';
+import { CARD_SHAPE, color, Fade, Icon, Portrait, radius, space, T, useTextScale } from '../../ui';
 
 export const tagWords = (tags: readonly string[]) => tags.map((t) => tagInfo(t)?.label ?? t);
 
@@ -37,34 +37,39 @@ export function PersonCard({ name, age, tags, seed, path, url, sent, onPress }: 
   sent?: boolean;
   onPress?: () => void;
 }) {
-  const scale = useTextScale();
-  const lines = scale > 1.3 ? 3 : 2;
+  const large = useTextScale() > 1.3;
+  const words = (
+    <>
+      <NameAge name={name} age={age} />
+      <T variant="small" tone="bone" numberOfLines={large ? 3 : 2}>{vibes(tags)}</T>
+    </>
+  );
   return (
     <Pressable accessibilityRole={onPress ? 'button' : 'image'} disabled={!onPress} onPress={onPress}
       accessibilityLabel={`${name}, ${age}. ${tagWords(tags).join(', ')}.${sent ? ' Compliment sent.' : ''}`}
-      style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}>
-      <View>
-        <Portrait tags={tags} seed={seed} path={path} url={url} name={name} style={{ width: '100%', aspectRatio: 4 / 5 }} />
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      <View style={styles.picture}>
+        <Portrait tags={tags} seed={seed} path={path} url={url} name={name} style={StyleSheet.absoluteFill} />
         {sent ? (
-          // On the picture, so a card never changes height.
           <View style={styles.sent}>
             <Icon name="check" size={14} tint={color.seaglass} />
             <T variant="small" tone="bone">Sent</T>
           </View>
         ) : null}
+        {/* On the picture, so every card is one height and the face gets the room. Large words would cover the face, so they go under it. */}
+        {large ? null : <View style={styles.words}><Fade />{words}</View>}
       </View>
-      <View style={styles.words}>
-        <NameAge name={name} age={age} />
-        {/* Room for two lines on every card, so they are all one height. */}
-        <T variant="small" numberOfLines={lines} style={{ minHeight: lines * type.small.lineHeight * scale }}>{vibes(tags)}</T>
-      </View>
+      {large ? <View style={styles.under}>{words}</View> : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flex: 1, backgroundColor: color.surface, borderRadius: radius.md, overflow: 'hidden' },
-  words: { paddingHorizontal: space.md, paddingVertical: space.md, gap: 2 },
+  card: { backgroundColor: color.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  picture: { aspectRatio: CARD_SHAPE, justifyContent: 'flex-end' },
+  under: { padding: space.md, gap: 2 },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  words: { paddingHorizontal: space.md, paddingBottom: space.md, paddingTop: 44, gap: 2 },
   sent: {
     position: 'absolute', left: space.sm, top: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.xs,
     backgroundColor: 'rgba(20,17,15,0.85)', borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2,

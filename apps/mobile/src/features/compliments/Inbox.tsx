@@ -7,7 +7,7 @@ import { success } from '../../lib/haptics';
 import { useInbox, useMatches, useMediaUrls, useRefresh } from '../../lib/queries';
 import { open } from '../../lib/open';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
-import { Button, color, Empty, ErrorState, ListSkeleton, Portrait, radius, Row, Screen, Section, space, T, useToast } from '../../ui';
+import { TOP_LIGHT, Button, color, Empty, ErrorState, Glow, ListSkeleton, Portrait, radius, Row, Screen, Section, space, T, useToast } from '../../ui';
 import { NameAge, vibes } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { SafetyMenu } from '../safety/SafetyMenu';
@@ -42,7 +42,7 @@ export function Inbox() {
   }
   if (!waiting.length && !chats.length && !lostCompliments && !lostChats) {
     return (
-      <Screen edges={['top']}>
+      <Screen edges={['top']} glow={TOP_LIGHT}>
         <T variant="title">Inbox</T>
         <Empty icon="inbox" title="Quiet so far" body="Compliments you receive land here. Say hi to one, and it becomes a chat." />
       </Screen>
@@ -103,20 +103,22 @@ function ComplimentCard({ item, url }: { item: InboxCompliment; url?: string }) 
 
   return (
     <View style={styles.card}>
+      {/* The light of whoever sent it. */}
+      <Glow tags={item.vibe_tags} seed={item.sender_id} height={170} onto={color.surface} />
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <Portrait tags={item.vibe_tags} seed={item.sender_id} path={item.photo_path} url={url} name={item.first_name}
-          style={{ width: 72, height: 90, borderRadius: radius.sm + 4 }} />
+          style={{ width: 84, height: 104, borderRadius: radius.md }} />
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             <View style={{ flex: 1, paddingTop: space.xs }}>
               <NameAge name={item.first_name} age={item.age} />
-              <T variant="small" numberOfLines={2}>{vibes(item.vibe_tags)}</T>
+              <T variant="small" tone="bone" numberOfLines={2}>{vibes(item.vibe_tags)}</T>
             </View>
             <SafetyMenu userId={item.sender_id} name={item.first_name} contextType="compliment" contextId={item.id} />
           </View>
         </View>
       </View>
-      <T variant="heading">“{item.text}”</T>
+      <T variant="heading" style={{ fontSize: 24, lineHeight: 30 }}>“{item.text}”</T>
       {error ? <T variant="small" tone="danger" accessibilityRole="alert">{error}</T> : null}
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <Button title="Pass" accessibilityLabel={`Pass on ${item.first_name}`} kind="secondary" style={{ flex: 1, paddingHorizontal: space.md }} disabled={busy}
@@ -133,7 +135,7 @@ function ChatRow({ item, url }: { item: Match; url?: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Chat with ${item.first_name}.${item.unread ? ' New message.' : ''} ${last}. ${when}`}
       onPress={() => open(`/chat/${item.match_id}`)} style={({ pressed }) => [styles.chat, pressed && { backgroundColor: color.raised }]}>
-      <Portrait tags={item.vibe_tags} seed={item.other_id} path={item.photo_path} url={url} name={item.first_name} style={{ width: 52, height: 52, borderRadius: 26 }} />
+      <Portrait tags={item.vibe_tags} seed={item.other_id} path={item.photo_path} url={url} name={item.first_name} style={{ width: 56, height: 56, borderRadius: 28 }} />
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
           <T variant="strong" style={{ flex: 1 }} numberOfLines={1}>{item.first_name}</T>
@@ -149,7 +151,7 @@ function ChatRow({ item, url }: { item: Match; url?: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md },
+  card: { backgroundColor: color.surface, borderRadius: radius.lg, padding: space.lg, gap: space.lg, overflow: 'hidden' },
   chat: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, marginHorizontal: -space.md, borderRadius: radius.md, minHeight: 76 },
   new: { backgroundColor: color.marigold, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 1 },
 });
