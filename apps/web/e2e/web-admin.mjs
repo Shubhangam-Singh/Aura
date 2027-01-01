@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const axe = require.resolve('axe-core/axe.min.js');
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
+const code4 = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTVWXYZ23456789'[Math.floor(Math.random() * 30)]).join('');
 const OUT = process.argv[2] ?? 'test-results/admin';
 mkdirSync(OUT, { recursive: true });
 
@@ -150,6 +151,11 @@ try {
   await shot(admin, 'events');
   const [{ id: eventId }] = await sql('select id from public.events where name=$1', [eventName]);
 
+  const [{ id: posterId }] = await sql(`insert into public.events (short_code, name, venue_label, starts_at, ends_at, status, capacity, join_mode, allowed_email_domain)
+    values ('${code4()}', 'Poster Night', 'Hall', now(), now()+interval '3 hours', 'draft', 50, 'poster', 'college.test') returning id`);
+  await sql('insert into private.event_secrets (event_id) values ($1)', [posterId]);
+  await sql('insert into private.event_hosts (event_id, user_id) select $1, id from auth.users where email=$2', [posterId, asha.email]);
+
   // The host sees a code and a count, never names.
   const host = await tab();
   await host.goto(`${WEB}/host/${eventId}`);
@@ -208,6 +214,27 @@ try {
   await admin.getByRole('tab', { name: 'People' }).click();
   await admin.getByText(/Vik · suspended/).first().waitFor();
   await shot(admin, 'people');
+
+  // A poster is printed before the event. Its code must not look as if it works already.
+  await sql("update public.events set status='draft', starts_at=now()+interval '3 hours', ends_at=now()+interval '6 hours', join_mode='poster' where id=$1", [posterId]);
+  const poster = await tab();
+  await poster.goto(`${WEB}/host/${posterId}`);
+  await webSignIn(poster, asha.email);
+  await poster.getByText(/^This event is not live yet/).waitFor();
+  await poster.getByRole('button', { name: 'New poster code' }).click();
+  await poster.getByRole('dialog').getByRole('button', { name: 'Make a new code' }).click();
+  await poster.getByText(/This code does not work yet\. This event is not live yet/).waitFor();
+  const posterCode = (await poster.locator('.code').innerText()).replace(/\s/g, '');
+  assert.equal((await rpc(vik, 'preview_event', { p_code: posterCode })).error, 'invalid_code');
+  const [qr, words] = await Promise.all([poster.locator('.qr').boundingBox(), poster.locator('.side').boundingBox()]);
+  assert.ok(words.x >= qr.x + qr.width || words.y >= qr.y + qr.height, 'nothing lies on the QR code');
+  await shot(poster, 'host-poster-early');
+  await sql("update public.events set status='live' where id=$1", [posterId]);
+  await poster.getByText(/This code does not work yet\. People can join from/).waitFor();
+  assert.equal((await rpc(vik, 'preview_event', { p_code: posterCode })).error, 'invalid_code');
+  await sql('update public.events set starts_at=now() where id=$1', [posterId]);
+  await poster.getByText(/does not work yet/).waitFor({ state: 'detached' });
+  assert.equal((await rpc(vik, 'preview_event', { p_code: posterCode })).ok, true);
 
   // The end of the event: the room empties, and the host screen says so.
   assert.equal((await sql('select count(*)::int as n from public.room_sessions where event_id=$1 and left_at is null', [eventId]))[0].n, 1);

@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { open } from '../../lib/open';
 import { IDENTITY, LEGAL_PAGES, type IconName } from '@aura/shared';
-import { Aura, color, Icon, MainAction, radius, Screen, space, T } from '../../ui';
+import { Aura, BRAND, color, Icon, MainAction, radius, Screen, space, T } from '../../ui';
 
 const HOW: { icon: IconName; title: string; body: string }[] = [
   { icon: 'scan', title: 'Scan', body: 'the code at the event, and you are in the room.' },
@@ -11,8 +11,11 @@ const HOW: { icon: IconName; title: string; body: string }[] = [
 const SHORT: Record<string, string> = { terms: 'Terms', privacy: 'Privacy', guidelines: 'Guidelines' };
 
 export function Welcome() {
+  const { height } = useWindowDimensions();
+  const size = height < 700 ? 120 : 184;
   return (
     <Screen
+      glow={{ ...BRAND, height: 520 }}
       footer={
         <MainAction title="Get started" onPress={() => open('/sign-in')}>
           <View style={styles.links}>
@@ -26,10 +29,10 @@ export function Welcome() {
       }
     >
       <View style={styles.top}>
-        <Aura tags={['music', 'dance', 'sporty']} seed="welcome" style={{ width: 132, height: 132, borderRadius: 66 }} />
+        <Aura {...BRAND} animated style={{ width: size, height: size, borderRadius: size / 2 }} />
         <View style={{ gap: space.xs }}>
-          <T variant="title" center>{IDENTITY.name}</T>
-          <T center tone="muted">Meet someone at tonight’s event.</T>
+          <T variant="title" center style={{ fontSize: 44, lineHeight: 50 }}>{IDENTITY.name}</T>
+          <T center>Meet someone at tonight’s event.</T>
         </View>
       </View>
       <View style={{ gap: space.lg }}>

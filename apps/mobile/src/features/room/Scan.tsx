@@ -6,7 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseJoinCode } from '@aura/shared';
 import { success } from '../../lib/haptics';
-import { Button, color, Field, gutter, IconButton, Icon, MainAction, Screen, space, T } from '../../ui';
+import { Button, color, Field, gutter, IconButton, Icon, MainAction, Screen, space, T, TOP_LIGHT } from '../../ui';
 import { DemoHint } from '../../demo/DemoHint';
 import { goBack, Header } from '../common/Header';
 
@@ -32,6 +32,7 @@ export function Scan() {
   if (typing) {
     return (
       <Screen
+        glow={TOP_LIGHT}
         footer={
           <MainAction title="Continue" error={error} missing={code.trim() ? null : 'Type the code from the host’s screen.'} onPress={() => open(code)}>
             {canScan ? <Button title="Scan instead" kind="secondary" icon="scan" onPress={() => { setTyping(false); setError(null); }} /> : null}

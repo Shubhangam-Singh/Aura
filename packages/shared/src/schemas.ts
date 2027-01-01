@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { MAX_BIO, MAX_NAME } from './constants';
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.'));
+/** Mail anyone can sign up for, so "your college email" would be wrong. */
+const ANYONE = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'yahoo.in', 'icloud.com', 'proton.me'];
+export const forAnyone = (domain: string) => ANYONE.includes(domain.trim().toLowerCase());
 export const otpSchema = z.string().regex(/^\d{6}$/, 'Enter the 6 digit code.');
 export const nameSchema = z.string().trim().min(1, 'Enter your first name.').max(MAX_NAME);
 export const bioSchema = z.string().trim().max(MAX_BIO, `Up to ${MAX_BIO} characters.`);

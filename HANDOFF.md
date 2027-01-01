@@ -1,14 +1,15 @@
 # Handoff
 
 Updated: 2027-01-01 UTC by Claude Code
-Branch: polish/real-app   Phase: the real app for a private test on 4 to 5 Android phones, asked for by the owner
+Branch: polish/after-first-event   Phase: the real app in a private test on 4 to 5 Android phones, led by the owner
 
 ## Next step
-The owner made a Supabase project (Mumbai, free plan) and linked it to this repository: **every merge into `main` now changes the live
-database.** Tell the owner before each merge. `identity.json` holds the real support email and the app ID; `apps/mobile/live.env` holds
-the public server values. The workflow "Android" has `what=real`, which builds the real app and opens it on the emulator without
-sending an email. Still to do, in this order: merge (sets up the database), check that the five functions arrived and that the made-up
-"Demo Fest" did not, then the owner's steps: email (SMTP), dashboard settings, clean-up schedule (`docs/RUNBOOK.md` 7), website, moderator.
+The hosted server works: the owner signed up on a phone, is moderator, made an event and joined it. **Every merge into `main` changes the
+live database and the live website (Vercel).** Ask the owner before each merge. `identity.json` holds the real support email and app ID;
+`apps/mobile/live.env` the public server values. Workflow "Android": `what=real` builds the real app and opens it without sending an email.
+This branch: a warmer look (`Glow`, `Halo`, names on the room cards) and fixes from the first event: the host screen says when a code does
+not work yet, a long poster code no longer covers the QR code, a new event starts now. No database change. Open: the owner's OK to merge.
+Checked here on 2027-01-01: typecheck, lint, unit tests, 22 journeys, website journey, 99 app states at 390 and 320 px (axe at 320).
 
 The final demo app is run 51888219632 (artifact 17889408966, linked in `README.md`, until 26 March 2027).
 

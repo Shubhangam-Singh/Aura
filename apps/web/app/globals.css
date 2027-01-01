@@ -88,8 +88,12 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; }
 .host h1 { font-size: clamp(28px, 4.4vw, 64px); margin: 0; }
 .host .how { font-size: clamp(18px, 2vw, 30px); margin: 0; }
 .code { font: 700 clamp(30px, 5.2vw, 84px)/1.1 ui-monospace, Menlo, monospace; letter-spacing: 0.06em; margin: 0; color: var(--marigold); white-space: nowrap; }
+/* A poster code has 20 characters: whole groups of four move to the next line, never over the QR code. */
+.code.long { font-size: clamp(24px, 3.4vw, 54px); white-space: normal; }
+.host .side { min-width: 0; max-width: 100%; }
 .count { font: 700 clamp(24px, 3vw, 44px)/1.1 var(--display), sans-serif; margin: 0; }
 .state { display: inline-flex; gap: 8px; align-items: center; font-size: clamp(16px, 1.5vw, 22px); margin: 0; }
+.host .early { display: flex; align-items: center; gap: 12px; margin: 0; padding: 14px 18px; border: 2px solid var(--marigold); border-radius: 16px; text-align: left; }
 .host .waiting { display: grid; place-content: center; gap: 12px; justify-items: center; width: min(86vw, 58dvh); aspect-ratio: 1; border: 2px dashed var(--edge); border-radius: 32px; padding: 24px; }
 @media (min-width: 900px) and (orientation: landscape) {
   .host { grid-template-columns: auto minmax(0, 44vw); justify-content: center; align-items: center; gap: 5vw; text-align: left; padding: 3vw; }

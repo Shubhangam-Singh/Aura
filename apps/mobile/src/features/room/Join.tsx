@@ -9,7 +9,7 @@ import { clock } from '../../lib/format';
 import { success, tick } from '../../lib/haptics';
 import { loadJoinDefaults, rememberJoin } from '../../lib/prefs';
 import { setJoining, useMe, useMediaUrls, useRefresh } from '../../lib/queries';
-import { Choice, Empty, ErrorState, Loading, MainAction, Screen, space, T } from '../../ui';
+import { TOP_LIGHT, Choice, Empty, ErrorState, Loading, MainAction, Screen, space, T } from '../../ui';
 import { goBack, Header } from '../common/Header';
 import { PersonCard } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
@@ -105,7 +105,7 @@ export function Join() {
   const until = clock(event.visible_until);
   const missing = !visibility && !photo ? 'Choose who can see you, and what they see.' : !visibility ? 'Choose who can see you.' : !photo ? 'Choose what they see.' : null;
   return (
-    <Screen toEnd={!!visibility && !!photo && !remembered} footer={<MainAction title="Join" busy={busy} error={error} missing={missing} onPress={join} />}>
+    <Screen glow={TOP_LIGHT} toEnd={!!visibility && !!photo && !remembered} footer={<MainAction title="Join" busy={busy} error={error} missing={missing} onPress={join} />}>
       <Header title="Join the room" />
       <View>
         <T variant="title">{event.name}</T>
@@ -141,7 +141,7 @@ export function Join() {
 }
 
 const TITLES: Record<string, string> = {
-  room_full: 'The room is full', event_over: 'This event has ended', wrong_email_domain: 'This event is for another college',
+  room_full: 'The room is full', event_over: 'This event has ended', wrong_email_domain: 'This event needs another email',
   not_approved: 'Not yet', finish_signup: 'Not yet', account_paused: 'Your account is paused', too_many_attempts: 'Too many tries', rate_limited: 'Too many tries',
 };
 /** Only a bad code is blamed on the code, so nobody at the door keeps scanning for nothing. */

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { emailSchema } from '@aura/shared';
+import { emailSchema, forAnyone } from '@aura/shared';
 import { useApi, useEmailDomain } from '../../lib/context';
-import { Button, CodeInput, Field, MainAction, Screen, space, T } from '../../ui';
+import { TOP_LIGHT, Button, CodeInput, Field, MainAction, Screen, space, T } from '../../ui';
 import { View } from 'react-native';
 import { DemoHint } from '../../demo/DemoHint';
 import { Header } from '../common/Header';
@@ -49,7 +49,7 @@ export function SignIn() {
 
   if (sentTo && entering) {
     return (
-      <Screen footer={<MainAction title="Sign in" busy={busy} error={error} missing={code.length < 6 ? 'Enter the 6-digit code.' : null} onPress={() => void verify(code)} />}>
+      <Screen glow={TOP_LIGHT} footer={<MainAction title="Sign in" busy={busy} error={error} missing={code.length < 6 ? 'Enter the 6-digit code.' : null} onPress={() => void verify(code)} />}>
         <Header title="" onBack={leave} />
         <View style={{ gap: space.xs }}>
           <T variant="title">Check your email</T>
@@ -74,7 +74,7 @@ export function SignIn() {
     );
   }
   return (
-    <Screen footer={
+    <Screen glow={TOP_LIGHT} footer={
       <MainAction title={reviewer ? 'Sign in' : 'Send me a code'} busy={busy} error={error} missing={missing} onPress={() => void send(parsed.data!)}>
         {outside ? (
           // Moderators and hosts may use another address, and anyone must be able to reach the account they have.
@@ -88,7 +88,7 @@ export function SignIn() {
       <Header title="" />
       <View style={{ gap: space.xs }}>
         <T variant="title">What’s your email?</T>
-        <T tone="muted">{`Use your college email${domain ? `, ending in @${domain}` : ''}. We’ll send a code, so there’s no password.`}</T>
+        <T tone="muted">{`Use your ${forAnyone(domain) ? '' : 'college '}email${domain ? `, ending in @${domain}` : ''}. We’ll send a code, so there’s no password.`}</T>
       </View>
       <DemoHint about="email" />
       <Field label="Email" hideLabel bad={!!error} value={email} onChangeText={(v) => { setEmail(v); setError(null); }} autoCapitalize="none" autoCorrect={false}

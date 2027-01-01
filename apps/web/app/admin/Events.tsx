@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useFeedback } from '../../lib/feedback';
+import { opensAt } from '../../lib/logic';
 import { rpc } from '../../lib/supabase';
 import { Empty, Icon, Loading, Problem } from '../../lib/ui';
 import { useLoad } from '../../lib/useLoad';
@@ -63,6 +64,8 @@ export function Events() {
             {when(e.starts_at)} to {when(e.ends_at)}<br />
             {e.live_count} of {e.capacity} in the room · {e.join_mode === 'poster' ? 'printed poster' : 'code on the host screen'} · {e.allowed_email_domain ? `only @${e.allowed_email_domain}` : 'any email'}
           </p>
+          {e.status === 'draft' && <p>Nobody can join yet. Press Edit and set the status to Live.</p>}
+          {e.status === 'live' && opensAt(e.starts_at) && <p>People can join from {when(opensAt(e.starts_at)!)}.</p>}
           <div className="row">
             <Link className="button small" href={`/host/${e.id}`}>Code screen</Link>
             <button className="secondary small" onClick={() => setEditing(e)}>Edit</button>
@@ -121,7 +124,7 @@ function Totals({ data }: { data: Record<string, unknown> }) {
 }
 
 function Form({ event, onDone }: { event: Event | null; onDone: (saved: boolean) => void }) {
-  const soon = new Date(Date.now() + 3600_000).toISOString();
+  const soon = new Date().toISOString();
   const later = new Date(Date.now() + 6 * 3600_000).toISOString();
   const [f, setF] = useState({
     name: event?.name ?? '',
@@ -174,7 +177,7 @@ function Form({ event, onDone }: { event: Event | null; onDone: (saved: boolean)
       <label>Status<select {...field('status')}><option value="draft">Not live yet</option><option value="live">Live: people can join</option><option value="ended">Ended</option></select></label>
       <label>Capacity<input type="number" min={1} max={5000} {...field('capacity')} /></label>
       <label>Code<select {...field('join_mode')}><option value="rotating">Rotating</option><option value="poster">Printed poster</option></select></label>
-      <label>Only this email domain<input placeholder="For example college.edu" {...field('domain')} /></label>
+      <label>Only this email domain<input placeholder="For example gmail.com" {...field('domain')} /></label>
       <label>Longest stay in minutes<input type="number" min={15} max={1440} {...field('max')} /></label>
       </div>
       {error && <Problem>{error}</Problem>}

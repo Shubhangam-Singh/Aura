@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { CARD_SHAPE } from './geometry';
 import { color, radius, space } from './theme';
 
 /** One soft block that stands where content will be. */
@@ -29,11 +30,7 @@ export const GridSkeleton = () => (
       <View key={row} style={styles.pair}>
     {[0, 1].map((i) => (
       <View key={i} style={styles.card}>
-        <Bone style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 0 }} />
-        <View style={{ padding: space.md, gap: space.sm }}>
-          <Bone style={{ height: 16, width: '65%' }} />
-          <Bone style={{ height: 12, width: '90%' }} />
-        </View>
+        <Bone style={{ width: '100%', aspectRatio: CARD_SHAPE, borderRadius: 0 }} />
       </View>
     ))}
       </View>
@@ -44,7 +41,7 @@ export const GridSkeleton = () => (
 /** Before it is known whether they are in a room: the portrait and card of Home. */
 export const HomeSkeleton = () => (
   <Wait label="Opening" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl, paddingBottom: 116 }}>
-    <Bone style={{ width: 192, height: 192, borderRadius: 96 }} />
+    <Bone style={{ width: 208, height: 208, borderRadius: 104 }} />
     <Bone style={{ width: 150, height: 26 }} />
     <Bone style={{ alignSelf: 'stretch', height: 104, borderRadius: radius.md }} />
   </Wait>
@@ -83,6 +80,6 @@ const styles = StyleSheet.create({
   bone: { backgroundColor: color.raised, borderRadius: radius.sm },
   grid: { gap: space.md },
   pair: { flexDirection: 'row', gap: space.md },
-  card: { flex: 1, backgroundColor: color.surface, borderRadius: radius.md, overflow: 'hidden' },
+  card: { flex: 1, backgroundColor: color.surface, borderRadius: radius.lg, overflow: 'hidden' },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg },
 });

@@ -10,9 +10,9 @@ import { clock, timeLeft } from '../../lib/format';
 import { open } from '../../lib/open';
 import { tick } from '../../lib/haptics';
 import { enablePush } from '../../lib/push';
-import { useMediaUrls, useRefresh, useRoom, useSent } from '../../lib/queries';
+import { useMe, useMediaUrls, useRefresh, useRoom, useSent } from '../../lib/queries';
 import { useNoScreenshots } from '../../lib/useNoScreenshots';
-import { Button, Chip, Choice, color, Empty, ErrorState, GridSkeleton, gutter, Icon, OfflineBanner, radius, Sheet, space, T, touch, useTextScale, useToast } from '../../ui';
+import { Button, Chip, Choice, color, Empty, ErrorState, GridSkeleton, gutter, Halo, Icon, OfflineBanner, Portrait, radius, Row, Section, Sheet, space, T, touch, useTextScale, useToast } from '../../ui';
 import { PersonCard } from '../common/PersonCard';
 import { useAction } from '../common/useAction';
 import { splitRoom } from './merge';
@@ -26,6 +26,21 @@ const Cell = memo(function Cell({ item, url, sent }: { item: Member; url?: strin
     </View>
   );
 });
+
+/** Alone in the room: you, as the next person will see you, with rings going out. Quiet people send nothing out, so no rings. */
+function Waiting({ quiet, aura, moving }: { quiet: boolean; aura: boolean; moving: boolean }) {
+  const me = useMe();
+  const main = me.data?.photos.find((p) => p.position === 1);
+  const urls = useMediaUrls([main?.path], moving);
+  if (!me.data) return null;
+  return (
+    <View style={styles.waiting}>
+      <Halo tags={me.data.vibe_tags} seed={me.data.id} size={148} ring={12} waves={moving && !quiet}>
+        <Portrait tags={me.data.vibe_tags} seed={me.data.id} path={aura ? null : main?.path} url={main && !aura ? urls[main.path] : undefined} name="you" style={styles.face} />
+      </Halo>
+    </View>
+  );
+}
 
 export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: () => void }) {
   const api = useApi();
@@ -149,14 +164,13 @@ export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: 
         </ScrollView>
       ) : null}
       {room.data && visible.length > 0 && visible.length < FEW_PEOPLE ? (
-        <View style={styles.note}>
-          <T variant="strong">The room is just filling up</T>
+        <Section title="The room is just filling up">
           {watchNote ? (
-            <T variant="small" accessibilityLiveRegion="polite">{watchNote}</T>
+            <View style={styles.note}><T variant="small" accessibilityLiveRegion="polite">{watchNote}</T></View>
           ) : (
-            <Button title="Tell me when more join" kind="secondary" icon="bell" onPress={() => void watch()} />
+            <Row icon="bell" label="Tell me when more join" right={null} onPress={() => void watch()} />
           )}
-        </View>
+        </Section>
       ) : null}
     </View>
   );
@@ -170,7 +184,7 @@ export function RoomView({ session, onLeave }: { session: RoomSession; onLeave: 
   ) : tag ? (
     <Empty icon="search" title="Nobody with that vibe yet" body="Try another one, or see everyone." action="Show everyone" onAction={() => setTag(null)} />
   ) : (
-    <Empty icon="room" title="You are early" body={watchNote ?? 'People appear here as they join.'}
+    <Empty picture={<Waiting quiet={quiet} aura={session.photo_mode === 'aura'} moving={inFront} />} title="You are early" body={watchNote ?? 'People appear here as they join.'}
       action={watchNote ? undefined : 'Tell me when more join'} onAction={() => void watch()} />
   );
 
@@ -219,6 +233,8 @@ const styles = StyleSheet.create({
   },
   pill: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch, paddingHorizontal: space.sm, borderRadius: radius.pill },
   cell: { flex: 1, maxWidth: '48.5%' },
-  note: { backgroundColor: color.surface, borderRadius: radius.md, padding: space.lg, gap: space.md },
+  note: { padding: space.lg },
+  waiting: { marginVertical: space.xxxl },
+  face: { width: '100%', height: '100%' },
   floating: { position: 'absolute', left: 0, right: 0, bottom: space.lg, alignItems: 'center' },
 });

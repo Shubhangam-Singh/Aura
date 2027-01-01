@@ -1,12 +1,29 @@
 import { checkIdentity } from '../next.config';
 import { describe, expect, it } from 'vitest';
-import { clampIndex, codeExpiresAt, shortcut, waited } from '../lib/logic';
+import { clampIndex, codeExpiresAt, notOpen, opensAt, shortcut, waited } from '../lib/logic';
 
 describe('host code', () => {
   it('is dropped before the server would refuse it', () => {
     // Fetched with `left` seconds of the window: the server accepts it for left + 30 seconds.
     for (const left of [1, 15, 30]) expect(codeExpiresAt(0, left)).toBeLessThan((left + 30) * 1000);
     expect(codeExpiresAt(0, 10)).toBeGreaterThan(10_000);
+  });
+});
+
+describe('an event that is not open', () => {
+  const now = Date.parse('2027-01-01T12:00:00Z');
+  const say = (iso: string) => iso.slice(11, 16);
+  it('opens half an hour before the start, like on the server', () => {
+    expect(opensAt('2027-01-01T13:00:00Z', now)).toBe('2027-01-01T12:30:00.000Z');
+    expect(opensAt('2027-01-01T12:30:00Z', now)).toBeNull();
+    expect(opensAt('2027-01-01T11:00:00Z', now)).toBeNull();
+  });
+  it('says why its code does not work', () => {
+    expect(notOpen('draft', '2027-01-01T11:00:00Z', say, now)).toContain('not live yet');
+    expect(notOpen('ended', '2027-01-01T11:00:00Z', say, now)).toContain('ended');
+    expect(notOpen('live', '2027-01-01T14:00:00Z', say, now)).toBe('People can join from 13:30.');
+    expect(notOpen('live', '2027-01-01T12:10:00Z', say, now)).toBeNull();
+    expect(notOpen('live', undefined, say, now)).toBeNull();
   });
 });
 

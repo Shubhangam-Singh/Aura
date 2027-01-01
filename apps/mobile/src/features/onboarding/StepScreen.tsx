@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { BackHandler, Platform, View } from 'react-native';
-import { color, IconButton, radius, Screen, space, T } from '../../ui';
+import { TOP_LIGHT, color, IconButton, radius, Screen, space, T } from '../../ui';
 import { StepMenu } from './StepMenu';
 import { STEPS, type Step } from './steps';
 
@@ -18,7 +18,7 @@ export function StepScreen({ title, note, action, children, toEnd, nav }: {
   nav?: ReactNode;
 }) {
   return (
-    <Screen footer={action} toEnd={toEnd}>
+    <Screen glow={TOP_LIGHT} footer={action} toEnd={toEnd}>
       {nav ?? <StepBar />}
       <View style={{ gap: space.xs }}>
         <T variant="title">{title}</T>
@@ -51,7 +51,7 @@ function StepBar() {
       <View style={{ flex: 1, flexDirection: 'row', gap: space.xs }} accessibilityRole="progressbar"
         accessibilityLabel={`Step ${at + 1} of ${STEPS.length}`}>
         {STEPS.map((s, i) => (
-          <View key={s} style={{ flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: i <= at ? color.marigold : color.line }} />
+          <View key={s} style={{ flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: i <= at ? color.marigold : 'rgba(244,237,228,0.22)' }} />
         ))}
       </View>
       <StepMenu />
