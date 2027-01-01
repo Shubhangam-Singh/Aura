@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { open } from '../../lib/open';
 import { IDENTITY, LEGAL_PAGES, type IconName } from '@aura/shared';
 import { Aura, BRAND, color, Icon, MainAction, radius, Screen, space, T } from '../../ui';
@@ -12,6 +13,8 @@ const SHORT: Record<string, string> = { terms: 'Terms', privacy: 'Privacy', guid
 
 export function Welcome() {
   const { height } = useWindowDimensions();
+  // It waits behind the sign-in screens, where turning would only use the battery.
+  const inFront = useIsFocused();
   const size = height < 700 ? 120 : 184;
   return (
     <Screen
@@ -29,7 +32,7 @@ export function Welcome() {
       }
     >
       <View style={styles.top}>
-        <Aura {...BRAND} animated style={{ width: size, height: size, borderRadius: size / 2 }} />
+        <Aura {...BRAND} animated={inFront} style={{ width: size, height: size, borderRadius: size / 2 }} />
         <View style={{ gap: space.xs }}>
           <T variant="title" center style={{ fontSize: 44, lineHeight: 50 }}>{IDENTITY.name}</T>
           <T center>Meet someone at tonight’s event.</T>

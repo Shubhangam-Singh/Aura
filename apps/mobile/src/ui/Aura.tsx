@@ -6,7 +6,7 @@ import { auraBlobs } from '@aura/shared';
 import { coverSide } from './geometry';
 import { color } from './theme';
 
-/** A person's colour field. Static by default; `animated` only on an open profile and the match moment. */
+/** A person's colour field. Static by default; `animated` only on the welcome screen and an open profile, and only while they are in front. */
 export function Aura({
   tags,
   seed,
